@@ -1,5 +1,8 @@
 package com.example.data.model
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.example.R
 import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDate
@@ -9,10 +12,10 @@ import java.time.ZonedDateTime
 import java.util.Date
 import java.util.Locale
 
-enum class TaskPriority(val label: String, val sortWeight: Int) {
-    LOW("Low", 1),
-    MEDIUM("Medium", 2),
-    HIGH("High", 3);
+enum class TaskPriority(val label: String, @StringRes val labelRes: Int, val sortWeight: Int) {
+    LOW("Low", R.string.tasks_priority_low, 1),
+    MEDIUM("Medium", R.string.tasks_priority_medium, 2),
+    HIGH("High", R.string.tasks_priority_high, 3);
 
     companion object {
         fun fromRaw(raw: String?): TaskPriority {
@@ -21,11 +24,11 @@ enum class TaskPriority(val label: String, val sortWeight: Int) {
     }
 }
 
-enum class TaskRepeatRule(val label: String) {
-    NONE("No repeat"),
-    DAILY("Daily"),
-    WEEKLY("Weekly"),
-    MONTHLY("Monthly");
+enum class TaskRepeatRule(val label: String, @StringRes val labelRes: Int) {
+    NONE("No repeat", R.string.tasks_repeat_none),
+    DAILY("Daily", R.string.tasks_repeat_daily),
+    WEEKLY("Weekly", R.string.tasks_repeat_weekly),
+    MONTHLY("Monthly", R.string.tasks_repeat_monthly);
 
     companion object {
         fun fromRaw(raw: String?): TaskRepeatRule {
@@ -34,11 +37,11 @@ enum class TaskRepeatRule(val label: String) {
     }
 }
 
-enum class TaskCategoryTab(val label: String) {
-    ALL("All Tasks"),
-    TODAY("Today"),
-    UPCOMING("Upcoming"),
-    COMPLETED("Completed")
+enum class TaskCategoryTab(val label: String, @StringRes val labelRes: Int) {
+    ALL("All Tasks", R.string.tasks_tab_all),
+    TODAY("Today", R.string.tasks_tab_today),
+    UPCOMING("Upcoming", R.string.tasks_tab_upcoming),
+    COMPLETED("Completed", R.string.tasks_tab_completed)
 }
 
 data class TaskItem(
@@ -335,6 +338,29 @@ object TaskDateTimeHelper {
     }
 
     fun formatDueSummary(
+        context: Context,
+        task: TaskItem,
+        nowMillis: Long = System.currentTimeMillis(),
+        locale: Locale = Locale.getDefault(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): String {
+        val today = localDateOf(nowMillis, zoneId)
+        val dueDate = localDateOf(task.dueAtMillis, zoneId)
+        val datePart = when (dueDate) {
+            today -> context.getString(R.string.tasks_date_today)
+            today.plusDays(1) -> context.getString(R.string.tasks_date_tomorrow)
+            today.minusDays(1) -> context.getString(R.string.tasks_date_yesterday)
+            else -> SimpleDateFormat("EEE, MMM d", locale).format(Date(task.dueAtMillis))
+        }
+        return if (task.hasDueTime) {
+            val timePart = SimpleDateFormat("h:mm a", locale).format(Date(task.dueAtMillis))
+            "$datePart • $timePart"
+        } else {
+            datePart
+        }
+    }
+
+    fun formatDueSummary(
         task: TaskItem,
         nowMillis: Long = System.currentTimeMillis(),
         locale: Locale = Locale.getDefault(),
@@ -353,6 +379,18 @@ object TaskDateTimeHelper {
             "$datePart • $timePart"
         } else {
             datePart
+        }
+    }
+
+    fun formatTimeOnly(
+        context: Context,
+        task: TaskItem,
+        locale: Locale = Locale.getDefault()
+    ): String {
+        return if (task.hasDueTime) {
+            SimpleDateFormat("h:mm a", locale).format(Date(task.dueAtMillis))
+        } else {
+            context.getString(R.string.tasks_time_anytime)
         }
     }
 

@@ -588,6 +588,171 @@ class StorageScannerEngine(private val context: Context) {
         return result
     }
 
+    /**
+     * Fast, Downloads-scoped MediaStore query for Android 10–13+ Scoped Storage & All Files access.
+     * Queries MediaStore.Downloads and Downloads-scoped MediaStore.Files without scanning all media.
+     */
+    fun queryDownloadsMediaStoreEntries(
+        favoritesLookup: (String) -> Boolean = { false },
+        excludedPathsNormalized: Set<String> = emptySet()
+    ): List<FileItem> {
+        val result = ArrayList<FileItem>()
+        val seenKeys = HashSet<String>()
+        val rootPath = getPrimaryStorageRoot().absolutePath.trimEnd('/')
+
+        val hasRelPath = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        val hasPending = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        val projection = buildList {
+            add(MediaStore.MediaColumns._ID)
+            add(MediaStore.MediaColumns.DISPLAY_NAME)
+            @Suppress("DEPRECATION")
+            add(MediaStore.MediaColumns.DATA)
+            add(MediaStore.MediaColumns.SIZE)
+            add(MediaStore.MediaColumns.DATE_MODIFIED)
+            add(MediaStore.MediaColumns.DATE_ADDED)
+            add(MediaStore.MediaColumns.MIME_TYPE)
+            if (hasRelPath) add(MediaStore.MediaColumns.RELATIVE_PATH)
+            if (hasPending) add(MediaStore.MediaColumns.IS_PENDING)
+        }.toTypedArray()
+
+        data class DownloadsCollectionQuery(
+            val uri: Uri,
+            val selection: String?,
+            val selectionArgs: Array<String>?
+        )
+
+        val queries = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                runCatching {
+                    add(
+                        DownloadsCollectionQuery(
+                            uri = MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                            selection = "${MediaStore.MediaColumns.IS_PENDING} = 0",
+                            selectionArgs = null
+                        )
+                    )
+                }
+                runCatching {
+                    add(
+                        DownloadsCollectionQuery(
+                            uri = MediaStore.Files.getContentUri("external"),
+                            selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.IS_PENDING} = 0",
+                            selectionArgs = arrayOf("Download%")
+                        )
+                    )
+                }
+            } else {
+                runCatching {
+                    @Suppress("DEPRECATION")
+                    add(
+                        DownloadsCollectionQuery(
+                            uri = MediaStore.Files.getContentUri("external"),
+                            selection = "${MediaStore.MediaColumns.DATA} LIKE ? OR ${MediaStore.MediaColumns.DATA} LIKE ?",
+                            selectionArgs = arrayOf("%/Download/%", "%/Downloads/%")
+                        )
+                    )
+                }
+            }
+        }
+
+        for (query in queries) {
+            try {
+                context.contentResolver.query(
+                    query.uri,
+                    projection,
+                    query.selection,
+                    query.selectionArgs,
+                    "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
+                )?.use { cursor ->
+                    val idCol = cursor.getColumnIndex(MediaStore.MediaColumns._ID)
+                    val nameCol = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+                    @Suppress("DEPRECATION")
+                    val dataCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
+                    val sizeCol = cursor.getColumnIndex(MediaStore.MediaColumns.SIZE)
+                    val dateCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
+                    val dateAddedCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED)
+                    val mimeCol = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
+                    val relCol = if (hasRelPath) cursor.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH) else -1
+                    val pendingCol = if (hasPending) cursor.getColumnIndex(MediaStore.MediaColumns.IS_PENDING) else -1
+
+                    while (cursor.moveToNext()) {
+                        val isPending = if (pendingCol >= 0) cursor.getInt(pendingCol) == 1 else false
+                        if (isPending) continue
+
+                        val id = if (idCol >= 0) cursor.getLong(idCol) else continue
+                        val data = if (dataCol >= 0) cursor.getString(dataCol) ?: "" else ""
+                        val rel = if (relCol >= 0) cursor.getString(relCol) ?: "" else ""
+                        val rawName = if (nameCol >= 0) cursor.getString(nameCol) else null
+                        val name = rawName?.takeIf { it.isNotBlank() }
+                            ?: data.substringAfterLast('/', "").ifBlank { "file_$id" }
+                        val size = if (sizeCol >= 0) cursor.getLong(sizeCol).coerceAtLeast(0L) else 0L
+                        val rawDate = if (dateCol >= 0) cursor.getLong(dateCol) else 0L
+                        val rawAdded = if (dateAddedCol >= 0) cursor.getLong(dateAddedCol) else 0L
+                        val bestEpoch = if (rawDate > 0L) rawDate else rawAdded
+                        val modifiedMs = when {
+                            bestEpoch > 10_000_000_000L -> bestEpoch
+                            bestEpoch > 0L -> bestEpoch * 1000L
+                            else -> System.currentTimeMillis()
+                        }
+                        val rawMime = if (mimeCol >= 0) cursor.getString(mimeCol) else null
+
+                        val reconstructedPath = when {
+                            data.isNotBlank() -> data
+                            rel.isNotBlank() -> "$rootPath/${rel.trim('/')}/$name".replace("//", "/")
+                            else -> "$rootPath/${Environment.DIRECTORY_DOWNLOADS}/$name"
+                        }
+
+                        if (!isInDownloadsFolder(reconstructedPath)) continue
+
+                        val fileObj = File(reconstructedPath)
+                        if (fileObj.exists() && fileObj.isDirectory) continue
+                        val parentDirObj = fileObj.parentFile
+                        if (parentDirObj != null && parentDirObj.exists() && parentDirObj.canRead() && !fileObj.exists()) {
+                            // Stale MediaStore entry whose file was removed from disk
+                            continue
+                        }
+
+                        val ext = extractExtension(name)
+                        val mime = detectMimeType(name, ext, rawMime)
+                        val category = determineCategory(ext, mime, reconstructedPath, isDirectory = false)
+                        val parentDir = fileObj.parent ?: reconstructedPath.substringBeforeLast('/', rootPath)
+                        val contentUri = ContentUris.withAppendedId(query.uri, id).toString()
+
+                        val dedupKey = normalizePathKey(
+                            if (fileObj.exists()) safeCanonicalPath(fileObj) else reconstructedPath
+                        )
+                        if (isPathExcluded(dedupKey, excludedPathsNormalized)) continue
+                        if (seenKeys.add(dedupKey)) {
+                            result.add(
+                                FileItem(
+                                    id = reconstructedPath,
+                                    name = name,
+                                    path = reconstructedPath,
+                                    sizeBytes = size,
+                                    modifiedTime = modifiedMs,
+                                    isDirectory = false,
+                                    extension = ext,
+                                    category = category,
+                                    source = StorageSource.LOCAL,
+                                    isFavorite = favoritesLookup(reconstructedPath),
+                                    mimeType = mime,
+                                    contentUriString = contentUri,
+                                    parentDirectory = parentDir,
+                                    isHidden = name.startsWith(".")
+                                )
+                            )
+                        }
+                    }
+                }
+            } catch (_: SecurityException) {
+                // Skip collection if permission denied
+            } catch (_: Exception) {
+                // Skip unavailable collection cleanly
+            }
+        }
+        return result
+    }
+
     private fun scanPersistedSafTrees(
         favoritesLookup: (String) -> Boolean,
         excludedPathsNormalized: Set<String>

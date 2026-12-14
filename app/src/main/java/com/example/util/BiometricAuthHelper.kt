@@ -10,6 +10,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.example.R
 
 sealed class BiometricCheckResult {
     data object Available : BiometricCheckResult()
@@ -75,18 +76,19 @@ object BiometricAuthHelper {
             BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE
         }
 
+        val localized = LocaleHelper.withPersistedLocale(context)
         val enrolled = canAuth == BiometricManager.BIOMETRIC_SUCCESS
         val message = when (canAuth) {
-            BiometricManager.BIOMETRIC_SUCCESS -> "Biometric credentials ready"
+            BiometricManager.BIOMETRIC_SUCCESS -> localized.getString(R.string.bio_status_ready)
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ->
-                "Biometric hardware detected, but no fingerprint or face is enrolled in Android Settings."
+                localized.getString(R.string.bio_status_none_enrolled)
             BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE ->
-                "Biometric sensor is currently unavailable."
+                localized.getString(R.string.bio_status_hw_unavailable)
             BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE ->
-                "No biometric hardware present on this device."
+                localized.getString(R.string.bio_status_no_hardware)
             BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED ->
-                "A system security update is required for biometric authentication."
-            else -> "Biometric authentication is not supported on this device."
+                localized.getString(R.string.bio_status_sec_update)
+            else -> localized.getString(R.string.bio_status_unsupported)
         }
 
         return BiometricHardwareCapabilities(
@@ -125,13 +127,18 @@ object BiometricAuthHelper {
 
     fun authenticate(
         context: Context,
-        title: String = "Unlock LinkUp Security",
-        subtitle: String = "Confirm with Fingerprint or Face ID",
-        negativeButtonText: String = "Cancel",
+        title: String? = null,
+        subtitle: String? = null,
+        negativeButtonText: String? = null,
         onSuccess: () -> Unit,
         onError: (String) -> Unit,
         onCancel: () -> Unit = {}
     ) {
+        val localized = LocaleHelper.withPersistedLocale(context)
+        val effectiveTitle = title ?: localized.getString(R.string.bio_default_title)
+        val effectiveSubtitle = subtitle ?: localized.getString(R.string.bio_default_subtitle)
+        val effectiveNegative = negativeButtonText ?: localized.getString(R.string.action_cancel)
+
         when (val availability = checkAvailability(context)) {
             is BiometricCheckResult.Unavailable -> {
                 onError(availability.reason)
@@ -141,13 +148,13 @@ object BiometricAuthHelper {
         }
 
         testAuthenticateOverride?.let { override ->
-            override(title, subtitle, onSuccess, onError, onCancel)
+            override(effectiveTitle, effectiveSubtitle, onSuccess, onError, onCancel)
             return
         }
 
         val activity = findFragmentActivity(context)
         if (activity == null) {
-            onError("Biometric prompt requires an active screen context.")
+            onError(localized.getString(R.string.bio_err_no_activity))
             return
         }
 
@@ -166,23 +173,23 @@ object BiometricAuthHelper {
                         BiometricPrompt.ERROR_USER_CANCELED,
                         BiometricPrompt.ERROR_CANCELED -> onCancel()
                         BiometricPrompt.ERROR_LOCKOUT ->
-                            onError("Too many biometric attempts. Try again in 30 seconds.")
+                            onError(localized.getString(R.string.bio_err_lockout))
                         BiometricPrompt.ERROR_LOCKOUT_PERMANENT ->
-                            onError("Biometrics locked by Android. Re-authenticate biometrics in device settings.")
+                            onError(localized.getString(R.string.bio_err_lockout_perm))
                         else -> onError(errString.toString())
                     }
                 }
 
                 override fun onAuthenticationFailed() {
-                    onError("Biometric not recognized. Try Fingerprint or Face ID again.")
+                    onError(localized.getString(R.string.bio_err_failed))
                 }
             }
         )
 
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(title)
-            .setSubtitle(subtitle)
-            .setNegativeButtonText(negativeButtonText)
+            .setTitle(effectiveTitle)
+            .setSubtitle(effectiveSubtitle)
+            .setNegativeButtonText(effectiveNegative)
             .setAllowedAuthenticators(
                 BiometricManager.Authenticators.BIOMETRIC_STRONG or
                     BiometricManager.Authenticators.BIOMETRIC_WEAK

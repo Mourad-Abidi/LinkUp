@@ -42,9 +42,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.StorageDevice
 import com.example.data.model.StorageSource
 import com.example.ui.theme.DarkCyan
@@ -71,11 +73,13 @@ fun StorageCard(
     }
 
     val subtitle = when (device.source) {
-        StorageSource.LOCAL -> "Internal memory"
-        StorageSource.SD_CARD -> "Removable storage"
-        StorageSource.USB -> "External drive"
-        StorageSource.GOOGLE_DRIVE -> if (device.isConnected) "Connected" else "Sign in with Gmail"
-        StorageSource.ADD_STORAGE -> "Connect Google Drive"
+        StorageSource.LOCAL -> stringResource(R.string.comp_storage_sub_internal)
+        StorageSource.SD_CARD -> stringResource(R.string.comp_storage_sub_removable)
+        StorageSource.USB -> stringResource(R.string.comp_storage_sub_external)
+        StorageSource.GOOGLE_DRIVE -> stringResource(
+            if (device.isConnected) R.string.comp_storage_sub_connected else R.string.comp_storage_sub_sign_in_gmail
+        )
+        StorageSource.ADD_STORAGE -> stringResource(R.string.comp_storage_sub_connect_drive)
     }
 
     val animatedRatio by animateFloatAsState(
@@ -118,7 +122,7 @@ fun StorageCard(
                 ) {
                     Icon(
                         imageVector = icon,
-                        contentDescription = device.source.displayName,
+                        contentDescription = stringResource(device.source.displayNameRes),
                         tint = iconColor,
                         modifier = Modifier.size(20.dp)
                     )
@@ -128,7 +132,7 @@ fun StorageCard(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = device.source.displayName,
+                        text = stringResource(device.source.displayNameRes),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -170,7 +174,7 @@ fun StorageCard(
                 } else {
                     val percentUsed = (device.usedRatio * 100).toInt()
                     Text(
-                        text = "$percentUsed% used",
+                        text = stringResource(R.string.explore_percent_used, percentUsed),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -198,11 +202,13 @@ fun StorageCard(
                 )
             } else {
                 Text(
-                    text = when (device.source) {
-                        StorageSource.USB -> "Connect a compatible drive"
-                        StorageSource.GOOGLE_DRIVE -> "Sign in with Gmail"
-                        else -> "Connect Google Drive"
-                    },
+                    text = stringResource(
+                        when (device.source) {
+                            StorageSource.USB -> R.string.comp_storage_connect_drive_hint
+                            StorageSource.GOOGLE_DRIVE -> R.string.comp_storage_sub_sign_in_gmail
+                            else -> R.string.comp_storage_sub_connect_drive
+                        }
+                    ),
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

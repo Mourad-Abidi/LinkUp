@@ -319,12 +319,12 @@ fun FullScreenDocumentReader(
                     setDataAndType(uri, mime)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                context.startActivity(Intent.createChooser(intent, "Open ${activeDoc.name}"))
+                context.startActivity(Intent.createChooser(intent, context.getString(R.string.doc_reader_open_title_fmt, activeDoc.name)))
             } catch (_: Exception) {
-                onShowMessage("No installed application can open ${activeDoc.name}.")
+                onShowMessage(context.getString(R.string.doc_reader_no_app_err_fmt, activeDoc.name))
             }
         } else {
-            onShowMessage("File \"${activeDoc.name}\" is no longer accessible.")
+            onShowMessage(context.getString(R.string.doc_reader_inaccessible_err_fmt, activeDoc.name))
         }
     }
 
@@ -349,7 +349,7 @@ fun FullScreenDocumentReader(
                     ) {
                         CircularProgressIndicator(color = primaryAccent)
                         Text(
-                            text = "Loading ${activeDoc.name}...",
+                            text = stringResource(R.string.doc_reader_loading_fmt, activeDoc.name),
                             fontSize = 13.sp,
                             color = DarkSecondaryText
                         )
@@ -410,7 +410,7 @@ fun FullScreenDocumentReader(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ErrorOutline,
-                                contentDescription = "Document error",
+                                contentDescription = stringResource(R.string.doc_reader_error_desc),
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(34.dp)
                             )
@@ -440,7 +440,7 @@ fun FullScreenDocumentReader(
                                 onClick = { reloadNonce++ },
                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                             ) {
-                                Text("Retry", color = DarkPrimaryText)
+                                Text(stringResource(R.string.action_retry), color = DarkPrimaryText)
                             }
                         }
                     }
@@ -512,7 +512,7 @@ fun FullScreenDocumentReader(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.MoreVert,
-                                    contentDescription = "Document options",
+                                    contentDescription = stringResource(R.string.doc_reader_options_desc),
                                     tint = DarkPrimaryText
                                 )
                             }

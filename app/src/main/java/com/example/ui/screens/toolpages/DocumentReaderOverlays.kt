@@ -141,7 +141,11 @@ internal fun ThumbnailContentsPage(
                         )
                         if (totalUnits > 0) {
                             Text(
-                                text = "$totalUnits ${if (totalUnits == 1) "page" else "pages"}",
+                                text = if (totalUnits == 1) {
+                                    stringResource(R.string.doc_reader_total_page_singular_fmt, totalUnits)
+                                } else {
+                                    stringResource(R.string.doc_reader_total_pages_fmt, totalUnits)
+                                },
                                 fontSize = 12.sp,
                                 color = DarkSecondaryText
                             )
@@ -241,7 +245,7 @@ internal fun ThumbnailContentsPage(
                                 if (bmp != null && !bmp.isRecycled) {
                                     Image(
                                         bitmap = bmp.asImageBitmap(),
-                                        contentDescription = "Page ${pageIndex + 1}",
+                                        contentDescription = stringResource(R.string.doc_reader_page_number_desc_fmt, pageIndex + 1),
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
@@ -422,7 +426,7 @@ internal fun ReadingSettingsSheet(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.ZoomOut,
-                                    contentDescription = "Zoom out",
+                                    contentDescription = stringResource(R.string.doc_reader_zoom_out_desc),
                                     tint = if (zoomScale > READER_ZOOM_MIN + 0.01f) {
                                         DarkPrimaryText
                                     } else {
@@ -452,7 +456,7 @@ internal fun ReadingSettingsSheet(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.ZoomIn,
-                                    contentDescription = "Zoom in",
+                                    contentDescription = stringResource(R.string.doc_reader_zoom_in_desc),
                                     tint = if (zoomScale < READER_ZOOM_MAX - 0.01f) {
                                         DarkPrimaryText
                                     } else {
@@ -624,32 +628,32 @@ internal fun DocumentReaderInfoDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
-                ReaderInfoRow("Document name", item.name)
-                ReaderInfoRow("Format", "${DocumentClassifier.getTypeLabel(item)} (${item.mimeType})")
-                ReaderInfoRow("Size", "${item.formattedSize} (${item.sizeBytes} bytes)")
-                ReaderInfoRow("Location", item.path)
+                ReaderInfoRow(stringResource(R.string.doc_reader_info_name), item.name)
+                ReaderInfoRow(stringResource(R.string.doc_reader_info_format), "${DocumentClassifier.getTypeLabel(item)} (${item.mimeType})")
+                ReaderInfoRow(stringResource(R.string.doc_reader_info_size), stringResource(R.string.documents_size_bytes_fmt, item.formattedSize, item.sizeBytes))
+                ReaderInfoRow(stringResource(R.string.doc_reader_info_location), item.path)
                 when (loadResult) {
                     is DocumentLoadResult.PdfReady -> {
-                        ReaderInfoRow("Pages", "${loadResult.pageCount}")
+                        ReaderInfoRow(stringResource(R.string.doc_reader_info_pages), "${loadResult.pageCount}")
                         if (loadResult.title.isNotBlank() && loadResult.title != item.name.substringBeforeLast('.')) {
-                            ReaderInfoRow("PDF Title", loadResult.title)
+                            ReaderInfoRow(stringResource(R.string.doc_reader_info_pdf_title), loadResult.title)
                         }
                         if (loadResult.author != "Unknown") {
-                            ReaderInfoRow("Author", loadResult.author)
+                            ReaderInfoRow(stringResource(R.string.doc_reader_info_author), loadResult.author)
                         }
                     }
                     is DocumentLoadResult.TextSectionsReady -> {
-                        ReaderInfoRow("Sections", "${loadResult.sections.size}")
+                        ReaderInfoRow(stringResource(R.string.doc_reader_info_sections), "${loadResult.sections.size}")
                         loadResult.author?.takeIf { it.isNotBlank() }?.let {
-                            ReaderInfoRow("Author", it)
+                            ReaderInfoRow(stringResource(R.string.doc_reader_info_author), it)
                         }
                     }
                     else -> Unit
                 }
                 if (createdText != null) {
-                    ReaderInfoRow("Date created", createdText)
+                    ReaderInfoRow(stringResource(R.string.documents_detail_date_created), createdText)
                 }
-                ReaderInfoRow("Date modified", modifiedText)
+                ReaderInfoRow(stringResource(R.string.documents_detail_date_modified), modifiedText)
             }
         },
         confirmButton = {

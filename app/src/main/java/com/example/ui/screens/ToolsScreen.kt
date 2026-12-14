@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.EditNote
@@ -75,7 +76,7 @@ enum class ToolCategoryTab {
 
 data class ToolDefinitionItem(
     val id: String,
-    val title: String,
+    @androidx.annotation.StringRes val titleRes: Int,
     val icon: ImageVector,
     val iconBg: Color
 )
@@ -109,27 +110,39 @@ fun ToolsScreen(
 
     val freeTools = remember {
         listOf(
-            ToolDefinitionItem("storage_cleaner", "Storage", Icons.Default.CleaningServices, Color(0xFF0284C7)),
-            ToolDefinitionItem("storage_analyzer", "Storage Analyse", Icons.Default.PieChart, Color(0xFF0EA5E9)),
-            ToolDefinitionItem("music_player", "Music Player", Icons.Default.MusicNote, Color(0xFFF97316)),
-            ToolDefinitionItem("video_player", "Video Player", Icons.Default.PlayArrow, Color(0xFF8B5CF6)),
-            ToolDefinitionItem("gallery", "Photo Gallery", Icons.Default.Image, Color(0xFF10B981)),
-            ToolDefinitionItem("app_lock", "App Lock", Icons.Default.Security, Color(0xFF1E40AF)),
-            ToolDefinitionItem("linkup_share", "LinkUp Share", Icons.Default.Share, Color(0xFF2563EB)),
-            ToolDefinitionItem("documents_reader", "Documents Reader", Icons.AutoMirrored.Filled.MenuBook, Color(0xFF0284C7)),
-            ToolDefinitionItem("compress_zip", "ZIP & Archive", Icons.Default.FolderZip, Color(0xFF7C3AED))
+            ToolDefinitionItem("storage_cleaner", R.string.tool_storage_cleaner, Icons.Default.CleaningServices, Color(0xFF0284C7)),
+            ToolDefinitionItem("storage_analyzer", R.string.tool_storage_analyzer, Icons.Default.PieChart, Color(0xFF0EA5E9)),
+            ToolDefinitionItem("music_player", R.string.tool_music_player, Icons.Default.MusicNote, Color(0xFFF97316)),
+            ToolDefinitionItem("video_player", R.string.tool_video_player, Icons.Default.PlayArrow, Color(0xFF8B5CF6)),
+            ToolDefinitionItem("gallery", R.string.tool_photo_gallery, Icons.Default.Image, Color(0xFF10B981)),
+            ToolDefinitionItem("app_lock", R.string.tool_app_lock, Icons.Default.Security, Color(0xFF1E40AF)),
+            ToolDefinitionItem("linkup_share", R.string.tool_linkup_share, Icons.Default.Share, Color(0xFF2563EB)),
+            ToolDefinitionItem("documents_reader", R.string.tool_documents_reader, Icons.AutoMirrored.Filled.MenuBook, Color(0xFF0284C7)),
+            ToolDefinitionItem("compress_zip", R.string.tool_zip_archive, Icons.Default.FolderZip, Color(0xFF7C3AED)),
+            ToolDefinitionItem("applications_manager", R.string.tool_applications, Icons.Default.Apps, Color(0xFF10B981))
         )
     }
 
     val premiumTools = remember {
         listOf(
-            ToolDefinitionItem("tasks_tool", "Tasks", Icons.Default.TaskAlt, Color(0xFF0284C7)),
-            ToolDefinitionItem("hidden_files", "Hidden Items", Icons.Default.VisibilityOff, Color(0xFF64748B)),
-            ToolDefinitionItem("premium_converter", "Files Converter", Icons.Default.Sync, Color(0xFFF59E0B)),
-            ToolDefinitionItem("remote_sharing", "Remote Share", Icons.Default.Public, Color(0xFF3B82F6)),
-            ToolDefinitionItem("block_note", "Block Note", Icons.Default.EditNote, Color(0xFF10B981)),
-            ToolDefinitionItem("scan_convert", "Scan & Convert", Icons.Default.DocumentScanner, Color(0xFF0EA5E9))
+            ToolDefinitionItem("tasks_tool", R.string.tool_tasks, Icons.Default.TaskAlt, Color(0xFF0284C7)),
+            ToolDefinitionItem("hidden_files", R.string.tool_hidden_items, Icons.Default.VisibilityOff, Color(0xFF64748B)),
+            ToolDefinitionItem("premium_converter", R.string.tool_files_converter, Icons.Default.Sync, Color(0xFFF59E0B)),
+            ToolDefinitionItem("remote_sharing", R.string.tool_remote_share, Icons.Default.Public, Color(0xFF3B82F6)),
+            ToolDefinitionItem("block_note", R.string.tool_block_note, Icons.Default.EditNote, Color(0xFF10B981)),
+            ToolDefinitionItem("scan_convert", R.string.tool_scan_convert, Icons.Default.DocumentScanner, Color(0xFF0EA5E9))
         )
+    }
+
+    val activeToolsList = if (selectedTab == ToolCategoryTab.NORMAL) freeTools else premiumTools
+    val isPremiumTab = selectedTab == ToolCategoryTab.PREMIUM
+    val resolvedTitles = activeToolsList.associate { it.id to stringResource(it.titleRes) }
+    val displayedTools = if (externalSearchQuery.isBlank()) {
+        activeToolsList
+    } else {
+        activeToolsList.filter {
+            UnifiedSearchMatcher.matchesAnyField(externalSearchQuery, resolvedTitles[it.id].orEmpty(), it.id)
+        }
     }
 
     LazyColumn(
@@ -196,13 +209,13 @@ fun ToolsScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.GridView,
-                            contentDescription = "Free",
+                            contentDescription = stringResource(R.string.tools_tab_free),
                             tint = if (selectedTab == ToolCategoryTab.NORMAL) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Free",
+                            text = stringResource(R.string.tools_tab_free),
                             fontSize = 13.sp,
                             fontWeight = if (selectedTab == ToolCategoryTab.NORMAL) FontWeight.Bold else FontWeight.SemiBold,
                             color = if (selectedTab == ToolCategoryTab.NORMAL) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
@@ -237,29 +250,19 @@ fun ToolsScreen(
                     ) {
                         Icon(
                             painter = painterResource(id = R.drawable.ic_crown),
-                            contentDescription = "Premium",
+                            contentDescription = stringResource(R.string.tools_tab_premium),
                             tint = if (selectedTab == ToolCategoryTab.PREMIUM) Color(0xFFFBBF24) else Color(0xFFF59E0B),
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Premium",
+                            text = stringResource(R.string.tools_tab_premium),
                             fontSize = 13.sp,
                             fontWeight = if (selectedTab == ToolCategoryTab.PREMIUM) FontWeight.Bold else FontWeight.SemiBold,
                             color = if (selectedTab == ToolCategoryTab.PREMIUM) Color.White else MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
-            }
-        }
-
-        val activeToolsList = if (selectedTab == ToolCategoryTab.NORMAL) freeTools else premiumTools
-        val isPremiumTab = selectedTab == ToolCategoryTab.PREMIUM
-        val displayedTools = if (externalSearchQuery.isBlank()) {
-            activeToolsList
-        } else {
-            activeToolsList.filter {
-                UnifiedSearchMatcher.matchesAnyField(externalSearchQuery, it.title, it.id)
             }
         }
 
@@ -362,9 +365,10 @@ private fun ToolCardItem(
                     ),
                 contentAlignment = Alignment.Center
             ) {
+                val toolTitle = stringResource(tool.titleRes)
                 Icon(
                     imageVector = tool.icon,
-                    contentDescription = tool.title,
+                    contentDescription = toolTitle,
                     tint = if (isLocked) premiumAmberDark else tool.iconBg,
                     modifier = Modifier.size(22.dp)
                 )
@@ -376,8 +380,9 @@ private fun ToolCardItem(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
+                val toolTitle = stringResource(tool.titleRes)
                 Text(
-                    text = tool.title,
+                    text = toolTitle,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -398,7 +403,7 @@ private fun ToolCardItem(
                     ) {
                         Icon(
                             painter = painterResource(id = R.drawable.ic_crown),
-                            contentDescription = "Premium Crown",
+                            contentDescription = stringResource(R.string.tools_tab_premium),
                             tint = if (isDark) Color(0xFFFBBF24) else premiumAmberDark,
                             modifier = Modifier
                                 .size(11.dp)
@@ -406,7 +411,7 @@ private fun ToolCardItem(
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
-                            text = "Premium",
+                            text = stringResource(R.string.tools_tab_premium),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (isDark) Color(0xFFFBBF24) else premiumAmberDark,
@@ -420,7 +425,7 @@ private fun ToolCardItem(
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
                     imageVector = Icons.Default.Lock,
-                    contentDescription = "Locked",
+                    contentDescription = stringResource(R.string.tools_locked),
                     tint = premiumAmberDark,
                     modifier = Modifier
                         .size(15.dp)

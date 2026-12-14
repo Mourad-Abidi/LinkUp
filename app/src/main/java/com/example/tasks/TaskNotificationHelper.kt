@@ -14,6 +14,7 @@ import com.example.R
 import com.example.data.model.TaskDateTimeHelper
 import com.example.data.model.TaskItem
 import com.example.data.model.TaskPriority
+import com.example.util.LocaleHelper
 import com.example.util.NotificationHelper
 
 object TaskNotificationHelper {
@@ -31,13 +32,14 @@ object TaskNotificationHelper {
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val locCtx = LocaleHelper.withPersistedLocale(context.applicationContext)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         val channel = NotificationChannel(
             CHANNEL_TASK_REMINDERS,
-            context.getString(R.string.tasks_notif_channel_name),
+            locCtx.getString(R.string.tasks_notif_channel_name),
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = context.getString(R.string.tasks_notif_channel_desc)
+            description = locCtx.getString(R.string.tasks_notif_channel_desc)
             enableVibration(true)
         }
         manager.createNotificationChannel(channel)
@@ -82,16 +84,18 @@ object TaskNotificationHelper {
 
     fun showTaskReminder(context: Context, task: TaskItem): Boolean {
         val appContext = context.applicationContext
+        val locCtx = LocaleHelper.withPersistedLocale(appContext)
+        val locale = LocaleHelper.toLocale(LocaleHelper.getPersistedLanguageTag(appContext))
         ensureChannel(appContext)
         if (!NotificationHelper.hasNotificationPermission(appContext)) {
             return false
         }
 
-        val dueSummary = TaskDateTimeHelper.formatDueSummary(task)
-        val priorityPrefix = if (task.priority == TaskPriority.HIGH) "High priority • " else ""
+        val dueSummary = TaskDateTimeHelper.formatDueSummary(locCtx, task, locale = locale)
+        val priorityPrefix = if (task.priority == TaskPriority.HIGH) locCtx.getString(R.string.tasks_notif_high_priority) else ""
         val contentLine = buildString {
             append(priorityPrefix)
-            append("Due ")
+            append(locCtx.getString(R.string.tasks_notif_due_prefix))
             append(dueSummary)
             if (task.description.isNotBlank()) {
                 append(" — ")
@@ -101,7 +105,7 @@ object TaskNotificationHelper {
 
         val builder = NotificationCompat.Builder(appContext, CHANNEL_TASK_REMINDERS)
             .setSmallIcon(R.drawable.ic_widget_tasks_logo)
-            .setContentTitle(task.title.ifBlank { appContext.getString(R.string.tasks_title) })
+            .setContentTitle(task.title.ifBlank { locCtx.getString(R.string.tasks_title) })
             .setContentText(contentLine)
             .setStyle(NotificationCompat.BigTextStyle().bigText(contentLine))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -110,7 +114,7 @@ object TaskNotificationHelper {
             .setContentIntent(createOpenTaskPendingIntent(appContext, task.id))
             .addAction(
                 R.drawable.ic_widget_task_checked,
-                appContext.getString(R.string.tasks_notif_action_done),
+                locCtx.getString(R.string.tasks_notif_action_done),
                 createCompleteActionPendingIntent(appContext, task.id)
             )
 

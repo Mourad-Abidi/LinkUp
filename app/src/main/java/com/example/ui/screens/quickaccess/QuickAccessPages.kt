@@ -100,6 +100,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -112,6 +113,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import com.example.R
 import com.example.data.model.ExternalStorageAccount
 import com.example.data.model.FileCategory
 import com.example.data.model.FileItem
@@ -128,6 +130,8 @@ import com.example.ui.screens.toolpages.ToolPageLayout
 import com.example.ui.theme.DarkElectricBlue
 import com.example.ui.theme.DarkPrimaryBackground
 import com.example.ui.theme.LightPrimaryBlue
+import com.example.util.LocalAppPreferences
+import com.example.util.LocaleHelper
 import com.example.util.ShareActionResult
 import com.example.util.ShareHelper
 import kotlinx.coroutines.Dispatchers
@@ -147,282 +151,23 @@ private fun formatDurationMs(ms: Long): String {
     return String.format(Locale.US, "%02d:%02d", mins, secs)
 }
 
-// =============================================================================
-// 1. DOWNLOADS HUB PAGE
-// =============================================================================
 @Composable
-fun QuickAccessDownloadsPage(
-    allFiles: List<FileItem>,
-    onClearCache: () -> Unit,
-    onCreateSampleDownload: (String) -> Unit,
-    onOpenFile: (FileItem) -> Unit,
-    onBrowseFiles: () -> Unit,
-    onBack: () -> Unit,
-    externalSearchQuery: String = "",
-    externalTypeFilter: com.example.ui.search.UnifiedSearchTypeFilter = com.example.ui.search.UnifiedSearchTypeFilter.ALL,
-    onClearExternalSearch: () -> Unit = {},
-    onOpenWithFile: (FileItem) -> Unit = {}
-) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
-    val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
-    val context = LocalContext.current
-    val isSearchFiltering = externalSearchQuery.isNotBlank() ||
-        externalTypeFilter != com.example.ui.search.UnifiedSearchTypeFilter.ALL
-
-    val downloadFiles = remember(allFiles) {
-        allFiles.filter { !it.isDirectory }
-    }
-
-    var selectedFilter by remember { mutableStateOf("All") }
-
-    val filteredDownloads = remember(downloadFiles, selectedFilter, externalSearchQuery, externalTypeFilter) {
-        val byCategory = when (selectedFilter) {
-            "Documents" -> downloadFiles.filter {
-                it.category == FileCategory.DOCUMENTS ||
-                    it.category == FileCategory.PDF ||
-                    it.extension.lowercase() in listOf("pdf", "txt", "md", "doc", "docx", "csv", "json", "xml")
-            }
-            "Media" -> downloadFiles.filter {
-                it.category == FileCategory.IMAGES ||
-                    it.category == FileCategory.VIDEOS ||
-                    it.category == FileCategory.AUDIO
-            }
-            "Archives" -> downloadFiles.filter {
-                it.category == FileCategory.ARCHIVES ||
-                    it.extension.lowercase() in listOf("zip", "rar", "7z", "tar", "gz")
-            }
-            "APK" -> downloadFiles.filter {
-                it.category == FileCategory.APK || it.extension.equals("apk", ignoreCase = true)
-            }
-            else -> downloadFiles
-        }
-        byCategory.filter {
-            com.example.ui.search.UnifiedSearchMatcher.matchesFileItem(
-                it,
-                externalSearchQuery,
-                externalTypeFilter
-            )
-        }
-    }
-
-    val totalDownloadSize = remember(downloadFiles) {
-        StorageDevice.formatBytes(downloadFiles.sumOf { it.sizeBytes })
-    }
-    val dateFormatter = remember { SimpleDateFormat("MMM dd, HH:mm", Locale.getDefault()) }
-
-    ToolPageLayout(
-        title = "Downloads Center",
-        icon = Icons.Default.Download,
-        iconBg = Color(0xFF10B981),
-        subtitle = "Indexed files in Downloads and cache utilities",
-        onBack = onBack,
-        actions = {
-            GlassmorphicLabel(
-                text = "Browse Files",
-                accentColor = Color(0xFF10B981),
-                shape = RoundedCornerShape(8.dp),
-                fontSize = 11.sp,
-                horizontalPadding = 8.dp,
-                verticalPadding = 3.dp,
-                onClick = onBrowseFiles
-            )
-        }
-    ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("downloads_screen")
-                .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    StatMetricCard(
-                        title = "Total Downloads",
-                        value = "${downloadFiles.size} files",
-                        sub = totalDownloadSize,
-                        icon = Icons.Default.Download,
-                        color = Color(0xFF10B981),
-                        modifier = Modifier.weight(1f),
-                        isDark = isDark
-                    )
-                    StatMetricCard(
-                        title = "Active Filter",
-                        value = "${filteredDownloads.size} shown",
-                        sub = "Category: $selectedFilter",
-                        icon = Icons.Default.FolderOpen,
-                        color = Color(0xFF0284C7),
-                        modifier = Modifier.weight(1f),
-                        isDark = isDark
-                    )
-                }
-            }
-
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = { onCreateSampleDownload("LinkUp_Storage_Summary.pdf") },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
-                        modifier = Modifier.weight(1.2f)
-                    ) {
-                        Icon(Icons.Default.ArrowDownward, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Save Summary PDF", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    OutlinedButton(
-                        onClick = onClearCache,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Clear Cache", fontSize = 11.sp)
-                    }
-                }
-            }
-
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(listOf("All", "Documents", "Media", "Archives", "APK")) { filter ->
-                        FilterChip(
-                            selected = selectedFilter == filter,
-                            onClick = { selectedFilter = filter },
-                            label = { Text(filter, fontSize = 11.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFF10B981),
-                                selectedLabelColor = Color.White
-                            )
-                        )
-                    }
-                }
-            }
-
-            item {
-                Text(
-                    text = "Downloaded Files (${filteredDownloads.size})",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            if (filteredDownloads.isEmpty() && isSearchFiltering) {
-                item {
-                    com.example.ui.search.UnifiedSearchEmptyState(
-                        query = externalSearchQuery,
-                        onClearSearch = onClearExternalSearch,
-                        testTag = "downloads_search_empty_state"
-                    )
-                }
-            } else if (filteredDownloads.isEmpty()) {
-                item {
-                    Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(Icons.Default.Download, contentDescription = null, tint = Color(0xFF10B981), modifier = Modifier.size(32.dp))
-                            Text("No files in $selectedFilter", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            Text("Files saved to your device Downloads folder will appear here automatically.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                        }
-                    }
-                }
-            } else {
-                items(filteredDownloads, key = { it.path }) { file ->
-                    var menuExpanded by remember { mutableStateOf(false) }
-                    Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.6f else 0.8f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenFile(file) }
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xFF10B981).copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.Description, contentDescription = null, tint = Color(0xFF10B981), modifier = Modifier.size(20.dp))
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(file.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    "${file.formattedSize} • ${dateFormatter.format(Date(file.modifiedTime))}",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Box {
-                                IconButton(
-                                    onClick = { menuExpanded = true },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = primaryAccent, modifier = Modifier.size(20.dp))
-                                }
-                                DropdownMenu(
-                                    expanded = menuExpanded,
-                                    onDismissRequest = { menuExpanded = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("Open", fontWeight = FontWeight.Medium) },
-                                        leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null, tint = primaryAccent) },
-                                        onClick = {
-                                            menuExpanded = false
-                                            onOpenFile(file)
-                                        }
-                                    )
-                                    if (!file.isDirectory && com.example.util.ImageIntentHelper.isImageFileItem(file)) {
-                                        DropdownMenuItem(
-                                            text = { Text("Open with", fontWeight = FontWeight.Medium) },
-                                            leadingIcon = { Icon(Icons.Default.OpenInNew, contentDescription = null, tint = primaryAccent) },
-                                            onClick = {
-                                                menuExpanded = false
-                                                onOpenWithFile(file)
-                                            }
-                                        )
-                                    }
-                                    DropdownMenuItem(
-                                        text = { Text("Share", fontWeight = FontWeight.Medium) },
-                                        leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
-                                        onClick = {
-                                            menuExpanded = false
-                                            ShareHelper.shareFiles(context, listOf(file))
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+private fun localizedReadingModeLabel(modeKey: String): String = when (modeKey) {
+    "Day" -> stringResource(R.string.qa_mode_day)
+    "Sepia" -> stringResource(R.string.qa_mode_sepia)
+    "Night" -> stringResource(R.string.qa_mode_night)
+    else -> modeKey
 }
+
+@Composable
+private fun localizedExternalProviderLabel(providerKey: String): String = when (providerKey) {
+    "SD Card" -> stringResource(R.string.explore_sd_card)
+    "Local Folder" -> stringResource(R.string.qa_provider_local_folder)
+    "WebDAV Profile" -> stringResource(R.string.qa_provider_webdav)
+    else -> providerKey
+}
+
+// Downloads page is implemented in DownloadsScreen.kt.
 
 // Legacy QuickAccessPhotosPage removed; Gallery page is implemented in GalleryScreen.kt.
 
@@ -509,14 +254,15 @@ fun QuickAccessVideosPage(
     }
 
     ToolPageLayout(
-        title = "Videos Studio & Player",
+        title = stringResource(R.string.qa_videos_title),
+        pageTagKey = "Videos Studio & Player",
         icon = Icons.Default.Movie,
         iconBg = Color(0xFFEC4899),
-        subtitle = "Hardware ExoPlayer playback, metadata & audio extraction",
+        subtitle = stringResource(R.string.qa_videos_subtitle),
         onBack = onBack,
         actions = {
             GlassmorphicLabel(
-                text = "Full Player",
+                text = stringResource(R.string.qa_full_player),
                 accentColor = Color(0xFFEC4899),
                 shape = RoundedCornerShape(8.dp),
                 fontSize = 11.sp,
@@ -539,18 +285,19 @@ fun QuickAccessVideosPage(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     StatMetricCard(
-                        title = "Video Library",
-                        value = "${videos.size} clips",
-                        sub = videoMeta?.let { "${it.width}×${it.height} • ${formatDurationMs(it.durationMs)}" } ?: "Device Clips",
+                        title = stringResource(R.string.qa_video_library),
+                        value = stringResource(R.string.qa_clips_count_fmt, videos.size),
+                        sub = videoMeta?.let { "${it.width}×${it.height} • ${formatDurationMs(it.durationMs)}" }
+                            ?: stringResource(R.string.qa_device_clips),
                         icon = Icons.Default.Movie,
                         color = Color(0xFFEC4899),
                         modifier = Modifier.weight(1f),
                         isDark = isDark
                     )
                     StatMetricCard(
-                        title = "Storage Consumption",
+                        title = stringResource(R.string.qa_storage_consumption),
                         value = totalVideoSize,
-                        sub = selectedVideo?.formattedSize ?: "0 B selected",
+                        sub = selectedVideo?.formattedSize ?: stringResource(R.string.qa_bytes_selected_fmt, "0 B"),
                         icon = Icons.Default.Storage,
                         color = Color(0xFF8B5CF6),
                         modifier = Modifier.weight(1f),
@@ -597,7 +344,7 @@ fun QuickAccessVideosPage(
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {
-                                Text("No accessible video selected", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                Text(stringResource(R.string.qa_no_video_selected), color = Color(0xFF94A3B8), fontSize = 12.sp)
                             }
                         }
 
@@ -654,14 +401,14 @@ fun QuickAccessVideosPage(
                             ) {
                                 Icon(
                                     if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                    contentDescription = "Play/Pause",
+                                    contentDescription = stringResource(R.string.qa_play_pause_desc),
                                     tint = Color.White
                                 )
                             }
 
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listOf(0.5f, 1.0f, 1.5f, 2.0f).forEach { spd ->
-                                    val label = "${spd}x"
+                                    val label = stringResource(R.string.qa_speed_fmt, spd.toString())
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(6.dp))
@@ -694,7 +441,7 @@ fun QuickAccessVideosPage(
                     ) {
                         Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Extract Audio (M4A)", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.qa_extract_audio_m4a), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
 
                     OutlinedButton(
@@ -704,13 +451,13 @@ fun QuickAccessVideosPage(
                     ) {
                         Icon(Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Open A/V Studio", fontSize = 11.sp)
+                        Text(stringResource(R.string.qa_open_av_studio), fontSize = 11.sp)
                     }
                 }
             }
 
             item {
-                Text("Video Files (${videos.size})", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.qa_video_files_fmt, videos.size), fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
 
             if (videos.isEmpty()) {
@@ -728,8 +475,8 @@ fun QuickAccessVideosPage(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Default.Movie, contentDescription = null, tint = Color(0xFFEC4899), modifier = Modifier.size(34.dp))
-                            Text("No videos found on accessible storage", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            OutlinedButton(onClick = onBrowseFiles) { Text("Browse Storage") }
+                            Text(stringResource(R.string.qa_no_videos_found), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            OutlinedButton(onClick = onBrowseFiles) { Text(stringResource(R.string.qa_browse_storage)) }
                         }
                     }
                 }
@@ -767,7 +514,7 @@ fun QuickAccessVideosPage(
                                 Text("${vid.formattedSize} • ${vid.extension.uppercase()}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             TextButton(onClick = { onOpenFile(vid) }) {
-                                Text("Open", fontSize = 11.sp)
+                                Text(stringResource(R.string.documents_menu_open), fontSize = 11.sp)
                             }
                         }
                     }
@@ -804,23 +551,24 @@ fun QuickAccessDocumentsPage(
         }
     }
 
+    val appPrefs = LocalAppPreferences.current
     var selectedDoc by remember(docs) { mutableStateOf(docs.firstOrNull()) }
     var selectedReadingMode by remember { mutableStateOf("Day") }
     var activePage by remember { mutableIntStateOf(1) }
     var totalPages by remember { mutableIntStateOf(1) }
-    var previewText by remember { mutableStateOf("Select a document below to inspect its real contents.") }
+    var previewText by remember { mutableStateOf(context.getString(R.string.qa_doc_preview_default)) }
 
-    LaunchedEffect(selectedDoc, activePage) {
+    LaunchedEffect(selectedDoc, activePage, appPrefs.languageTag) {
         val doc = selectedDoc
         if (doc == null) {
             totalPages = 1
-            previewText = "No documents discovered on accessible storage yet."
+            previewText = context.getString(R.string.qa_doc_preview_none)
             return@LaunchedEffect
         }
         val f = File(doc.path)
         if (!f.exists() || !f.canRead()) {
             totalPages = 1
-            previewText = "Cannot read file ${doc.name} (check storage permissions)."
+            previewText = context.getString(R.string.qa_doc_cannot_read, doc.name)
             return@LaunchedEffect
         }
         val ext = doc.extension.lowercase()
@@ -831,16 +579,18 @@ fun QuickAccessDocumentsPage(
             val clampedPage = activePage.coerceIn(1, pageCount)
             if (clampedPage != activePage) activePage = clampedPage
             previewText = when (val txtRes = pdfEngine.extractPageText(f, clampedPage)) {
-                is ToolResult.Success -> txtRes.data.ifBlank { "(Page $clampedPage has no extractable text — likely a scanned image page. Open in Documents Reader to view rendered page.)" }
+                is ToolResult.Success -> txtRes.data.ifBlank {
+                    context.getString(R.string.qa_doc_pdf_no_text, clampedPage)
+                }
                 is ToolResult.Error -> txtRes.message
             }
         } else if (ext in listOf("txt", "md", "csv", "json", "xml", "log", "kt", "java", "html", "css", "js", "ini", "yaml", "yml")) {
             val pages = withContext(Dispatchers.IO) {
                 runCatching {
                     val raw = f.readText()
-                    if (raw.isEmpty()) listOf("(Empty text file)")
+                    if (raw.isEmpty()) listOf(context.getString(R.string.qa_doc_empty_text))
                     else raw.chunked(800).take(100)
-                }.getOrElse { listOf("Unable to read text: ${it.message}") }
+                }.getOrElse { listOf(context.getString(R.string.qa_doc_read_error, it.message ?: "")) }
             }
             totalPages = pages.size.coerceAtLeast(1)
             val clamped = activePage.coerceIn(1, totalPages)
@@ -849,21 +599,22 @@ fun QuickAccessDocumentsPage(
         } else {
             totalPages = 1
             activePage = 1
-            previewText = "${doc.name} (${doc.formattedSize}, ${ext.uppercase()}).\nTap Open to launch this file in an installed document viewer."
+            previewText = context.getString(R.string.qa_doc_open_viewer_hint, doc.name, doc.formattedSize, ext.uppercase())
         }
     }
 
     val totalDocsSize = remember(docs) { StorageDevice.formatBytes(docs.sumOf { it.sizeBytes }) }
 
     ToolPageLayout(
-        title = "Documents Center",
+        title = stringResource(R.string.qa_docs_title),
+        pageTagKey = "Documents Center",
         icon = Icons.Default.Description,
         iconBg = Color(0xFF0284C7),
-        subtitle = "PDF studio, text reader, format converter & document browser",
+        subtitle = stringResource(R.string.qa_docs_subtitle),
         onBack = onBack,
         actions = {
             IconButton(onClick = onOpenTextEditor) {
-                Icon(Icons.Default.Edit, contentDescription = "New Document", tint = Color(0xFF0284C7))
+                Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.qa_new_doc_desc), tint = Color(0xFF0284C7))
             }
         }
     ) {
@@ -880,18 +631,19 @@ fun QuickAccessDocumentsPage(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     StatMetricCard(
-                        title = "Document Archives",
-                        value = "${docs.size} files",
-                        sub = "${docs.count { it.extension.equals("pdf", true) }} PDFs",
+                        title = stringResource(R.string.qa_doc_archives),
+                        value = stringResource(R.string.qa_files_count_fmt, docs.size),
+                        sub = stringResource(R.string.qa_pdfs_count_fmt, docs.count { it.extension.equals("pdf", true) }),
                         icon = Icons.Default.Description,
                         color = Color(0xFF0284C7),
                         modifier = Modifier.weight(1f),
                         isDark = isDark
                     )
                     StatMetricCard(
-                        title = "Total Size",
+                        title = stringResource(R.string.qa_total_size),
                         value = totalDocsSize,
-                        sub = selectedDoc?.let { "Page $activePage / $totalPages" } ?: "No Selection",
+                        sub = selectedDoc?.let { stringResource(R.string.qa_page_short_fmt, activePage, totalPages) }
+                            ?: stringResource(R.string.qa_no_selection),
                         icon = Icons.Default.Bookmark,
                         color = Color(0xFF10B981),
                         modifier = Modifier.weight(1f),
@@ -913,7 +665,7 @@ fun QuickAccessDocumentsPage(
                     ) {
                         Icon(Icons.Default.FolderZip, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("PDF Tools", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.qa_pdf_tools), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
 
                     OutlinedButton(
@@ -923,7 +675,7 @@ fun QuickAccessDocumentsPage(
                     ) {
                         Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Convert Doc", fontSize = 11.sp)
+                        Text(stringResource(R.string.qa_convert_doc), fontSize = 11.sp)
                     }
 
                     OutlinedButton(
@@ -933,7 +685,7 @@ fun QuickAccessDocumentsPage(
                     ) {
                         Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Text Editor", fontSize = 11.sp)
+                        Text(stringResource(R.string.qa_text_editor), fontSize = 11.sp)
                     }
                 }
             }
@@ -962,7 +714,7 @@ fun QuickAccessDocumentsPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                selectedDoc?.name ?: "Document Reader Preview",
+                                selectedDoc?.name ?: stringResource(R.string.qa_doc_reader_preview),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -981,7 +733,7 @@ fun QuickAccessDocumentsPage(
                                             .padding(horizontal = 8.dp, vertical = 3.dp)
                                     ) {
                                         Text(
-                                            mode,
+                                            localizedReadingModeLabel(mode),
                                             fontSize = 10.sp,
                                             color = if (selectedReadingMode == mode) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -1020,16 +772,16 @@ fun QuickAccessDocumentsPage(
                                 onClick = { if (activePage > 1) activePage-- },
                                 enabled = activePage > 1
                             ) {
-                                Text("< Prev Page", fontSize = 11.sp)
+                                Text(stringResource(R.string.qa_prev_page), fontSize = 11.sp)
                             }
 
-                            Text("Page $activePage of $totalPages", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.qa_page_of_fmt, activePage, totalPages), fontSize = 11.sp, fontWeight = FontWeight.Bold)
 
                             TextButton(
                                 onClick = { if (activePage < totalPages) activePage++ },
                                 enabled = activePage < totalPages
                             ) {
-                                Text("Next Page >", fontSize = 11.sp)
+                                Text(stringResource(R.string.qa_next_page), fontSize = 11.sp)
                             }
                         }
                     }
@@ -1037,7 +789,7 @@ fun QuickAccessDocumentsPage(
             }
 
             item {
-                Text("All Documents (${docs.size})", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.qa_all_docs_fmt, docs.size), fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
 
             items(docs, key = { it.path }) { doc ->
@@ -1073,10 +825,14 @@ fun QuickAccessDocumentsPage(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(doc.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${doc.formattedSize} • ${doc.extension.uppercase()} Document", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "${doc.formattedSize} • ${stringResource(R.string.qa_ext_doc_fmt, doc.extension.uppercase())}",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         IconButton(onClick = { onOpenFile(doc) }) {
-                            Icon(Icons.Default.FolderOpen, contentDescription = "Open", tint = primaryAccent)
+                            Icon(Icons.Default.FolderOpen, contentDescription = stringResource(R.string.documents_menu_open), tint = primaryAccent)
                         }
                     }
                 }
@@ -1159,14 +915,15 @@ fun QuickAccessMusicPage(
     }
 
     ToolPageLayout(
-        title = "Music & Audio Studio",
+        title = stringResource(R.string.qa_music_title),
+        pageTagKey = "Music & Audio Studio",
         icon = Icons.Default.MusicNote,
         iconBg = Color(0xFFF97316),
-        subtitle = "Real audio playback, track metadata & format tools",
+        subtitle = stringResource(R.string.qa_music_subtitle),
         onBack = onBack,
         actions = {
             GlassmorphicLabel(
-                text = "Full Player",
+                text = stringResource(R.string.qa_full_player),
                 accentColor = Color(0xFFF97316),
                 shape = RoundedCornerShape(8.dp),
                 fontSize = 11.sp,
@@ -1189,8 +946,8 @@ fun QuickAccessMusicPage(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     StatMetricCard(
-                        title = "Music Collection",
-                        value = "${tracks.size} tracks",
+                        title = stringResource(R.string.qa_music_collection),
+                        value = stringResource(R.string.qa_tracks_count_fmt, tracks.size),
                         sub = StorageDevice.formatBytes(tracks.sumOf { it.sizeBytes }),
                         icon = Icons.Default.MusicNote,
                         color = Color(0xFFF97316),
@@ -1198,12 +955,13 @@ fun QuickAccessMusicPage(
                         isDark = isDark
                     )
                     StatMetricCard(
-                        title = "Track Details",
+                        title = stringResource(R.string.qa_track_details),
                         value = audioMeta?.let {
-                            if (it.bitrateBps > 0) "${it.bitrateBps / 1000} kbps"
+                            if (it.bitrateBps > 0) stringResource(R.string.qa_kbps_fmt, it.bitrateBps / 1000)
                             else it.mimeType.substringAfter('/').uppercase()
-                        } ?: "Ready",
-                        sub = audioMeta?.let { "${it.artist} • ${formatDurationMs(it.durationMs)}" } ?: "Select Track",
+                        } ?: stringResource(R.string.qa_ready),
+                        sub = audioMeta?.let { "${it.artist} • ${formatDurationMs(it.durationMs)}" }
+                            ?: stringResource(R.string.qa_select_track),
                         icon = Icons.Default.Equalizer,
                         color = Color(0xFFEAB308),
                         modifier = Modifier.weight(1f),
@@ -1246,7 +1004,7 @@ fun QuickAccessMusicPage(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = audioMeta?.title ?: currentTrack?.name ?: "No Audio Track Found",
+                                    text = audioMeta?.title ?: currentTrack?.name ?: stringResource(R.string.qa_no_audio_found),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -1254,9 +1012,9 @@ fun QuickAccessMusicPage(
                                 )
                                 Text(
                                     text = if (currentTrack != null) {
-                                        "${audioMeta?.artist ?: "Unknown Artist"} • ${currentTrack.extension.uppercase()} • ${currentTrack.formattedSize}"
+                                        "${audioMeta?.artist ?: stringResource(R.string.music_unknown_artist)} • ${currentTrack.extension.uppercase()} • ${currentTrack.formattedSize}"
                                     } else {
-                                        "Add audio files on your device to play"
+                                        stringResource(R.string.qa_add_audio_hint)
                                     },
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1297,7 +1055,7 @@ fun QuickAccessMusicPage(
                             IconButton(onClick = { isShuffle = !isShuffle }) {
                                 Icon(
                                     Icons.Default.Shuffle,
-                                    contentDescription = "Shuffle",
+                                    contentDescription = stringResource(R.string.qa_shuffle_desc),
                                     tint = if (isShuffle) Color(0xFFF97316) else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -1309,7 +1067,7 @@ fun QuickAccessMusicPage(
                                 },
                                 enabled = tracks.isNotEmpty()
                             ) {
-                                Icon(Icons.Default.SkipPrevious, contentDescription = "Previous")
+                                Icon(Icons.Default.SkipPrevious, contentDescription = stringResource(R.string.media_action_previous))
                             }
                             Box(
                                 modifier = Modifier
@@ -1321,7 +1079,7 @@ fun QuickAccessMusicPage(
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = "Play/Pause", tint = Color.White)
+                                Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = stringResource(R.string.qa_play_pause_desc), tint = Color.White)
                             }
                             IconButton(
                                 onClick = {
@@ -1335,7 +1093,7 @@ fun QuickAccessMusicPage(
                                 },
                                 enabled = tracks.isNotEmpty()
                             ) {
-                                Icon(Icons.Default.SkipNext, contentDescription = "Next")
+                                Icon(Icons.Default.SkipNext, contentDescription = stringResource(R.string.media_action_next))
                             }
                             IconButton(
                                 onClick = {
@@ -1345,7 +1103,7 @@ fun QuickAccessMusicPage(
                             ) {
                                 Icon(
                                     Icons.Default.Repeat,
-                                    contentDescription = "Repeat",
+                                    contentDescription = stringResource(R.string.qa_repeat_desc),
                                     tint = if (isRepeat) Color(0xFFF97316) else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -1367,7 +1125,7 @@ fun QuickAccessMusicPage(
                     ) {
                         Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("File Converter", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.qa_file_converter), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
 
                     OutlinedButton(
@@ -1377,13 +1135,13 @@ fun QuickAccessMusicPage(
                     ) {
                         Icon(Icons.Default.Equalizer, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Full Player", fontSize = 11.sp)
+                        Text(stringResource(R.string.qa_full_player), fontSize = 11.sp)
                     }
                 }
             }
 
             item {
-                Text("Audio Tracks (${tracks.size})", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.qa_audio_tracks_fmt, tracks.size), fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
 
             items(tracks.indices.toList(), key = { tracks[it].path }) { idx ->
@@ -1423,7 +1181,7 @@ fun QuickAccessMusicPage(
                             Text("${trk.formattedSize} • ${trk.extension.uppercase()}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { onOpenFile(trk) }) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = "Open", tint = Color(0xFFF97316))
+                            Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.documents_menu_open), tint = Color(0xFFF97316))
                         }
                     }
                 }
@@ -1460,10 +1218,11 @@ fun QuickAccessCloudStoragePage(
     val activeAccount = externalAccounts.find { it.id == selectedAccountId } ?: externalAccounts.firstOrNull()
 
     ToolPageLayout(
-        title = "External & Mounted Storage",
+        title = stringResource(R.string.qa_ext_title),
+        pageTagKey = "External & Mounted Storage",
         icon = Icons.Default.CloudQueue,
         iconBg = Color(0xFF06B6D4),
-        subtitle = "Inspect mounted local paths, USB OTG & configured storage profiles",
+        subtitle = stringResource(R.string.qa_ext_subtitle),
         onBack = onBack,
         actions = {
             Button(
@@ -1474,7 +1233,7 @@ fun QuickAccessCloudStoragePage(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Add Mount", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.qa_add_mount), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
     ) {
@@ -1492,9 +1251,9 @@ fun QuickAccessCloudStoragePage(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Configured Storage Profiles (${externalAccounts.size})", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.qa_configured_profiles_fmt, externalAccounts.size), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         TextButton(onClick = { showAddDialog = true }) {
-                            Text("+ Add Mount", fontSize = 11.sp, color = Color(0xFF06B6D4), fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.qa_add_mount_plus), fontSize = 11.sp, color = Color(0xFF06B6D4), fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -1512,9 +1271,9 @@ fun QuickAccessCloudStoragePage(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(Icons.Default.CloudQueue, contentDescription = null, tint = Color(0xFF06B6D4), modifier = Modifier.size(32.dp))
-                                Text("No External Mounts Configured", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.qa_no_ext_mounts), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "Add a mounted USB OTG, SD Card, or local folder path to scan and index its files. Remote OAuth/SMB protocols require dedicated provider credentials.",
+                                    stringResource(R.string.qa_no_ext_mounts_desc),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
@@ -1563,13 +1322,13 @@ fun QuickAccessCloudStoragePage(
                                                 modifier = Modifier.size(22.dp)
                                             )
                                             GlassmorphicBadge(
-                                                text = if (hasMount) "MOUNTED" else "PROFILE",
+                                                text = stringResource(if (hasMount) R.string.qa_badge_mounted else R.string.qa_badge_profile),
                                                 badgeColor = if (hasMount) Color(0xFF10B981) else Color(0xFFF59E0B)
                                             )
                                         }
                                         Text(acc.name, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(acc.mountedPath.ifBlank { acc.accountEmailOrHost }, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${acc.files.size} items • ${StorageDevice.formatBytes(acc.usedBytes)}", fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                                        Text(stringResource(R.string.qa_items_size_fmt, acc.files.size, StorageDevice.formatBytes(acc.usedBytes)), fontSize = 10.sp, fontWeight = FontWeight.Medium)
                                     }
                                 }
                             }
@@ -1603,7 +1362,11 @@ fun QuickAccessCloudStoragePage(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(activeAccount.name, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                     Text(
-                                        "Provider: ${activeAccount.provider} • ${activeAccount.mountedPath.ifBlank { activeAccount.accountEmailOrHost }}",
+                                        stringResource(
+                                            R.string.qa_provider_fmt,
+                                            localizedExternalProviderLabel(activeAccount.provider),
+                                            activeAccount.mountedPath.ifBlank { activeAccount.accountEmailOrHost }
+                                        ),
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 2
@@ -1612,10 +1375,10 @@ fun QuickAccessCloudStoragePage(
 
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     IconButton(onClick = { onSyncStorage(activeAccount.id) }) {
-                                        Icon(Icons.Default.Sync, contentDescription = "Refresh", tint = Color(0xFF06B6D4))
+                                        Icon(Icons.Default.Sync, contentDescription = stringResource(R.string.action_refresh), tint = Color(0xFF06B6D4))
                                     }
                                     IconButton(onClick = { onRemoveStorage(activeAccount.id) }) {
-                                        Icon(Icons.Default.Delete, contentDescription = "Disconnect", tint = MaterialTheme.colorScheme.error)
+                                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.qa_disconnect_desc), tint = MaterialTheme.colorScheme.error)
                                     }
                                 }
                             }
@@ -1636,8 +1399,8 @@ fun QuickAccessCloudStoragePage(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Indexed: ${StorageDevice.formatBytes(activeAccount.usedBytes)}", fontSize = 11.sp)
-                                Text("${activeAccount.files.size} items indexed", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.qa_indexed_bytes_fmt, StorageDevice.formatBytes(activeAccount.usedBytes)), fontSize = 11.sp)
+                                Text(stringResource(R.string.qa_items_indexed_fmt, activeAccount.files.size), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
 
                             Row(
@@ -1652,7 +1415,7 @@ fun QuickAccessCloudStoragePage(
                                 ) {
                                     Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Add File Ref", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.qa_add_file_ref), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
 
                                 OutlinedButton(
@@ -1662,7 +1425,7 @@ fun QuickAccessCloudStoragePage(
                                 ) {
                                     Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Refresh Index", fontSize = 11.sp)
+                                    Text(stringResource(R.string.qa_refresh_index), fontSize = 11.sp)
                                 }
                             }
                         }
@@ -1676,13 +1439,13 @@ fun QuickAccessCloudStoragePage(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Files in ${activeAccount.name} (${activeAccount.files.size})",
+                            text = stringResource(R.string.qa_files_in_account_fmt, activeAccount.name, activeAccount.files.size),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
                         val isMountedPath = activeAccount.mountedPath.isNotBlank() && File(activeAccount.mountedPath).exists()
                         GlassmorphicBadge(
-                            text = if (isMountedPath) "LOCAL MOUNT" else "PROFILE",
+                            text = stringResource(if (isMountedPath) R.string.qa_badge_local_mount else R.string.qa_badge_profile),
                             badgeColor = Color(0xFF06B6D4)
                         )
                     }
@@ -1703,8 +1466,8 @@ fun QuickAccessCloudStoragePage(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(Icons.Default.CloudQueue, contentDescription = null, tint = Color(0xFF06B6D4), modifier = Modifier.size(36.dp))
-                                Text("No accessible files in this mount", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                Text("Provide a valid mounted directory path (e.g., /storage/... or USB mount) to scan its contents.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                                Text(stringResource(R.string.qa_no_accessible_files_mount), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.qa_no_accessible_files_mount_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                             }
                         }
                     }
@@ -1742,7 +1505,7 @@ fun QuickAccessCloudStoragePage(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(file.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        if (file.isDirectory) "Folder" else "${file.formattedSize} • ${file.path}",
+                                        if (file.isDirectory) stringResource(R.string.files_folder_badge) else "${file.formattedSize} • ${file.path}",
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -1750,7 +1513,7 @@ fun QuickAccessCloudStoragePage(
                                     )
                                 }
                                 IconButton(onClick = { onDeleteCloudFile(activeAccount.id, file) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_remove), tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -1772,19 +1535,19 @@ fun QuickAccessCloudStoragePage(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.CloudQueue, contentDescription = null, tint = Color(0xFF06B6D4))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Add Mounted Storage", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.qa_add_mounted_storage_title), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Volume Type", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.qa_volume_type), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     val providers = listOf("USB OTG", "SD Card", "Local Folder", "WebDAV Profile")
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(providers) { p ->
                             FilterChip(
                                 selected = provider == p,
                                 onClick = { provider = p },
-                                label = { Text(p, fontSize = 10.sp) },
+                                label = { Text(localizedExternalProviderLabel(p), fontSize = 10.sp) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = Color(0xFF06B6D4),
                                     selectedLabelColor = Color.White
@@ -1796,8 +1559,8 @@ fun QuickAccessCloudStoragePage(
                     OutlinedTextField(
                         value = accountName,
                         onValueChange = { accountName = it },
-                        label = { Text("Storage Label") },
-                        placeholder = { Text("e.g. USB Drive") },
+                        label = { Text(stringResource(R.string.qa_storage_label)) },
+                        placeholder = { Text(stringResource(R.string.qa_storage_label_hint)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1805,8 +1568,8 @@ fun QuickAccessCloudStoragePage(
                     OutlinedTextField(
                         value = emailOrHost,
                         onValueChange = { emailOrHost = it },
-                        label = { Text("Notes / Host") },
-                        placeholder = { Text("Local device or host label") },
+                        label = { Text(stringResource(R.string.qa_notes_host_label)) },
+                        placeholder = { Text(stringResource(R.string.qa_notes_host_hint)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1814,7 +1577,7 @@ fun QuickAccessCloudStoragePage(
                     OutlinedTextField(
                         value = remotePath,
                         onValueChange = { remotePath = it },
-                        label = { Text("Accessible Filesystem Path") },
+                        label = { Text(stringResource(R.string.qa_fs_path_label)) },
                         placeholder = { Text("/storage/emulated/0/Documents") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -1829,11 +1592,11 @@ fun QuickAccessCloudStoragePage(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF06B6D4))
                 ) {
-                    Text("Connect Path", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.qa_connect_path_btn), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showAddDialog = false }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }
@@ -1841,10 +1604,10 @@ fun QuickAccessCloudStoragePage(
     if (showUploadDialog && activeAccount != null) {
         AlertDialog(
             onDismissRequest = { showUploadDialog = false },
-            title = { Text("Stage File to ${activeAccount.name}") },
+            title = { Text(stringResource(R.string.qa_stage_file_title, activeAccount.name)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Select a file from indexed storage:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.qa_select_file_indexed), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                     LazyColumn(modifier = Modifier.height(220.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(localFilesToUpload.filter { !it.isDirectory }.take(40), key = { it.path }) { localFile ->
@@ -1870,7 +1633,7 @@ fun QuickAccessCloudStoragePage(
                                         Text(localFile.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(localFile.formattedSize, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    Icon(Icons.Default.CloudUpload, contentDescription = "Add", tint = Color(0xFF06B6D4), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.CloudUpload, contentDescription = stringResource(R.string.action_add), tint = Color(0xFF06B6D4), modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -1878,7 +1641,7 @@ fun QuickAccessCloudStoragePage(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showUploadDialog = false }) { Text("Close") }
+                TextButton(onClick = { showUploadDialog = false }) { Text(stringResource(R.string.action_close)) }
             }
         )
     }

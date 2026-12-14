@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.cloud.CloudFileItem
 import com.example.data.local.HiddenItemRecord
 import com.example.data.model.DocumentClassifier
@@ -63,13 +65,16 @@ import com.example.ui.theme.DarkPrimaryBackground
 import com.example.util.LocalAppPreferences
 import java.util.Locale
 
-enum class UnifiedSearchTypeFilter(val label: String) {
-    ALL("All"),
-    MUSIC("Music"),
-    VIDEOS("Videos"),
-    IMAGES("Images"),
-    DOCUMENTS("Documents"),
-    FOLDERS("Folders")
+enum class UnifiedSearchTypeFilter(
+    val label: String,
+    @androidx.annotation.StringRes val labelRes: Int
+) {
+    ALL("All", R.string.search_filter_all),
+    MUSIC("Music", R.string.search_filter_music),
+    VIDEOS("Videos", R.string.search_filter_videos),
+    IMAGES("Images", R.string.search_filter_images),
+    DOCUMENTS("Documents", R.string.search_filter_documents),
+    FOLDERS("Folders", R.string.search_filter_folders)
 }
 
 data class UnifiedSearchContext(
@@ -313,7 +318,7 @@ fun UnifiedSearchBarStrip(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Clear search",
+                                contentDescription = stringResource(R.string.search_clear_desc),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -330,7 +335,7 @@ fun UnifiedSearchBarStrip(
                     ) {
                         Icon(
                             imageVector = Icons.Default.KeyboardArrowUp,
-                            contentDescription = "Close search",
+                            contentDescription = stringResource(R.string.search_close_desc),
                             tint = accentColor,
                             modifier = Modifier.size(20.dp)
                         )
@@ -354,7 +359,7 @@ fun UnifiedSearchBarStrip(
                             onClick = { onSelectFilter(filter) },
                             label = {
                                 Text(
-                                    text = filter.label,
+                                    text = stringResource(filter.labelRes),
                                     fontSize = 12.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                 )
@@ -404,7 +409,7 @@ fun UnifiedSearchEmptyState(
                 modifier = Modifier.size(44.dp)
             )
             Text(
-                text = "No results found",
+                text = stringResource(R.string.search_no_results),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -412,9 +417,9 @@ fun UnifiedSearchEmptyState(
             )
             Text(
                 text = if (trimmed.isNotEmpty()) {
-                    "Nothing matched \"$trimmed\" in this view."
+                    stringResource(R.string.search_nothing_matched, trimmed)
                 } else {
-                    "No items match the selected filter."
+                    stringResource(R.string.search_no_filter_match)
                 },
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -426,7 +431,7 @@ fun UnifiedSearchEmptyState(
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
                     Text(
-                        text = "Clear search",
+                        text = stringResource(R.string.search_clear_desc),
                         color = accentColor,
                         fontWeight = FontWeight.SemiBold
                     )

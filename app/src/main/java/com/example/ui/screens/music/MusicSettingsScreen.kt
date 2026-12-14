@@ -56,10 +56,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
+import com.example.R
 import com.example.data.model.StorageDevice
 import com.example.data.music.MusicSettingsState
 import com.example.data.music.MusicUiState
@@ -93,14 +95,17 @@ fun MusicSettingsScreen(
     val timerSubtitle = state.sleepTimerRemainingSec?.let { sec ->
         val m = sec / 60
         val s = sec % 60
-        "Active • %d:%02d remaining".format(m, s)
-    } ?: "Off"
+        stringResource(R.string.music_sleep_timer_active_fmt, m, s)
+    } ?: stringResource(R.string.music_sleep_timer_off)
 
     val activeFilterCount = listOf(
         state.settings.hideShortClipsUnder30s,
         state.settings.hideSmallFilesUnder100Kb,
         state.settings.excludeVoiceRecordings
     ).count { it }
+    val activeOutputLabel = state.bluetoothStatus.activeOutputLabel.ifBlank {
+        stringResource(R.string.music_output_phone_speaker)
+    }
 
     LazyColumn(
         modifier = modifier
@@ -110,17 +115,17 @@ fun MusicSettingsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("Settings", color = MusicPalette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("Playback, audio & cache", color = MusicPalette.TextSecondary, fontSize = 12.sp)
+            Text(stringResource(R.string.nav_settings), color = MusicPalette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.music_settings_subtitle), color = MusicPalette.TextSecondary, fontSize = 12.sp)
         }
 
         // 1. PLAYBACK
         item {
-            SettingsGroupCard(title = "Playback") {
+            SettingsGroupCard(title = stringResource(R.string.music_settings_group_playback)) {
                 SettingsSwitchRow(
                     icon = Icons.Default.Animation,
-                    title = "Playback animations",
-                    subtitle = "Artwork pulse & transitions",
+                    title = stringResource(R.string.music_setting_animations_title),
+                    subtitle = stringResource(R.string.music_setting_animations_sub),
                     checked = state.settings.playbackAnimationsEnabled,
                     testTag = "music_setting_animations",
                     onCheckedChange = { enabled ->
@@ -130,7 +135,7 @@ fun MusicSettingsScreen(
                 SettingsDivider()
                 SettingsActionRow(
                     icon = Icons.Default.Bedtime,
-                    title = "Sleep timer",
+                    title = stringResource(R.string.music_setting_sleep_timer_title),
                     subtitle = timerSubtitle,
                     highlightSubtitle = state.sleepTimerRemainingSec != null,
                     testTag = "music_setting_sleep_timer",
@@ -139,8 +144,8 @@ fun MusicSettingsScreen(
                 SettingsDivider()
                 SettingsSwitchRow(
                     icon = Icons.Default.PlayCircleOutline,
-                    title = "Background playback",
-                    subtitle = "Play in background",
+                    title = stringResource(R.string.music_setting_bg_playback_title),
+                    subtitle = stringResource(R.string.music_setting_bg_playback_sub),
                     checked = state.settings.backgroundPlaybackEnabled,
                     testTag = "music_setting_bg_playback",
                     onCheckedChange = { enabled ->
@@ -152,29 +157,31 @@ fun MusicSettingsScreen(
 
         // 2. CONNECTIONS
         item {
-            SettingsGroupCard(title = "Connections") {
+            SettingsGroupCard(title = stringResource(R.string.music_settings_group_connections)) {
                 val btSummary = if (state.bluetoothStatus.isBluetoothConnected) {
-                    "Connected: ${state.bluetoothStatus.bluetoothDeviceNames.joinToString(", ")}"
+                    stringResource(R.string.music_bt_connected_fmt, state.bluetoothStatus.bluetoothDeviceNames.joinToString(", "))
                 } else {
-                    "Output: ${state.bluetoothStatus.activeOutputLabel}"
+                    stringResource(R.string.music_bt_output_fmt, activeOutputLabel)
                 }
                 SettingsActionRow(
                     icon = Icons.Default.BluetoothAudio,
-                    title = "Bluetooth audio",
+                    title = stringResource(R.string.music_setting_bt_title),
                     subtitle = btSummary,
                     highlightSubtitle = state.bluetoothStatus.isBluetoothConnected,
                     testTag = "music_setting_bluetooth",
                     onClick = { showBluetoothDialog = true }
                 )
                 SettingsDivider()
-                val hpSummary = buildString {
-                    append(if (state.settings.pauseOnHeadphoneDisconnect) "Pause on unplug" else "Keep playing")
-                    append(" • ")
-                    append(if (state.settings.autoPlayOnHeadphoneConnect) "Auto-play" else "Manual")
-                }
+                val hpUnplug = stringResource(
+                    if (state.settings.pauseOnHeadphoneDisconnect) R.string.music_hp_pause_on_unplug else R.string.music_hp_keep_playing
+                )
+                val hpConnect = stringResource(
+                    if (state.settings.autoPlayOnHeadphoneConnect) R.string.music_hp_auto_play else R.string.music_hp_manual
+                )
+                val hpSummary = "$hpUnplug • $hpConnect"
                 SettingsActionRow(
                     icon = Icons.Default.Headphones,
-                    title = "Headphone behavior",
+                    title = stringResource(R.string.music_setting_headphone_title),
                     subtitle = hpSummary,
                     testTag = "music_setting_headphone",
                     onClick = { showHeadphoneDialog = true }
@@ -184,11 +191,11 @@ fun MusicSettingsScreen(
 
         // 3. DISPLAY
         item {
-            SettingsGroupCard(title = "Display") {
+            SettingsGroupCard(title = stringResource(R.string.music_settings_group_display)) {
                 SettingsSwitchRow(
                     icon = Icons.Default.Lyrics,
-                    title = "Lyrics display",
-                    subtitle = "Show .lrc & embedded lyrics",
+                    title = stringResource(R.string.music_setting_lyrics_title),
+                    subtitle = stringResource(R.string.music_setting_lyrics_sub),
                     checked = state.settings.lyricsDisplayEnabled,
                     testTag = "music_setting_lyrics",
                     onCheckedChange = { enabled ->
@@ -198,11 +205,11 @@ fun MusicSettingsScreen(
                 SettingsDivider()
                 SettingsActionRow(
                     icon = Icons.Default.FilterList,
-                    title = "Library filters",
+                    title = stringResource(R.string.music_setting_library_filters_title),
                     subtitle = if (activeFilterCount == 0) {
-                        "All ${state.rawTracksCount} tracks"
+                        stringResource(R.string.music_filters_all_tracks_fmt, state.rawTracksCount)
                     } else {
-                        "$activeFilterCount active • ${state.allTracks.size}/${state.rawTracksCount}"
+                        stringResource(R.string.music_filters_active_fmt, activeFilterCount, state.allTracks.size, state.rawTracksCount)
                     },
                     highlightSubtitle = activeFilterCount > 0,
                     testTag = "music_setting_library_filters",
@@ -211,14 +218,16 @@ fun MusicSettingsScreen(
                 SettingsDivider()
                 SettingsActionRow(
                     icon = Icons.Default.Widgets,
-                    title = "Home screen widget",
-                    subtitle = "Pin music player to phone home",
+                    title = stringResource(R.string.music_setting_home_widget_title),
+                    subtitle = stringResource(R.string.music_setting_home_widget_sub),
                     testTag = "music_setting_home_widget",
                     onClick = {
                         val launched = MusicWidgetUpdater.requestPinMusicWidget(context)
                         onShowMessage(
-                            if (launched) "Pin widget prompt opened"
-                            else "Long-press home screen > Widgets > LinkUp Music to add."
+                            context.getString(
+                                if (launched) R.string.music_pin_widget_prompt_opened
+                                else R.string.music_pin_widget_manual_hint
+                            )
                         )
                     }
                 )
@@ -227,10 +236,10 @@ fun MusicSettingsScreen(
 
         // 4. STORAGE
         item {
-            SettingsGroupCard(title = "Storage") {
+            SettingsGroupCard(title = stringResource(R.string.music_settings_group_storage)) {
                 SettingsActionRow(
                     icon = Icons.Default.SdStorage,
-                    title = "Music cache",
+                    title = stringResource(R.string.music_setting_cache_title),
                     subtitle = StorageDevice.formatBytes(state.musicCacheSizeBytes),
                     showChevron = false,
                     onClick = {}
@@ -238,8 +247,8 @@ fun MusicSettingsScreen(
                 SettingsDivider()
                 SettingsActionRow(
                     icon = Icons.Default.CleaningServices,
-                    title = "Clear music cache",
-                    subtitle = "Clear cached artwork",
+                    title = stringResource(R.string.music_setting_clear_cache_title),
+                    subtitle = stringResource(R.string.music_setting_clear_cache_sub),
                     testTag = "music_setting_clear_cache",
                     onClick = { showClearCacheConfirm = true }
                 )
@@ -248,18 +257,18 @@ fun MusicSettingsScreen(
 
         // 5. ABOUT
         item {
-            SettingsGroupCard(title = "About") {
+            SettingsGroupCard(title = stringResource(R.string.music_settings_group_about)) {
                 SettingsActionRow(
                     icon = Icons.Default.Info,
-                    title = "App info",
-                    subtitle = "Media3 ExoPlayer",
+                    title = stringResource(R.string.music_setting_app_info_title),
+                    subtitle = stringResource(R.string.music_setting_app_info_engine),
                     testTag = "music_setting_app_info",
                     onClick = { showAppInfoDialog = true }
                 )
                 SettingsDivider()
                 SettingsActionRow(
                     icon = Icons.Default.Info,
-                    title = "Version",
+                    title = stringResource(R.string.music_setting_version_title),
                     subtitle = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                     showChevron = false,
                     onClick = {}
@@ -267,8 +276,8 @@ fun MusicSettingsScreen(
                 SettingsDivider()
                 SettingsActionRow(
                     icon = Icons.Default.SystemUpdate,
-                    title = "Check updates",
-                    subtitle = updateResult ?: "Tap to check status",
+                    title = stringResource(R.string.music_setting_check_updates_title),
+                    subtitle = updateResult ?: stringResource(R.string.music_setting_check_updates_sub),
                     highlightSubtitle = updateResult != null,
                     testTag = "music_setting_check_updates",
                     onClick = {
@@ -282,12 +291,19 @@ fun MusicSettingsScreen(
     }
 
     if (showSleepTimerDialog) {
-        val options = listOf(0 to "Off", 10 to "10 min", 15 to "15 min", 30 to "30 min", 45 to "45 min", 60 to "60 min")
+        val options = listOf(
+            0 to stringResource(R.string.music_sleep_timer_off),
+            10 to stringResource(R.string.music_sleep_min_fmt, 10),
+            15 to stringResource(R.string.music_sleep_min_fmt, 15),
+            30 to stringResource(R.string.music_sleep_min_fmt, 30),
+            45 to stringResource(R.string.music_sleep_min_fmt, 45),
+            60 to stringResource(R.string.music_sleep_min_fmt, 60)
+        )
         AlertDialog(
             onDismissRequest = { showSleepTimerDialog = false },
             containerColor = MusicPalette.SurfaceOpaque,
             titleContentColor = MusicPalette.TextPrimary,
-            title = { Text("Sleep Timer", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.music_sleep_timer_title), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     options.forEach { (mins, label) ->
@@ -299,10 +315,10 @@ fun MusicSettingsScreen(
                                 .clickable {
                                     if (mins == 0) {
                                         onCancelSleepTimer()
-                                        onShowMessage("Sleep timer cancelled")
+                                        onShowMessage(context.getString(R.string.music_sleep_cancelled))
                                     } else {
                                         onSetSleepTimer(mins)
-                                        onShowMessage("Sleep timer: $label")
+                                        onShowMessage(context.getString(R.string.music_sleep_set_fmt, label))
                                     }
                                     showSleepTimerDialog = false
                                 }
@@ -312,7 +328,7 @@ fun MusicSettingsScreen(
                         ) {
                             Text(label, color = MusicPalette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                             if (mins == 0 && state.sleepTimerRemainingSec == null) {
-                                Text("Active", color = MusicPalette.RedAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.music_sleep_active_badge), color = MusicPalette.RedAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -320,7 +336,7 @@ fun MusicSettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showSleepTimerDialog = false }) {
-                    Text("Close", color = MusicPalette.RedAccent, fontSize = 13.sp)
+                    Text(stringResource(R.string.action_close), color = MusicPalette.RedAccent, fontSize = 13.sp)
                 }
             }
         )
@@ -331,14 +347,14 @@ fun MusicSettingsScreen(
             onDismissRequest = { showBluetoothDialog = false },
             containerColor = MusicPalette.SurfaceOpaque,
             titleContentColor = MusicPalette.TextPrimary,
-            title = { Text("Bluetooth Audio", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.music_bluetooth_dialog_title), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = if (state.bluetoothStatus.isBluetoothConnected) {
-                            "Connected: ${state.bluetoothStatus.bluetoothDeviceNames.joinToString(", ")}"
+                            stringResource(R.string.music_bt_connected_fmt, state.bluetoothStatus.bluetoothDeviceNames.joinToString(", "))
                         } else {
-                            "Output: ${state.bluetoothStatus.activeOutputLabel}"
+                            stringResource(R.string.music_bt_output_fmt, activeOutputLabel)
                         },
                         color = MusicPalette.TextSecondary,
                         fontSize = 13.sp
@@ -349,8 +365,8 @@ fun MusicSettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Auto-resume", color = MusicPalette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Resume on connect", color = MusicPalette.TextSecondary, fontSize = 12.sp)
+                            Text(stringResource(R.string.music_bt_auto_resume), color = MusicPalette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.music_bt_resume_on_connect), color = MusicPalette.TextSecondary, fontSize = 12.sp)
                         }
                         Switch(
                             checked = state.settings.bluetoothAutoResume,
@@ -369,7 +385,7 @@ fun MusicSettingsScreen(
                         try {
                             context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
                         } catch (_: Exception) {
-                            onShowMessage("Open Android Settings > Bluetooth.")
+                            onShowMessage(context.getString(R.string.music_bt_open_settings_hint))
                         }
                     },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
@@ -379,12 +395,12 @@ fun MusicSettingsScreen(
                     ),
                     modifier = Modifier.height(36.dp)
                 ) {
-                    Text("Bluetooth", fontSize = 13.sp)
+                    Text(stringResource(R.string.music_bt_button), fontSize = 13.sp)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showBluetoothDialog = false }) {
-                    Text("Close", color = MusicPalette.TextSecondary, fontSize = 13.sp)
+                    Text(stringResource(R.string.action_close), color = MusicPalette.TextSecondary, fontSize = 13.sp)
                 }
             }
         )
@@ -395,7 +411,7 @@ fun MusicSettingsScreen(
             onDismissRequest = { showHeadphoneDialog = false },
             containerColor = MusicPalette.SurfaceOpaque,
             titleContentColor = MusicPalette.TextPrimary,
-            title = { Text("Headphones", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.music_headphones_dialog_title), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -404,8 +420,8 @@ fun MusicSettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Pause on unplug", color = MusicPalette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Stop when unplugged", color = MusicPalette.TextSecondary, fontSize = 12.sp)
+                            Text(stringResource(R.string.music_hp_pause_on_unplug), color = MusicPalette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.music_hp_stop_unplugged), color = MusicPalette.TextSecondary, fontSize = 12.sp)
                         }
                         Switch(
                             checked = state.settings.pauseOnHeadphoneDisconnect,
@@ -421,8 +437,8 @@ fun MusicSettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Auto-play", color = MusicPalette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Play on connect", color = MusicPalette.TextSecondary, fontSize = 12.sp)
+                            Text(stringResource(R.string.music_hp_auto_play), color = MusicPalette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.music_hp_play_on_connect), color = MusicPalette.TextSecondary, fontSize = 12.sp)
                         }
                         Switch(
                             checked = state.settings.autoPlayOnHeadphoneConnect,
@@ -436,7 +452,7 @@ fun MusicSettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showHeadphoneDialog = false }) {
-                    Text("Done", color = MusicPalette.RedAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.action_done), color = MusicPalette.RedAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -447,28 +463,28 @@ fun MusicSettingsScreen(
             onDismissRequest = { showLibraryFiltersDialog = false },
             containerColor = MusicPalette.SurfaceOpaque,
             titleContentColor = MusicPalette.TextPrimary,
-            title = { Text("Library Filters", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.music_library_filters_title), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     FilterToggleRow(
-                        title = "Hide < 30s",
-                        subtitle = "Skip short clips",
+                        title = stringResource(R.string.music_filter_hide_30s_title),
+                        subtitle = stringResource(R.string.music_filter_hide_30s_sub),
                         checked = state.settings.hideShortClipsUnder30s,
                         onCheckedChange = { enabled ->
                             onUpdateSettings { it.copy(hideShortClipsUnder30s = enabled) }
                         }
                     )
                     FilterToggleRow(
-                        title = "Hide < 100 KB",
-                        subtitle = "Skip tiny files",
+                        title = stringResource(R.string.music_filter_hide_100kb_title),
+                        subtitle = stringResource(R.string.music_filter_hide_100kb_sub),
                         checked = state.settings.hideSmallFilesUnder100Kb,
                         onCheckedChange = { enabled ->
                             onUpdateSettings { it.copy(hideSmallFilesUnder100Kb = enabled) }
                         }
                     )
                     FilterToggleRow(
-                        title = "No voice notes",
-                        subtitle = "Hide recordings",
+                        title = stringResource(R.string.music_filter_no_voice_title),
+                        subtitle = stringResource(R.string.music_filter_no_voice_sub),
                         checked = state.settings.excludeVoiceRecordings,
                         onCheckedChange = { enabled ->
                             onUpdateSettings { it.copy(excludeVoiceRecordings = enabled) }
@@ -478,7 +494,7 @@ fun MusicSettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showLibraryFiltersDialog = false }) {
-                    Text("Apply", color = MusicPalette.RedAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.action_apply), color = MusicPalette.RedAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -490,16 +506,16 @@ fun MusicSettingsScreen(
             containerColor = MusicPalette.SurfaceOpaque,
             titleContentColor = MusicPalette.TextPrimary,
             textContentColor = MusicPalette.TextSecondary,
-            title = { Text("Clear Cache?", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
-            text = { Text("Frees ${StorageDevice.formatBytes(state.musicCacheSizeBytes)} without deleting audio.", fontSize = 14.sp) },
+            title = { Text(stringResource(R.string.music_clear_cache_title), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.music_clear_cache_msg_fmt, StorageDevice.formatBytes(state.musicCacheSizeBytes)), fontSize = 14.sp) },
             confirmButton = {
                 Button(
                     onClick = {
                         val freed = onClearMusicCache()
                         showClearCacheConfirm = false
                         onShowMessage(
-                            if (freed > 0L) "Cleared ${StorageDevice.formatBytes(freed)}"
-                            else "Cache already empty"
+                            if (freed > 0L) context.getString(R.string.music_cleared_bytes_fmt, StorageDevice.formatBytes(freed))
+                            else context.getString(R.string.music_cache_already_empty)
                         )
                     },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
@@ -509,34 +525,42 @@ fun MusicSettingsScreen(
                     ),
                     modifier = Modifier.height(36.dp)
                 ) {
-                    Text("Clear", fontSize = 13.sp)
+                    Text(stringResource(R.string.action_clear), fontSize = 13.sp)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearCacheConfirm = false }) {
-                    Text("Cancel", color = MusicPalette.TextSecondary, fontSize = 13.sp)
+                    Text(stringResource(R.string.action_cancel), color = MusicPalette.TextSecondary, fontSize = 13.sp)
                 }
             }
         )
     }
 
     if (showAppInfoDialog) {
+        val tracksLabel = stringResource(
+            if (state.allTracks.size == 1) R.string.music_track_count_one else R.string.music_track_count_many,
+            state.allTracks.size
+        )
+        val playlistsLabel = stringResource(
+            if (state.playlists.size == 1) R.string.music_playlist_count_one else R.string.music_playlist_count_many,
+            state.playlists.size
+        )
         AlertDialog(
             onDismissRequest = { showAppInfoDialog = false },
             containerColor = MusicPalette.SurfaceOpaque,
             titleContentColor = MusicPalette.TextPrimary,
             textContentColor = MusicPalette.TextSecondary,
-            title = { Text("Music Engine", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.music_engine_title), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Media3 ExoPlayer", color = MusicPalette.TextPrimary, fontSize = 14.sp)
-                    Text("MP3, M4A, AAC, FLAC, WAV, OGG, Opus, ID3 & .lrc", fontSize = 12.sp)
-                    Text("${state.allTracks.size} tracks • ${state.playlists.size} playlists", fontSize = 12.sp)
+                    Text(stringResource(R.string.music_setting_app_info_engine), color = MusicPalette.TextPrimary, fontSize = 14.sp)
+                    Text(stringResource(R.string.music_engine_formats), fontSize = 12.sp)
+                    Text("$tracksLabel • $playlistsLabel", fontSize = 12.sp)
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showAppInfoDialog = false }) {
-                    Text("OK", color = MusicPalette.RedAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.action_ok), color = MusicPalette.RedAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         )

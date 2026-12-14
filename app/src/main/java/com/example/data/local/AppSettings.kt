@@ -81,16 +81,36 @@ data class AppSettings(
         )
 
         val SUPPORTED_LANGUAGES: List<Triple<String, String, String>> = listOf(
-            Triple("en", "English (United States)", "English"),
-            Triple("es", "Español (España)", "Spanish"),
-            Triple("fr", "Français (France)", "French"),
-            Triple("de", "Deutsch (Deutschland)", "German"),
-            Triple("ja", "日本語 (日本)", "Japanese"),
-            Triple("zh", "中文 (简体)", "Simplified Chinese"),
+            Triple("en", "English", "English"),
             Triple("ar", "العربية", "Arabic"),
-            Triple("pt", "Português (Brasil)", "Portuguese"),
-            Triple("it", "Italiano (Italia)", "Italian"),
-            Triple("ru", "Русский (Россия)", "Russian")
+            Triple("fr", "Français", "French"),
+            Triple("es", "Español", "Spanish"),
+            Triple("pt", "Português", "Portuguese"),
+            Triple("de", "Deutsch", "German"),
+            Triple("zh-CN", "简体中文", "Chinese (Simplified)"),
+            Triple("zh-TW", "繁體中文", "Chinese (Traditional)"),
+            Triple("hi", "हिन्दी", "Hindi"),
+            Triple("ru", "Русский", "Russian"),
+            Triple("ja", "日本語", "Japanese"),
+            Triple("ko", "한국어", "Korean"),
+            Triple("it", "Italiano", "Italian"),
+            Triple("tr", "Türkçe", "Turkish"),
+            Triple("id", "Bahasa Indonesia", "Indonesian"),
+            Triple("bn", "বাংলা", "Bengali"),
+            Triple("ur", "اردو", "Urdu"),
+            Triple("nl", "Nederlands", "Dutch"),
+            Triple("vi", "Tiếng Việt", "Vietnamese"),
+            Triple("sw", "Kiswahili", "Swahili"),
+            Triple("bg", "Български", "Bulgarian"),
+            Triple("el", "Ελληνικά", "Greek"),
+            Triple("ro", "Română", "Romanian"),
+            Triple("pl", "Polski", "Polish"),
+            Triple("cs", "Čeština", "Czech"),
+            Triple("sk", "Slovenčina", "Slovak"),
+            Triple("hu", "Magyar", "Hungarian"),
+            Triple("sv", "Svenska", "Swedish"),
+            Triple("nb", "Norsk Bokmål", "Norwegian Bokmål"),
+            Triple("da", "Dansk", "Danish")
         )
     }
 }

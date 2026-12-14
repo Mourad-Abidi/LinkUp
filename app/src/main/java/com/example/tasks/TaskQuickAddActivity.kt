@@ -52,9 +52,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.local.AppSettings
 import com.example.data.local.SettingsRepository
 import com.example.data.local.TaskRepository
@@ -161,14 +163,14 @@ private fun QuickAddLockedOverlay(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "LinkUp Pro Expired",
+                        text = stringResource(R.string.tasks_quick_add_pro_expired),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
                 Text(
-                    text = "Renew your LinkUp Pro subscription to add or manage tasks from the home-screen widget.",
+                    text = stringResource(R.string.tasks_quick_add_pro_expired_desc),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -177,7 +179,7 @@ private fun QuickAddLockedOverlay(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Close")
+                        Text(stringResource(R.string.action_close))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -185,7 +187,7 @@ private fun QuickAddLockedOverlay(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
                         modifier = Modifier.testTag("quick_add_renew_button")
                     ) {
-                        Text("Renew LinkUp Pro")
+                        Text(stringResource(R.string.tasks_quick_add_renew_pro))
                     }
                 }
             }
@@ -266,7 +268,7 @@ private fun QuickAddTaskOverlay(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Quick Add Task",
+                            text = stringResource(R.string.tasks_quick_add_title),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -278,7 +280,7 @@ private fun QuickAddTaskOverlay(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(R.string.action_close),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -287,7 +289,7 @@ private fun QuickAddTaskOverlay(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Task title") },
+                    label = { Text(stringResource(R.string.tasks_field_title)) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -297,7 +299,7 @@ private fun QuickAddTaskOverlay(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Description (optional)") },
+                    label = { Text(stringResource(R.string.tasks_field_description_optional)) },
                     maxLines = 2,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -311,7 +313,7 @@ private fun QuickAddTaskOverlay(
                     FilterChip(
                         selected = !useTomorrow,
                         onClick = { useTomorrow = false },
-                        label = { Text("Today") },
+                        label = { Text(stringResource(R.string.tasks_date_today)) },
                         leadingIcon = {
                             Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
@@ -322,7 +324,7 @@ private fun QuickAddTaskOverlay(
                             useTomorrow = true
                             useDefaultSoon = false
                         },
-                        label = { Text("Tomorrow") }
+                        label = { Text(stringResource(R.string.tasks_chip_tomorrow)) }
                     )
                     FilterChip(
                         selected = !useDefaultSoon && selectedHour == 9,
@@ -331,7 +333,7 @@ private fun QuickAddTaskOverlay(
                             selectedHour = 9
                             selectedMinute = 0
                         },
-                        label = { Text("9:00 AM") }
+                        label = { Text(stringResource(R.string.tasks_chip_9am)) }
                     )
                 }
 
@@ -343,7 +345,7 @@ private fun QuickAddTaskOverlay(
                         FilterChip(
                             selected = priority == p,
                             onClick = { priority = p },
-                            label = { Text(p.label) },
+                            label = { Text(stringResource(p.labelRes)) },
                             modifier = Modifier.testTag("quick_add_priority_${p.name.lowercase()}")
                         )
                     }
@@ -363,7 +365,7 @@ private fun QuickAddTaskOverlay(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Reminder notification",
+                            text = stringResource(R.string.tasks_reminder_notification),
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -387,7 +389,7 @@ private fun QuickAddTaskOverlay(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -414,7 +416,7 @@ private fun QuickAddTaskOverlay(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
                         modifier = Modifier.testTag("quick_add_save_button")
                     ) {
-                        Text("Add Task")
+                        Text(stringResource(R.string.tasks_add_task))
                     }
                 }
             }

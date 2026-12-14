@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CloudQueue
@@ -117,14 +118,15 @@ fun HomeScreen(
     val isSearchFiltering = externalSearchQuery.isNotBlank() || externalTypeFilter != UnifiedSearchTypeFilter.ALL
 
     val quickShortcuts = listOf(
-        ShortcutData("quick_music", "Music", Icons.Default.MusicNote, Color(0xFFF97316)),
-        ShortcutData("quick_videos", "Videos", Icons.Default.Movie, Color(0xFFEC4899)),
-        ShortcutData("quick_photos", "Images", Icons.Default.Image, Color(0xFF8B5CF6)),
-        ShortcutData("quick_documents", "Documents", Icons.Default.Description, Color(0xFF0284C7)),
-        ShortcutData("quick_downloads", "Downloads", Icons.Default.Download, Color(0xFF10B981)),
-        ShortcutData("quick_favorite", "Favorites", Icons.Default.Star, Color(0xFFF59E0B)),
-        ShortcutData("quick_cloud_storage", "Cloud Storage", Icons.Default.CloudQueue, Color(0xFF06B6D4)),
-        ShortcutData("quick_trash", "Trash", Icons.Default.Delete, Color(0xFFEF4444))
+        ShortcutData("quick_music", stringResource(R.string.home_shortcut_music), Icons.Default.MusicNote, Color(0xFFF97316)),
+        ShortcutData("quick_videos", stringResource(R.string.home_shortcut_videos), Icons.Default.Movie, Color(0xFFEC4899)),
+        ShortcutData("quick_photos", stringResource(R.string.home_shortcut_images), Icons.Default.Image, Color(0xFF8B5CF6)),
+        ShortcutData("quick_documents", stringResource(R.string.home_shortcut_documents), Icons.Default.Description, Color(0xFF0284C7)),
+        ShortcutData("quick_downloads", stringResource(R.string.home_shortcut_downloads), Icons.Default.Download, Color(0xFF14B8A6)),
+        ShortcutData("quick_applications", stringResource(R.string.home_shortcut_applications), Icons.Default.Apps, Color(0xFF10B981)),
+        ShortcutData("quick_favorite", stringResource(R.string.home_shortcut_favorites), Icons.Default.Star, Color(0xFFF59E0B)),
+        ShortcutData("quick_cloud_storage", stringResource(R.string.home_shortcut_cloud_storage), Icons.Default.CloudQueue, Color(0xFF06B6D4)),
+        ShortcutData("quick_trash", stringResource(R.string.home_shortcut_trash), Icons.Default.Delete, Color(0xFFEF4444))
     )
     val matchingRecentFiles = if (isSearchFiltering) {
         recentFiles.filter { UnifiedSearchMatcher.matchesFileItem(it, externalSearchQuery, externalTypeFilter) }
@@ -215,14 +217,14 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (!hasStoragePermission) "Read Phone Storage" else "Enable Internal Storage/Linkup/",
+                                    text = if (!hasStoragePermission) stringResource(R.string.home_read_phone_storage) else stringResource(R.string.home_enable_linkup_folder),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = linkupStorageStatus?.permissionMessage
-                                        ?: "Allow storage access to view and manage your phone's real files, photos, downloads & documents.",
+                                        ?: stringResource(R.string.home_permission_message_default),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     lineHeight = 15.sp
@@ -259,7 +261,7 @@ fun HomeScreen(
                     if (matchingDevices.isNotEmpty()) {
                         item {
                             Text(
-                                text = "Local Storage",
+                                text = stringResource(R.string.home_local_storage),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -280,7 +282,7 @@ fun HomeScreen(
                     if (matchingQuickShortcuts.isNotEmpty()) {
                         item {
                             Text(
-                                text = "Quick access",
+                                text = stringResource(R.string.home_quick_access),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -306,7 +308,7 @@ fun HomeScreen(
                     if (matchingRecentFiles.isNotEmpty()) {
                         item {
                             Text(
-                                text = "Recent files (${matchingRecentFiles.size})",
+                                text = stringResource(R.string.home_recent_files_count, matchingRecentFiles.size),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -336,13 +338,13 @@ fun HomeScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = "Local Storage",
+                                    text = stringResource(R.string.home_local_storage),
                                     fontSize = 17.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "${dashboardStats.totalFilesCount} files • ${dashboardStats.totalFoldersCount} folders",
+                                    text = stringResource(R.string.home_files_folders_count, dashboardStats.totalFilesCount, dashboardStats.totalFoldersCount),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -357,13 +359,13 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Refresh,
-                                        contentDescription = "Rescan Storage",
+                                        contentDescription = stringResource(R.string.home_rescan_storage),
                                         tint = primaryAccent,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
                                 GlassmorphicLabel(
-                                    text = "Manage",
+                                    text = stringResource(R.string.home_manage),
                                     accentColor = primaryAccent,
                                     shape = RoundedCornerShape(8.dp),
                                     fontSize = 12.sp,
@@ -394,7 +396,7 @@ fun HomeScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "No readable local storage available",
+                                    text = stringResource(R.string.home_no_readable_storage),
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -439,22 +441,19 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Quick access",
+                                text = stringResource(R.string.home_quick_access),
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Icon(
                                 imageVector = Icons.Default.ChevronRight,
-                                contentDescription = "Quick access",
+                                contentDescription = stringResource(R.string.home_quick_access),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
                         Spacer(modifier = Modifier.height(12.dp))
-
-                        val topRow = quickShortcuts.take(4)
-                        val bottomRow = quickShortcuts.drop(4)
 
                         Column(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -462,34 +461,23 @@ fun HomeScreen(
                                 .fillMaxWidth()
                                 .testTag("quick_access_grid")
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                topRow.forEach { shortcut ->
-                                    QuickAccessSquircleItem(
-                                        data = shortcut,
-                                        isDark = isDark,
-                                        onClick = { onQuickAccessClick(shortcut.id) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                bottomRow.forEach { shortcut ->
-                                    QuickAccessSquircleItem(
-                                        data = shortcut,
-                                        isDark = isDark,
-                                        onClick = { onQuickAccessClick(shortcut.id) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                if (bottomRow.size < 4) {
-                                    repeat(4 - bottomRow.size) {
-                                        Spacer(modifier = Modifier.weight(1f))
+                            quickShortcuts.chunked(4).forEach { rowShortcuts ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    rowShortcuts.forEach { shortcut ->
+                                        QuickAccessSquircleItem(
+                                            data = shortcut,
+                                            isDark = isDark,
+                                            onClick = { onQuickAccessClick(shortcut.id) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    if (rowShortcuts.size < 4) {
+                                        repeat(4 - rowShortcuts.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
                                     }
                                 }
                             }
@@ -512,7 +500,7 @@ fun HomeScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             GlassmorphicLabel(
-                                text = "See all",
+                                text = stringResource(R.string.home_see_all),
                                 accentColor = primaryAccent,
                                 shape = RoundedCornerShape(8.dp),
                                 fontSize = 12.sp,
@@ -537,7 +525,7 @@ fun HomeScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "No recent files",
+                                    text = stringResource(R.string.home_no_recent_files),
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

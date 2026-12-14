@@ -198,11 +198,12 @@ fun FavoritesScreen(
     val subtitleText = if (favoriteItems.isEmpty()) {
         null
     } else {
-        "${favoriteItems.size} item(s)"
+        stringResource(R.string.items_count_fmt, favoriteItems.size)
     }
 
     ToolPageLayout(
         title = stringResource(R.string.favorites_title),
+        pageTagKey = "Favorites",
         icon = Icons.Default.Star,
         iconBg = Color(0xFFF59E0B),
         subtitle = subtitleText,
@@ -226,7 +227,7 @@ fun FavoritesScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.CheckBox,
-                            contentDescription = "Select favorites",
+                            contentDescription = stringResource(R.string.favorites_select_desc),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
@@ -242,7 +243,7 @@ fun FavoritesScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Sort,
-                            contentDescription = "Sort favorites",
+                            contentDescription = stringResource(R.string.favorites_sort_desc),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
@@ -256,7 +257,7 @@ fun FavoritesScreen(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        text = option.label,
+                                        text = stringResource(option.labelRes),
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                         color = if (isSelected) primaryAccent else MaterialTheme.colorScheme.onSurface
                                     )
@@ -265,7 +266,9 @@ fun FavoritesScreen(
                                     if (isSelected) {
                                         Icon(
                                             imageVector = if (sortAscending) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
-                                            contentDescription = if (sortAscending) "Ascending" else "Descending",
+                                            contentDescription = stringResource(
+                                                if (sortAscending) R.string.sort_ascending_desc else R.string.sort_descending_desc
+                                            ),
                                             tint = primaryAccent,
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -309,7 +312,7 @@ fun FavoritesScreen(
                         onClick = { selectedFilter = filter },
                         label = {
                             Text(
-                                text = filter.label,
+                                text = stringResource(filter.labelRes),
                                 fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )
@@ -395,7 +398,7 @@ fun FavoritesScreen(
                 filteredSortedItems.isEmpty() && isSearchFiltering -> {
                     EmptySearchResultsState(
                         query = externalSearchQuery.trim(),
-                        categoryLabel = "favorites",
+                        categoryLabel = stringResource(R.string.favorites_title),
                         accentColor = primaryAccent,
                         onClearSearch = onClearExternalSearch,
                         testTag = "favorites_search_empty_state",
@@ -425,13 +428,16 @@ fun FavoritesScreen(
                                 modifier = Modifier.size(48.dp)
                             )
                             Text(
-                                text = "No ${selectedFilter.label.lowercase()} in Favorites",
+                                text = stringResource(
+                                    R.string.favorites_filtered_empty_title,
+                                    stringResource(selectedFilter.labelRes)
+                                ),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Try selecting another filter or favorite items in the file manager.",
+                                text = stringResource(R.string.favorites_filtered_empty_msg),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -498,7 +504,7 @@ fun FavoritesScreen(
         FileRenameDialog(
             file = target.toFileItem(),
             primaryAccent = primaryAccent,
-            titleText = "Rename Item",
+            titleText = stringResource(R.string.downloads_rename_item_title),
             onDismiss = { itemToRename = null },
             onConfirmRename = { newName ->
                 onRenameItem(target, newName)
@@ -545,7 +551,7 @@ fun FavoritesScreen(
             onDismissRequest = { itemForDetails = null },
             title = {
                 Text(
-                    text = "Favorite Details",
+                    text = stringResource(R.string.favorites_details_title),
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.testTag("favorites_details_dialog_title")
                 )
@@ -555,9 +561,9 @@ fun FavoritesScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.verticalScroll(rememberScrollState())
                 ) {
-                    FavoriteDetailField(label = "Name", value = detailItem.name)
+                    FavoriteDetailField(label = stringResource(R.string.detail_name), value = detailItem.name)
                     FavoriteDetailField(
-                        label = "File type",
+                        label = stringResource(R.string.documents_detail_file_type),
                         value = if (detailItem.isDirectory) {
                             detailItem.fileTypeLabel
                         } else {
@@ -565,21 +571,21 @@ fun FavoritesScreen(
                         }
                     )
                     FavoriteDetailField(
-                        label = "File size",
+                        label = stringResource(R.string.documents_detail_file_size),
                         value = if (detailItem.isDirectory) {
                             detailItem.formattedSize
                         } else {
-                            "${detailItem.formattedSize} (${detailItem.sizeBytes} bytes)"
+                            stringResource(R.string.documents_size_bytes_fmt, detailItem.formattedSize, detailItem.sizeBytes)
                         }
                     )
                     FavoriteDetailField(
-                        label = "Location",
+                        label = stringResource(R.string.detail_location),
                         value = detailItem.locationDisplay
                     )
                     if (!detailItem.isAvailable) {
                         FavoriteDetailField(
-                            label = "Status",
-                            value = "File or folder is no longer available on device"
+                            label = stringResource(R.string.detail_status),
+                            value = stringResource(R.string.favorites_unavailable_msg)
                         )
                     }
                 }
@@ -659,7 +665,7 @@ private fun FavoritesSelectionActionBar(
                         )
                     }
                     Text(
-                        text = "$selectedCount selected",
+                        text = stringResource(R.string.files_selected_count, selectedCount),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -830,7 +836,7 @@ private fun FavoriteItemRow(
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = "Unavailable",
+                                text = stringResource(R.string.favorites_unavailable_badge),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.error,
@@ -875,7 +881,7 @@ private fun FavoriteItemRow(
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
-                        contentDescription = "More options for ${item.name}",
+                        contentDescription = stringResource(R.string.downloads_more_options_desc, item.name),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
@@ -936,7 +942,7 @@ private fun FavoriteItemRow(
                     )
                     if (item.isAvailable) {
                         DropdownMenuItem(
-                            text = { Text("Rename", fontWeight = FontWeight.Medium) },
+                            text = { Text(stringResource(R.string.documents_menu_rename), fontWeight = FontWeight.Medium) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Default.Edit,
@@ -951,7 +957,7 @@ private fun FavoriteItemRow(
                             modifier = Modifier.testTag("favorite_menu_rename_${item.name}")
                         )
                         DropdownMenuItem(
-                            text = { Text("Move", fontWeight = FontWeight.Medium) },
+                            text = { Text(stringResource(R.string.documents_menu_move), fontWeight = FontWeight.Medium) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Default.DriveFileMove,
@@ -966,7 +972,7 @@ private fun FavoriteItemRow(
                             modifier = Modifier.testTag("favorite_menu_move_${item.name}")
                         )
                         DropdownMenuItem(
-                            text = { Text("Copy", fontWeight = FontWeight.Medium) },
+                            text = { Text(stringResource(R.string.documents_menu_copy), fontWeight = FontWeight.Medium) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Default.FileCopy,
@@ -983,7 +989,7 @@ private fun FavoriteItemRow(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    "Delete",
+                                    stringResource(R.string.action_delete),
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.error
                                 )

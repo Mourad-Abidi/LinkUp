@@ -1,23 +1,25 @@
 package com.example.data.model
 
+import androidx.annotation.StringRes
+import com.example.R
 import com.example.data.local.StorageScannerEngine
 import java.io.File
 import java.util.Locale
 
-enum class FavoriteFilter(val label: String) {
-    ALL("All"),
-    IMAGES("Images"),
-    VIDEOS("Videos"),
-    AUDIO("Audio"),
-    DOCUMENTS("Documents"),
-    FOLDERS("Folders"),
-    OTHER("Other files")
+enum class FavoriteFilter(val label: String, @param:StringRes val labelRes: Int) {
+    ALL("All", R.string.search_filter_all),
+    IMAGES("Images", R.string.search_filter_images),
+    VIDEOS("Videos", R.string.search_filter_videos),
+    AUDIO("Audio", R.string.category_audio),
+    DOCUMENTS("Documents", R.string.search_filter_documents),
+    FOLDERS("Folders", R.string.search_filter_folders),
+    OTHER("Other files", R.string.fav_filter_other)
 }
 
-enum class FavoriteSortBy(val label: String) {
-    NAME("Name"),
-    FILE_TYPE("File type"),
-    FILE_SIZE("File size")
+enum class FavoriteSortBy(val label: String, @param:StringRes val labelRes: Int) {
+    NAME("Name", R.string.sort_name),
+    FILE_TYPE("File type", R.string.sort_file_type),
+    FILE_SIZE("File size", R.string.sort_file_size)
 }
 
 data class FavoriteItem(

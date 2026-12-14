@@ -85,12 +85,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.FileItem
 import com.example.ui.theme.DarkElectricBlue
 import com.example.ui.theme.DarkPrimaryBackground
@@ -137,7 +140,7 @@ fun VideoPlayerModal(
                     Icon(Icons.Default.VideoLibrary, contentDescription = null, tint = primaryAccent)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = currentVideo?.name ?: "Video Player",
+                        text = currentVideo?.name ?: stringResource(R.string.modal_video_player_title),
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
                         maxLines = 1,
@@ -145,7 +148,7 @@ fun VideoPlayerModal(
                     )
                 }
                 IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Close")
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
                 }
             }
         },
@@ -191,7 +194,11 @@ fun VideoPlayerModal(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = if (isPlaying) "Playing @ ${playbackSpeed}x" else "Paused",
+                            text = if (isPlaying) {
+                                stringResource(R.string.modal_video_playing_speed_fmt, playbackSpeed.toString())
+                            } else {
+                                stringResource(R.string.modal_video_paused)
+                            },
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -230,13 +237,13 @@ fun VideoPlayerModal(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = { progress = (progress - 0.05f).coerceAtLeast(0f) }) {
-                        Icon(Icons.Default.Replay10, contentDescription = "Rewind 10s", tint = MaterialTheme.colorScheme.onSurface)
+                        Icon(Icons.Default.Replay10, contentDescription = stringResource(R.string.modal_video_rew_10s), tint = MaterialTheme.colorScheme.onSurface)
                     }
                     IconButton(onClick = {
                         val idx = allVideos.indexOf(currentVideo)
                         if (idx > 0) currentVideo = allVideos[idx - 1]
                     }) {
-                        Icon(Icons.Default.SkipPrevious, contentDescription = "Previous Video", tint = MaterialTheme.colorScheme.onSurface)
+                        Icon(Icons.Default.SkipPrevious, contentDescription = stringResource(R.string.media_action_previous), tint = MaterialTheme.colorScheme.onSurface)
                     }
 
                     Box(
@@ -249,7 +256,7 @@ fun VideoPlayerModal(
                     ) {
                         Icon(
                             imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = "Toggle Play",
+                            contentDescription = stringResource(R.string.modal_video_toggle_play),
                             tint = Color.White,
                             modifier = Modifier.size(28.dp)
                         )
@@ -259,10 +266,10 @@ fun VideoPlayerModal(
                         val idx = allVideos.indexOf(currentVideo)
                         if (idx >= 0 && idx < allVideos.size - 1) currentVideo = allVideos[idx + 1]
                     }) {
-                        Icon(Icons.Default.SkipNext, contentDescription = "Next Video", tint = MaterialTheme.colorScheme.onSurface)
+                        Icon(Icons.Default.SkipNext, contentDescription = stringResource(R.string.media_action_next), tint = MaterialTheme.colorScheme.onSurface)
                     }
                     IconButton(onClick = { progress = (progress + 0.05f).coerceAtMost(1f) }) {
-                        Icon(Icons.Default.Forward10, contentDescription = "Forward 10s", tint = MaterialTheme.colorScheme.onSurface)
+                        Icon(Icons.Default.Forward10, contentDescription = stringResource(R.string.modal_video_fwd_10s), tint = MaterialTheme.colorScheme.onSurface)
                     }
                 }
 
@@ -272,7 +279,7 @@ fun VideoPlayerModal(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Speed:", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.modal_video_speed_label), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { speed ->
                         FilterChip(
                             selected = playbackSpeed == speed,
@@ -287,7 +294,7 @@ fun VideoPlayerModal(
                 }
 
                 // Playlist Drawer
-                Text("Playlist (${allVideos.size} videos)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.modal_video_playlist_fmt, allVideos.size), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -316,7 +323,7 @@ fun VideoPlayerModal(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
         }
     )
 }
@@ -360,10 +367,10 @@ fun MusicPlayerModal(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color(0xFF10B981))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("LinkUp Hi-Fi Audio", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(stringResource(R.string.modal_hifi_audio_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
                 IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Close")
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
                 }
             }
         },
@@ -403,7 +410,7 @@ fun MusicPlayerModal(
                         }
                     }
                 } else {
-                    Text("Paused", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.modal_video_paused), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
                 // Track Title & Info
@@ -415,7 +422,7 @@ fun MusicPlayerModal(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text("LinkUp Studio • Lossless 24-bit / 96kHz", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.modal_hifi_subtitle), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
                 // Progress Bar
@@ -443,13 +450,13 @@ fun MusicPlayerModal(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = { isShuffle = !isShuffle }) {
-                        Icon(Icons.Default.Shuffle, contentDescription = "Shuffle", tint = if (isShuffle) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Default.Shuffle, contentDescription = stringResource(R.string.qa_shuffle_desc), tint = if (isShuffle) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = {
                         val idx = allTracks.indexOf(currentTrack)
                         if (idx > 0) currentTrack = allTracks[idx - 1]
                     }) {
-                        Icon(Icons.Default.SkipPrevious, contentDescription = "Previous Track", modifier = Modifier.size(28.dp))
+                        Icon(Icons.Default.SkipPrevious, contentDescription = stringResource(R.string.media_action_previous), modifier = Modifier.size(28.dp))
                     }
                     Box(
                         modifier = Modifier
@@ -459,21 +466,26 @@ fun MusicPlayerModal(
                             .clickable { isPlaying = !isPlaying },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = "Play/Pause", tint = Color.White, modifier = Modifier.size(28.dp))
+                        Icon(
+                            if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = stringResource(R.string.modal_video_toggle_play),
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
                     }
                     IconButton(onClick = {
                         val idx = allTracks.indexOf(currentTrack)
                         if (idx >= 0 && idx < allTracks.size - 1) currentTrack = allTracks[idx + 1]
                     }) {
-                        Icon(Icons.Default.SkipNext, contentDescription = "Next Track", modifier = Modifier.size(28.dp))
+                        Icon(Icons.Default.SkipNext, contentDescription = stringResource(R.string.media_action_next), modifier = Modifier.size(28.dp))
                     }
                     IconButton(onClick = { isRepeat = !isRepeat }) {
-                        Icon(Icons.Default.Repeat, contentDescription = "Repeat", tint = if (isRepeat) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Default.Repeat, contentDescription = stringResource(R.string.qa_repeat_desc), tint = if (isRepeat) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
                 // Playlist
-                Text("Playlist (${allTracks.size} items)", fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Start))
+                Text(stringResource(R.string.modal_playlist_items_fmt, allTracks.size), fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Start))
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -502,7 +514,7 @@ fun MusicPlayerModal(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
         }
     )
 }
@@ -537,10 +549,16 @@ fun GalleryModal(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Image, contentDescription = null, tint = Color(0xFFF59E0B))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (selectedImage != null) selectedImage!!.name else "LinkUp Gallery (${allImages.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (selectedImage != null) selectedImage!!.name else stringResource(R.string.modal_gallery_title_fmt, allImages.size),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Close")
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
                 }
             }
         },
@@ -586,19 +604,19 @@ fun GalleryModal(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(onClick = { zoomLevel = (zoomLevel - 0.25f).coerceAtLeast(0.5f) }) {
-                            Icon(Icons.Default.ZoomOut, contentDescription = "Zoom Out")
+                            Icon(Icons.Default.ZoomOut, contentDescription = stringResource(R.string.modal_zoom_out_desc))
                         }
                         IconButton(onClick = { zoomLevel = 1.0f; rotationAngle = 0f }) {
                             Text("100%", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         IconButton(onClick = { zoomLevel = (zoomLevel + 0.25f).coerceAtMost(2.5f) }) {
-                            Icon(Icons.Default.ZoomIn, contentDescription = "Zoom In")
+                            Icon(Icons.Default.ZoomIn, contentDescription = stringResource(R.string.modal_zoom_in_desc))
                         }
                         IconButton(onClick = { rotationAngle = (rotationAngle + 90f) % 360f }) {
-                            Icon(Icons.Default.RotateRight, contentDescription = "Rotate 90°")
+                            Icon(Icons.Default.RotateRight, contentDescription = stringResource(R.string.modal_gallery_rotate_90))
                         }
                         IconButton(onClick = { onShare(selectedImage!!) }) {
-                            Icon(Icons.Default.Share, contentDescription = "Share")
+                            Icon(Icons.Default.Share, contentDescription = stringResource(R.string.documents_menu_share))
                         }
                     }
 
@@ -610,7 +628,7 @@ fun GalleryModal(
                             onClick = { selectedImage = null },
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                         ) {
-                            Text("Back to Grid", color = MaterialTheme.colorScheme.onSurface)
+                            Text(stringResource(R.string.modal_gallery_back_grid), color = MaterialTheme.colorScheme.onSurface)
                         }
 
                         Button(
@@ -623,7 +641,7 @@ fun GalleryModal(
                         ) {
                             Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Delete")
+                            Text(stringResource(R.string.action_delete))
                         }
                     }
                 }
@@ -631,7 +649,7 @@ fun GalleryModal(
                 // Grid of Photos
                 if (allImages.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("No photos found in storage.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.modal_gallery_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     LazyVerticalGrid(
@@ -669,7 +687,7 @@ fun GalleryModal(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
         }
     )
 }
@@ -680,9 +698,14 @@ fun VideoLectureModal(
     videoFile: FileItem?,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     var selectedChapter by remember { mutableIntStateOf(1) }
     var noteInput by remember { mutableStateOf("") }
-    var savedNotes by remember { mutableStateOf(listOf("02:15 - Key concept on cloud persistence & encryption", "08:40 - Review zero-trust policy architecture")) }
+    val defaultNotes = listOf(
+        stringResource(R.string.modal_lecture_sample_note_1),
+        stringResource(R.string.modal_lecture_sample_note_2)
+    )
+    var savedNotes by remember { mutableStateOf(defaultNotes) }
     var speed by remember { mutableFloatStateOf(1.25f) }
 
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
@@ -703,10 +726,10 @@ fun VideoLectureModal(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Bookmark, contentDescription = null, tint = Color(0xFF8B5CF6))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Video Lecture & Study Mode", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(stringResource(R.string.modal_lecture_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
                 IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Close")
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
                 }
             }
         },
@@ -726,8 +749,8 @@ fun VideoLectureModal(
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Chapter $selectedChapter: Advanced Distributed Systems", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("Playback Speed: ${speed}x • HD 1080p", color = Color(0xFFA78BFA), fontSize = 11.sp)
+                        Text(stringResource(R.string.modal_lecture_chapter_fmt, selectedChapter), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(stringResource(R.string.modal_lecture_speed_fmt, speed.toString()), color = Color(0xFFA78BFA), fontSize = 11.sp)
                         Spacer(modifier = Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(1.0f, 1.25f, 1.5f, 2.0f).forEach { s ->
@@ -748,9 +771,14 @@ fun VideoLectureModal(
                 }
 
                 // Chapters Selector
-                Text("Chapters", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(stringResource(R.string.modal_lecture_chapters_label), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("1. Introduction", "2. Architecture", "3. Encryption", "4. Sync").forEachIndexed { idx, ch ->
+                    listOf(
+                        stringResource(R.string.modal_lecture_ch1),
+                        stringResource(R.string.modal_lecture_ch2),
+                        stringResource(R.string.modal_lecture_ch3),
+                        stringResource(R.string.modal_lecture_ch4)
+                    ).forEachIndexed { idx, ch ->
                         val chapNum = idx + 1
                         val isSel = selectedChapter == chapNum
                         Surface(
@@ -773,12 +801,12 @@ fun VideoLectureModal(
                 }
 
                 // Lecture Notes Section
-                Text("Lecture Notes (${savedNotes.size})", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(stringResource(R.string.modal_lecture_notes_fmt, savedNotes.size), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = noteInput,
                         onValueChange = { noteInput = it },
-                        placeholder = { Text("Add timestamped note...") },
+                        placeholder = { Text(stringResource(R.string.modal_lecture_note_hint)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -786,12 +814,12 @@ fun VideoLectureModal(
                     IconButton(
                         onClick = {
                             if (noteInput.isNotBlank()) {
-                                savedNotes = savedNotes + "Ch$selectedChapter: $noteInput"
+                                savedNotes = savedNotes + context.getString(R.string.modal_lecture_ch_prefix_fmt, selectedChapter, noteInput)
                                 noteInput = ""
                             }
                         }
                     ) {
-                        Icon(Icons.Default.NoteAdd, contentDescription = "Add Note", tint = Color(0xFF8B5CF6))
+                        Icon(Icons.Default.NoteAdd, contentDescription = stringResource(R.string.modal_lecture_add_note_desc), tint = Color(0xFF8B5CF6))
                     }
                 }
 
@@ -812,7 +840,7 @@ fun VideoLectureModal(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
         }
     )
 }

@@ -421,13 +421,13 @@ fun FilesScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
-                                    text = "Storage Permission Required",
+                                    text = stringResource(R.string.files_perm_required_title),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onErrorContainer
                                 )
                                 Text(
-                                    text = "Grant full storage access to manage all files and folders on your phone.",
+                                    text = stringResource(R.string.files_perm_required_desc),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
                                 )
@@ -464,7 +464,7 @@ fun FilesScreen(
                             color = primaryAccent
                         )
                         Text(
-                            text = "${scanState.discoveredFilesCount} files • ${scanState.discoveredFoldersCount} folders",
+                            text = stringResource(R.string.home_files_folders_count, scanState.discoveredFilesCount, scanState.discoveredFoldersCount),
                             fontSize = 10.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -565,13 +565,13 @@ fun FilesScreen(
                                     )
                                 }
                                 Text(
-                                    text = "Storage Access Required",
+                                    text = stringResource(R.string.files_access_required_title),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Grant storage access to browse your device files, folders, and downloads.",
+                                    text = stringResource(R.string.files_access_required_desc),
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -582,7 +582,7 @@ fun FilesScreen(
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.padding(top = 4.dp)
                                 ) {
-                                    Text("Grant Storage Access", fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.files_grant_storage_access), fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -604,7 +604,7 @@ fun FilesScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Create a folder or add a new file below.",
+                                text = stringResource(R.string.files_empty_hint),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -723,7 +723,7 @@ fun FilesScreen(
                             .size(48.dp)
                             .testTag("fab_new_file")
                     ) {
-                        Icon(Icons.Default.NoteAdd, contentDescription = "New Text File", modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.NoteAdd, contentDescription = stringResource(R.string.files_new_file), modifier = Modifier.size(22.dp))
                     }
 
                     FloatingActionButton(
@@ -734,7 +734,7 @@ fun FilesScreen(
                             .size(54.dp)
                             .testTag("fab_new_folder")
                     ) {
-                        Icon(Icons.Default.CreateNewFolder, contentDescription = "New Folder", modifier = Modifier.size(26.dp))
+                        Icon(Icons.Default.CreateNewFolder, contentDescription = stringResource(R.string.files_new_folder), modifier = Modifier.size(26.dp))
                     }
                 }
             }
@@ -750,7 +750,7 @@ fun FilesScreen(
                 OutlinedTextField(
                     value = newFolderName,
                     onValueChange = { newFolderName = it },
-                    placeholder = { Text("Enter folder name") },
+                    placeholder = { Text(stringResource(R.string.files_folder_name_hint)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -786,7 +786,7 @@ fun FilesScreen(
                     OutlinedTextField(
                         value = newFileName,
                         onValueChange = { newFileName = it },
-                        placeholder = { Text("File name (e.g. notes.txt)") },
+                        placeholder = { Text(stringResource(R.string.files_file_name_hint)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -794,7 +794,7 @@ fun FilesScreen(
                     OutlinedTextField(
                         value = newFileContent,
                         onValueChange = { newFileContent = it },
-                        placeholder = { Text("File content...") },
+                        placeholder = { Text(stringResource(R.string.files_file_content_hint)) },
                         maxLines = 4,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -825,9 +825,9 @@ fun FilesScreen(
     if (showBatchDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showBatchDeleteConfirm = false },
-            title = { Text("Move to Trash?", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.files_move_trash_title), fontWeight = FontWeight.Bold) },
             text = {
-                Text("Move ${selectedFiles.size} selected item(s) to Trash? You can restore them later from Trash.")
+                Text(stringResource(R.string.files_move_trash_message, selectedFiles.size))
             },
             confirmButton = {
                 TextButton(
@@ -836,7 +836,7 @@ fun FilesScreen(
                         onDeleteSelected()
                     }
                 ) {
-                    Text("Move to Trash", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.files_move_to_trash), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -886,7 +886,7 @@ private fun StorageModeSwitcher(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "Local Storage",
+                    text = stringResource(R.string.home_local_storage),
                     fontSize = 12.sp,
                     fontWeight = if (!isCloudSelected) FontWeight.Bold else FontWeight.Medium,
                     color = if (!isCloudSelected) Color.White else MaterialTheme.colorScheme.onSurface
@@ -919,7 +919,7 @@ private fun StorageModeSwitcher(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "Cloud Storage",
+                    text = stringResource(R.string.explore_cloud_storage),
                     fontSize = 12.sp,
                     fontWeight = if (isCloudSelected) FontWeight.Bold else FontWeight.Medium,
                     color = if (isCloudSelected) Color.White else MaterialTheme.colorScheme.onSurface
@@ -945,9 +945,9 @@ private fun SecondaryLocalMountSelector(
         items(localSources) { source ->
             val isSelected = currentSource == source
             val label = when (source) {
-                StorageSource.LOCAL -> "Internal"
-                StorageSource.SD_CARD -> "SD Card"
-                StorageSource.USB -> "USB / OTG"
+                StorageSource.LOCAL -> stringResource(R.string.files_source_internal)
+                StorageSource.SD_CARD -> stringResource(R.string.explore_sd_card)
+                StorageSource.USB -> stringResource(R.string.files_source_usb)
                 else -> source.displayName
             }
             val icon = when (source) {
@@ -1032,13 +1032,13 @@ private fun CloudConnectPromptCard(
                     )
                 }
                 Text(
-                    text = "Connect a cloud account",
+                    text = stringResource(R.string.files_cloud_connect_title),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Sign in with Google Drive to browse, upload, rename, move, and download your cloud files right from Files.",
+                    text = stringResource(R.string.files_cloud_connect_desc),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -1060,7 +1060,7 @@ private fun CloudConnectPromptCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Connect Google Drive", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.files_cloud_connect_btn), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1101,7 +1101,7 @@ private fun BreadcrumbAndControlsBar(
             ) {
                 Icon(
                     imageVector = Icons.Default.ArrowBack,
-                    contentDescription = "Navigate Up",
+                    contentDescription = stringResource(R.string.files_nav_up_desc),
                     tint = primaryAccent,
                     modifier = Modifier.size(18.dp)
                 )
@@ -1114,7 +1114,7 @@ private fun BreadcrumbAndControlsBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Storage",
+                    text = stringResource(R.string.files_breadcrumb_storage),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = primaryAccent
@@ -1138,7 +1138,7 @@ private fun BreadcrumbAndControlsBar(
             IconButton(onClick = onToggleHiddenFiles, modifier = Modifier.size(32.dp).testTag("toggle_hidden_button")) {
                 Icon(
                     imageVector = if (showHiddenFiles) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                    contentDescription = if (showHiddenFiles) "Hide Hidden Files" else "Show Hidden Files",
+                    contentDescription = if (showHiddenFiles) stringResource(R.string.files_hide_hidden) else stringResource(R.string.files_show_hidden),
                     tint = if (showHiddenFiles) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
@@ -1147,7 +1147,7 @@ private fun BreadcrumbAndControlsBar(
             IconButton(onClick = onRefresh, modifier = Modifier.size(32.dp).testTag("rescan_files_button")) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
-                    contentDescription = "Rescan Storage",
+                    contentDescription = stringResource(R.string.home_rescan_storage),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
@@ -1155,20 +1155,20 @@ private fun BreadcrumbAndControlsBar(
 
             Box {
                 IconButton(onClick = onShowSortMenu, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Sort, contentDescription = "Sort Files", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Sort, contentDescription = stringResource(R.string.files_sort_files), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
                 DropdownMenu(expanded = showSortMenu, onDismissRequest = onDismissSortMenu) {
-                    DropdownMenuItem(text = { Text("Name") }, onClick = { onSortChange(FileSortBy.NAME); onDismissSortMenu() })
-                    DropdownMenuItem(text = { Text("Date Modified") }, onClick = { onSortChange(FileSortBy.DATE); onDismissSortMenu() })
-                    DropdownMenuItem(text = { Text("Size") }, onClick = { onSortChange(FileSortBy.SIZE); onDismissSortMenu() })
-                    DropdownMenuItem(text = { Text("Type") }, onClick = { onSortChange(FileSortBy.TYPE); onDismissSortMenu() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.files_sort_name)) }, onClick = { onSortChange(FileSortBy.NAME); onDismissSortMenu() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.files_sort_date)) }, onClick = { onSortChange(FileSortBy.DATE); onDismissSortMenu() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.files_sort_size)) }, onClick = { onSortChange(FileSortBy.SIZE); onDismissSortMenu() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.files_sort_type)) }, onClick = { onSortChange(FileSortBy.TYPE); onDismissSortMenu() })
                 }
             }
 
             IconButton(onClick = onToggleViewMode, modifier = Modifier.size(32.dp)) {
                 Icon(
                     imageVector = if (viewMode == ViewMode.LIST) Icons.Default.GridView else Icons.Default.ViewList,
-                    contentDescription = "Toggle View Mode",
+                    contentDescription = stringResource(R.string.files_toggle_view),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
@@ -1209,11 +1209,11 @@ private fun MultiSelectActionBar(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClearSelection, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Cancel Selection", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.files_cancel_selection), modifier = Modifier.size(18.dp))
                 }
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = "$selectedCount selected",
+                    text = stringResource(R.string.files_selected_count, selectedCount),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -1222,13 +1222,13 @@ private fun MultiSelectActionBar(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onSelectAll, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.SelectAll, contentDescription = "Select All", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.SelectAll, contentDescription = stringResource(R.string.favorites_select_all), modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = onCopySelected, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.files_copy), modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = onCutSelected, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.ContentCut, contentDescription = "Cut", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.ContentCut, contentDescription = stringResource(R.string.files_cut), modifier = Modifier.size(18.dp))
                 }
                 IconButton(
                     onClick = onCompressSelected,
@@ -1236,7 +1236,7 @@ private fun MultiSelectActionBar(
                         .size(32.dp)
                         .testTag("multi_zip_button")
                 ) {
-                    Icon(Icons.Default.FolderZip, contentDescription = "Compress to ZIP", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.FolderZip, contentDescription = stringResource(R.string.files_compress_zip), modifier = Modifier.size(18.dp))
                 }
                 if (canExtractSelected) {
                     IconButton(
@@ -1247,7 +1247,7 @@ private fun MultiSelectActionBar(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Unarchive,
-                            contentDescription = "Extract ZIP",
+                            contentDescription = stringResource(R.string.files_extract_zip),
                             tint = Color(0xFF00A8FF),
                             modifier = Modifier.size(18.dp)
                         )
@@ -1259,10 +1259,10 @@ private fun MultiSelectActionBar(
                         .size(32.dp)
                         .testTag("multi_hide_button")
                 ) {
-                    Icon(Icons.Default.VisibilityOff, contentDescription = "Hide", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.VisibilityOff, contentDescription = stringResource(R.string.files_hide), modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = onDeleteSelected, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete), tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                 }
             }
         }

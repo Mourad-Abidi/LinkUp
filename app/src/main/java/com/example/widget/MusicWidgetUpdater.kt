@@ -45,29 +45,30 @@ object MusicWidgetUpdater {
     }
 
     fun buildRemoteViews(context: Context, state: MusicUiState): RemoteViews {
+        val locCtx = com.example.util.LocaleHelper.withPersistedLocale(context)
         val views = RemoteViews(context.packageName, R.layout.widget_music_player)
         val displayTrack = resolveDisplayTrack(context, state)
         val hasCurrent = state.currentTrack != null
 
         val statusLabel = when {
-            state.isPlaying -> context.getString(R.string.music_widget_status_playing)
-            hasCurrent -> context.getString(R.string.music_widget_status_paused)
-            else -> context.getString(R.string.music_widget_status_idle)
+            state.isPlaying -> locCtx.getString(R.string.music_widget_status_playing)
+            hasCurrent -> locCtx.getString(R.string.music_widget_status_paused)
+            else -> locCtx.getString(R.string.music_widget_status_idle)
         }
         views.setTextViewText(R.id.widget_status_label, statusLabel)
 
         val titleText = displayTrack?.title?.takeIf { it.isNotBlank() }
-            ?: context.getString(R.string.music_widget_default_title)
+            ?: locCtx.getString(R.string.music_widget_default_title)
         val artistText = if (displayTrack != null) {
             buildString {
-                append(displayTrack.artist.ifBlank { "Unknown Artist" })
+                append(displayTrack.artist.ifBlank { locCtx.getString(R.string.music_unknown_artist) })
                 if (displayTrack.album.isNotBlank() && displayTrack.album != "Unknown Album") {
                     append(" • ")
                     append(displayTrack.album)
                 }
             }
         } else {
-            context.getString(R.string.music_widget_default_artist)
+            locCtx.getString(R.string.music_widget_default_artist)
         }
         views.setTextViewText(R.id.widget_track_title, titleText)
         views.setTextViewText(R.id.widget_track_artist, artistText)

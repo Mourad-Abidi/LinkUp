@@ -21,12 +21,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.cloud.CloudAccount
 import com.example.data.cloud.CloudConnectionStatus
 import com.example.data.cloud.CloudProvider
+import com.example.data.model.StorageDevice
 import com.example.ui.theme.DarkPrimaryBackground
 
 @Composable
@@ -82,6 +86,30 @@ fun CloudProviderLogo(
 }
 
 @Composable
+fun cloudStatusLabel(status: CloudConnectionStatus): String = when (status) {
+    CloudConnectionStatus.CONNECTED -> stringResource(R.string.cloud_status_connected)
+    CloudConnectionStatus.REFRESHING -> stringResource(R.string.cloud_status_syncing)
+    CloudConnectionStatus.EXPIRED -> stringResource(R.string.cloud_status_expired)
+    CloudConnectionStatus.REVOKED -> stringResource(R.string.cloud_status_revoked)
+    CloudConnectionStatus.OFFLINE -> stringResource(R.string.cloud_status_offline)
+    CloudConnectionStatus.ERROR -> stringResource(R.string.cloud_status_error)
+}
+
+@Composable
+fun cloudAccountQuotaSummary(account: CloudAccount): String = when {
+    account.quotaTotalBytes > 0L -> stringResource(
+        R.string.cloud_quota_used_of_fmt,
+        StorageDevice.formatBytes(account.quotaUsedBytes),
+        StorageDevice.formatBytes(account.quotaTotalBytes)
+    )
+    account.quotaUsedBytes > 0L -> stringResource(
+        R.string.cloud_quota_used_fmt,
+        StorageDevice.formatBytes(account.quotaUsedBytes)
+    )
+    else -> account.provider.displayName
+}
+
+@Composable
 fun CloudStatusBadge(
     status: CloudConnectionStatus,
     modifier: Modifier = Modifier
@@ -117,7 +145,7 @@ fun CloudStatusBadge(
             )
             Spacer(modifier = Modifier.width(5.dp))
             Text(
-                text = status.label,
+                text = cloudStatusLabel(status),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = fg

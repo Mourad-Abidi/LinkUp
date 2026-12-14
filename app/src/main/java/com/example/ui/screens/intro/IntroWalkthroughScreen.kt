@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -26,11 +29,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,10 +51,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.theme.DarkElectricBlue
 import com.example.ui.theme.DarkPrimaryBackground
 import com.example.ui.theme.LightPrimaryBlue
@@ -81,51 +83,51 @@ fun IntroWalkthroughScreen(
 
     val slides = listOf(
         IntroSlide(
-            title = "All Your Phone Files,\nOrganized & Fast",
-            subtitle = "Directly read internal storage, Downloads, Camera DCIM, Documents, and media with zero lag.",
-            badge = "STORAGE CORE",
+            title = stringResource(R.string.intro_slide1_title),
+            subtitle = stringResource(R.string.intro_slide1_subtitle),
+            badge = stringResource(R.string.intro_slide1_badge),
             icon = Icons.Default.Storage,
             gradientColors = listOf(Color(0xFF0284C7), Color(0xFF0369A1)),
             highlightPoints = listOf(
-                "Real phone storage reader & public folders",
-                "Built-in PDF reader, Media viewers & Zip extractor",
-                "Free forever tool suite for daily management"
+                stringResource(R.string.intro_slide1_p1),
+                stringResource(R.string.intro_slide1_p2),
+                stringResource(R.string.intro_slide1_p3)
             )
         ),
         IntroSlide(
-            title = "Secure Private Vault\n& App Protection",
-            subtitle = "Military-grade AES-256 encrypted vault with PIN protection and biometric access for secret records.",
-            badge = "PRIVACY & SECURITY",
+            title = stringResource(R.string.intro_slide2_title),
+            subtitle = stringResource(R.string.intro_slide2_subtitle),
+            badge = stringResource(R.string.intro_slide2_badge),
             icon = Icons.Default.Lock,
             gradientColors = listOf(Color(0xFF7C3AED), Color(0xFF4C1D95)),
             highlightPoints = listOf(
-                "Encrypted private vault folder",
-                "App lock with Master PIN & Biometrics",
-                "Multi-device access license support"
+                stringResource(R.string.intro_slide2_p1),
+                stringResource(R.string.intro_slide2_p2),
+                stringResource(R.string.intro_slide2_p3)
             )
         ),
         IntroSlide(
-            title = "Document Scanner\n& Advanced Conversion",
-            subtitle = "Capture paper documents, crop edges, enhance clarity, extract text via OCR, and export to PDF/DOCX.",
-            badge = "PREMIUM SCAN & TOOLS",
+            title = stringResource(R.string.intro_slide3_title),
+            subtitle = stringResource(R.string.intro_slide3_subtitle),
+            badge = stringResource(R.string.intro_slide3_badge),
             icon = Icons.Default.AutoAwesome,
             gradientColors = listOf(Color(0xFF059669), Color(0xFF047857)),
             highlightPoints = listOf(
-                "Camera multi-page document scanning",
-                "OCR text extraction & DOCX export",
-                "Audio/Video & Image creative studio"
+                stringResource(R.string.intro_slide3_p1),
+                stringResource(R.string.intro_slide3_p2),
+                stringResource(R.string.intro_slide3_p3)
             )
         ),
         IntroSlide(
-            title = "LinkUp Pro Suite:\nFirst 7 Days Free",
-            subtitle = "Enjoy full access to all premium tools. Default 7-day trial active right when you get started.",
-            badge = "PRO MEMBERSHIP",
+            title = stringResource(R.string.intro_slide4_title),
+            subtitle = stringResource(R.string.intro_slide4_subtitle),
+            badge = stringResource(R.string.intro_slide4_badge),
             icon = Icons.Default.Security,
             gradientColors = listOf(Color(0xFF2563EB), Color(0xFF1D4ED8)),
             highlightPoints = listOf(
-                "First 7 days free on every new account",
-                "Flexible plans from \$4.99/mo to \$39.99/yr",
-                "Multi-device pass (\$24.99) for open access"
+                stringResource(R.string.intro_slide4_p1),
+                stringResource(R.string.intro_slide4_p2),
+                stringResource(R.string.intro_slide4_p3)
             )
         )
     )
@@ -145,18 +147,20 @@ fun IntroWalkthroughScreen(
                     }
                 )
             )
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .testTag("intro_walkthrough_screen")
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Top Bar with Skip Button
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp),
+                    .padding(top = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -166,7 +170,7 @@ fun IntroWalkthroughScreen(
                     border = androidx.compose.foundation.BorderStroke(1.dp, primaryAccent.copy(alpha = 0.3f))
                 ) {
                     Text(
-                        text = "Step ${pagerState.currentPage + 1} of ${slides.size}",
+                        text = stringResource(R.string.intro_step_of, pagerState.currentPage + 1, slides.size),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = primaryAccent,
@@ -179,7 +183,7 @@ fun IntroWalkthroughScreen(
                     modifier = Modifier.testTag("intro_skip_button")
                 ) {
                     Text(
-                        text = "Skip Intro",
+                        text = stringResource(R.string.intro_skip),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -343,7 +347,7 @@ fun IntroWalkthroughScreen(
                             .testTag("intro_get_started_btn")
                     ) {
                         Text(
-                            text = "Get Started with LinkUp",
+                            text = stringResource(R.string.intro_get_started),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -359,7 +363,7 @@ fun IntroWalkthroughScreen(
                             .testTag("intro_signin_btn")
                     ) {
                         Text(
-                            text = "Sign In / Create Account",
+                            text = stringResource(R.string.intro_sign_in_create),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryAccent
@@ -378,7 +382,7 @@ fun IntroWalkthroughScreen(
                             .weight(1f)
                             .height(48.dp)
                     ) {
-                        Text("Sign In", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.intro_sign_in), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
 
                     Button(
@@ -394,7 +398,7 @@ fun IntroWalkthroughScreen(
                             .height(48.dp)
                             .testTag("intro_next_button")
                     ) {
-                        Text("Next", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(stringResource(R.string.action_next), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
                     }

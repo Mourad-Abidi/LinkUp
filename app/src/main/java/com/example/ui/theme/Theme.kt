@@ -119,7 +119,7 @@ fun LinkUpTheme(
         LocaleHelper.applyLocaleToContext(baseContext, appSettings.languageTag)
     }
     val localizedConfig = localizedContext.resources.configuration
-    val layoutDir = if (appSettings.languageTag.equals("ar", ignoreCase = true)) {
+    val layoutDir = if (LocaleHelper.isRtl(appSettings.languageTag)) {
         LayoutDirection.Rtl
     } else {
         LayoutDirection.Ltr

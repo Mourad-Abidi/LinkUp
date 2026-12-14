@@ -64,6 +64,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -71,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import com.example.R
 import com.example.data.gallery.GalleryImage
 import com.example.data.gallery.GalleryImageInfo
 import com.example.ui.components.FileDestinationMode
@@ -189,7 +191,7 @@ fun GalleryViewerOverlay(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.action_back),
                         tint = GalleryPalette.TextPrimary
                     )
                 }
@@ -208,7 +210,7 @@ fun GalleryViewerOverlay(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${pagerState.currentPage + 1} of ${images.size}",
+                        text = stringResource(R.string.gallery_viewer_counter_fmt, pagerState.currentPage + 1, images.size),
                         color = GalleryPalette.TextSecondary,
                         fontSize = 12.sp
                     )
@@ -222,7 +224,7 @@ fun GalleryViewerOverlay(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Info,
-                        contentDescription = "Image details",
+                        contentDescription = stringResource(R.string.gallery_viewer_details_desc),
                         tint = GalleryPalette.TextPrimary
                     )
                 }
@@ -236,7 +238,7 @@ fun GalleryViewerOverlay(
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = "More options",
+                            contentDescription = stringResource(R.string.action_more_options),
                             tint = GalleryPalette.TextPrimary
                         )
                     }
@@ -248,7 +250,7 @@ fun GalleryViewerOverlay(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = "Rename",
+                                    text = stringResource(R.string.file_action_rename),
                                     color = GalleryPalette.TextPrimary,
                                     fontSize = 14.sp
                                 )
@@ -269,7 +271,7 @@ fun GalleryViewerOverlay(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = "Move",
+                                    text = stringResource(R.string.file_action_move),
                                     color = GalleryPalette.TextPrimary,
                                     fontSize = 14.sp
                                 )
@@ -290,7 +292,7 @@ fun GalleryViewerOverlay(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = "Copy",
+                                    text = stringResource(R.string.cloud_action_copy),
                                     color = GalleryPalette.TextPrimary,
                                     fontSize = 14.sp
                                 )
@@ -311,7 +313,7 @@ fun GalleryViewerOverlay(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = "Open with",
+                                    text = stringResource(R.string.file_action_open_with),
                                     color = GalleryPalette.TextPrimary,
                                     fontSize = 14.sp
                                 )
@@ -332,7 +334,7 @@ fun GalleryViewerOverlay(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = "Image information",
+                                    text = stringResource(R.string.gallery_viewer_info_menu),
                                     color = GalleryPalette.TextPrimary,
                                     fontSize = 14.sp
                                 )
@@ -377,24 +379,27 @@ fun GalleryViewerOverlay(
             ) {
                 ViewerBottomAction(
                     icon = if (currentImage.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    label = "Favorite",
+                    label = stringResource(R.string.gallery_favorite_label),
                     tint = if (currentImage.isFavorite) GalleryPalette.RedAccent else GalleryPalette.TextPrimary,
+                    isHighlighted = currentImage.isFavorite,
                     testTag = "viewer_favorite_button",
                     onClick = { onToggleFavorite(currentImage) }
                 )
 
                 ViewerBottomAction(
                     icon = Icons.Default.Share,
-                    label = "Share",
+                    label = stringResource(R.string.file_action_share),
                     tint = GalleryPalette.TextPrimary,
+                    isHighlighted = false,
                     testTag = "viewer_share_button",
                     onClick = { onShare(currentImage) }
                 )
 
                 ViewerBottomAction(
                     icon = Icons.Default.Delete,
-                    label = "Delete",
+                    label = stringResource(R.string.action_delete),
                     tint = GalleryPalette.DeleteAccent,
+                    isHighlighted = false,
                     testTag = "viewer_delete_button",
                     onClick = { pendingDeleteImage = currentImage }
                 )
@@ -425,7 +430,7 @@ fun GalleryViewerOverlay(
         FileRenameDialog(
             file = target.toFileItem(),
             primaryAccent = GalleryPalette.RedAccent,
-            titleText = "Rename Image",
+            titleText = stringResource(R.string.gallery_viewer_rename_title),
             onDismiss = { pendingRenameImage = null },
             onConfirmRename = { newName ->
                 onRename(target, newName)
@@ -459,6 +464,7 @@ private fun ViewerBottomAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     tint: Color,
+    isHighlighted: Boolean,
     testTag: String,
     onClick: () -> Unit
 ) {
@@ -478,7 +484,7 @@ private fun ViewerBottomAction(
         Spacer(modifier = Modifier.width(0.dp))
         Text(
             text = label,
-            color = if (tint == GalleryPalette.RedAccent && label == "Favorite") GalleryPalette.RedAccent else GalleryPalette.TextSecondary,
+            color = if (isHighlighted) GalleryPalette.RedAccent else GalleryPalette.TextSecondary,
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium
         )

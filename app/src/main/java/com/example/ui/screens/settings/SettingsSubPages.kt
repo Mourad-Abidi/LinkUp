@@ -114,11 +114,13 @@ fun AccountSettingsPage(
     onToggleTwoFactor: (Boolean) -> Unit = {},
     externalAccountsCount: Int = 0
 ) {
+    val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val primaryColor = LocalAppPreferences.current.accentColor
     val user = authManager?.currentUser?.collectAsState()?.value
 
-    var fullName by remember(user) { mutableStateOf(user?.fullName ?: "Guest User") }
+    val guestLabel = stringResource(R.string.settings_guest_user)
+    var fullName by remember(user, guestLabel) { mutableStateOf(user?.fullName ?: guestLabel) }
     var username by remember(user) { mutableStateOf(user?.username ?: "guest") }
     val email = user?.email ?: ""
 
@@ -134,7 +136,7 @@ fun AccountSettingsPage(
         title = stringResource(R.string.subpage_account_title),
         icon = Icons.Default.Person,
         iconBg = Color(0xFF0284C7),
-        subtitle = "Personal identity and verified Gmail session",
+        subtitle = stringResource(R.string.account_settings_subtitle),
         onBack = onBack
     ) {
         LazyColumn(
@@ -180,13 +182,13 @@ fun AccountSettingsPage(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 GlassmorphicBadge(
-                                    text = if (user != null) "ACTIVE" else "SIGNED OUT",
+                                    text = if (user != null) stringResource(R.string.account_badge_active) else stringResource(R.string.account_badge_signed_out),
                                     badgeColor = primaryColor
                                 )
                             }
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = if (user != null) "@$username" else "Not signed in",
+                                text = if (user != null) "@$username" else stringResource(R.string.account_not_signed_in),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -211,7 +213,7 @@ fun AccountSettingsPage(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Personal Information",
+                            text = stringResource(R.string.account_personal_info),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
@@ -220,7 +222,7 @@ fun AccountSettingsPage(
                         OutlinedTextField(
                             value = fullName,
                             onValueChange = { fullName = it },
-                            label = { Text("Full Name") },
+                            label = { Text(stringResource(R.string.account_full_name)) },
                             enabled = user != null,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -232,7 +234,7 @@ fun AccountSettingsPage(
                         OutlinedTextField(
                             value = username,
                             onValueChange = { username = it },
-                            label = { Text("Username") },
+                            label = { Text(stringResource(R.string.account_username)) },
                             enabled = user != null,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -244,7 +246,7 @@ fun AccountSettingsPage(
                         OutlinedTextField(
                             value = email,
                             onValueChange = {},
-                            label = { Text("Verified Email Address") },
+                            label = { Text(stringResource(R.string.account_verified_email)) },
                             enabled = false,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -257,13 +259,13 @@ fun AccountSettingsPage(
                             onClick = {
                                 val mgr = authManager
                                 if (mgr == null || user == null) {
-                                    onShowMessage("Please sign in first to update your profile.")
+                                    onShowMessage(context.getString(R.string.account_sign_in_first_msg))
                                 } else {
                                     val res = mgr.updateProfile(fullName, username)
                                     res.onSuccess {
-                                        onShowMessage("Profile changes saved successfully")
+                                        onShowMessage(context.getString(R.string.account_profile_saved_msg))
                                     }.onFailure { err ->
-                                        onShowMessage(err.message ?: "Could not save profile.")
+                                        onShowMessage(err.message ?: context.getString(R.string.account_profile_save_error))
                                     }
                                 }
                             },
@@ -274,7 +276,7 @@ fun AccountSettingsPage(
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = primaryColor)
                         ) {
-                            Text("Save Profile Changes", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.account_save_profile_btn), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -296,13 +298,13 @@ fun AccountSettingsPage(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Email Verification Security",
+                            text = stringResource(R.string.account_email_verify_security),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
                         )
                         Text(
-                            text = "Your account uses 8-digit Gmail verification codes with encrypted session tokens.",
+                            text = stringResource(R.string.account_email_verify_desc),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -313,14 +315,14 @@ fun AccountSettingsPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Two-Factor Authentication (2FA)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Require verification step on new sessions", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.account_2fa_full), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.account_2fa_require_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = appSettings.twoFactorEnabled,
                                 onCheckedChange = {
                                     onToggleTwoFactor(it)
-                                    onShowMessage(if (it) "2FA enabled" else "2FA disabled")
+                                    onShowMessage(if (it) context.getString(R.string.account_2fa_on_short) else context.getString(R.string.account_2fa_off_short))
                                 },
                                 colors = SwitchDefaults.colors(checkedThumbColor = primaryColor)
                             )
@@ -345,7 +347,7 @@ fun AccountSettingsPage(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Linked External Storages",
+                            text = stringResource(R.string.account_linked_external),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
@@ -358,15 +360,15 @@ fun AccountSettingsPage(
                             Icon(Icons.Default.CloudDone, contentDescription = null, tint = Color(0xFF10B981))
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Connected Locations", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.account_connected_locations), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    text = if (externalAccountsCount > 0) "$externalAccountsCount mounted external/cloud path(s)" else "No external paths mounted yet",
+                                    text = if (externalAccountsCount > 0) stringResource(R.string.account_mounted_paths_fmt, externalAccountsCount) else stringResource(R.string.account_no_external_paths),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             GlassmorphicBadge(
-                                text = if (externalAccountsCount > 0) "$externalAccountsCount ACTIVE" else "LOCAL ONLY",
+                                text = if (externalAccountsCount > 0) stringResource(R.string.account_active_count_fmt, externalAccountsCount) else stringResource(R.string.account_local_only_badge),
                                 badgeColor = if (externalAccountsCount > 0) Color(0xFF10B981) else Color(0xFF64748B)
                             )
                         }
@@ -419,17 +421,17 @@ fun PrivacySecuritySettingsPage(
     var pinDialogError by remember { mutableStateOf<String?>(null) }
 
     val timeoutOptions = listOf(
-        0L to "Immediate",
-        60_000L to "1 min",
-        300_000L to "5 min",
-        900_000L to "15 min"
+        0L to stringResource(R.string.privacy_timeout_immediate),
+        60_000L to stringResource(R.string.privacy_timeout_1m),
+        300_000L to stringResource(R.string.privacy_timeout_5m),
+        900_000L to stringResource(R.string.privacy_timeout_15m)
     )
 
     ToolPageLayout(
         title = stringResource(R.string.subpage_privacy_title),
         icon = Icons.Default.Security,
         iconBg = Color(0xFF0D9488),
-        subtitle = "Biometrics, master PIN & hardware encryption",
+        subtitle = stringResource(R.string.privacy_subtitle),
         onBack = onBack
     ) {
         LazyColumn(
@@ -467,13 +469,13 @@ fun PrivacySecuritySettingsPage(
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "AES-256-GCM Keystore Active",
+                                text = stringResource(R.string.privacy_aes_active),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Zero-knowledge hardware encrypted Room DB table",
+                                text = stringResource(R.string.privacy_aes_desc),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -498,7 +500,7 @@ fun PrivacySecuritySettingsPage(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "Authentication & Lock Control",
+                            text = stringResource(R.string.privacy_auth_lock_control),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
@@ -514,10 +516,10 @@ fun PrivacySecuritySettingsPage(
                                     Icon(Icons.Default.Fingerprint, contentDescription = null, tint = primaryColor, modifier = Modifier.size(20.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Column {
-                                        Text("Fingerprint Authentication", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.privacy_fingerprint_title), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                         Text(
-                                            text = if (bioCapabilities.isBiometricEnrolled) "Unlock LinkUp and Vault with Fingerprint"
-                                            else "Enroll a fingerprint in Android Settings",
+                                            text = if (bioCapabilities.isBiometricEnrolled) stringResource(R.string.privacy_fingerprint_desc)
+                                            else stringResource(R.string.privacy_fingerprint_enroll),
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -528,7 +530,7 @@ fun PrivacySecuritySettingsPage(
                                         checked = appSettings.fingerprintEnabled,
                                         onCheckedChange = { enable ->
                                             if (isAppLockEnabled && !enable && !appSettings.faceEnabled) {
-                                                onShowMessage("Keep Fingerprint or Face ID enabled while App Lock is active.")
+                                                onShowMessage(context.getString(R.string.privacy_keep_biometric_msg))
                                             } else {
                                                 onToggleFingerprint(enable)
                                                 onToggleBiometrics(enable || appSettings.faceEnabled)
@@ -541,7 +543,7 @@ fun PrivacySecuritySettingsPage(
                                     TextButton(onClick = {
                                         runCatching { context.startActivity(BiometricAuthHelper.createBiometricEnrollIntent()) }
                                     }) {
-                                        Text("Enroll")
+                                        Text(stringResource(R.string.privacy_enroll_btn))
                                     }
                                 }
                             }
@@ -557,10 +559,10 @@ fun PrivacySecuritySettingsPage(
                                     Icon(Icons.Default.Face, contentDescription = null, tint = primaryColor, modifier = Modifier.size(20.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Column {
-                                        Text("Face ID Authentication", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.privacy_face_title), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                         Text(
-                                            text = if (bioCapabilities.isBiometricEnrolled) "Unlock LinkUp and Vault with Face ID"
-                                            else "Enroll face unlock in Android Settings",
+                                            text = if (bioCapabilities.isBiometricEnrolled) stringResource(R.string.privacy_face_desc)
+                                            else stringResource(R.string.privacy_face_enroll),
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -571,7 +573,7 @@ fun PrivacySecuritySettingsPage(
                                         checked = appSettings.faceEnabled,
                                         onCheckedChange = { enable ->
                                             if (isAppLockEnabled && !enable && !appSettings.fingerprintEnabled) {
-                                                onShowMessage("Keep Fingerprint or Face ID enabled while App Lock is active.")
+                                                onShowMessage(context.getString(R.string.privacy_keep_biometric_msg))
                                             } else {
                                                 onToggleFace(enable)
                                                 onToggleBiometrics(enable || appSettings.fingerprintEnabled)
@@ -584,7 +586,7 @@ fun PrivacySecuritySettingsPage(
                                     TextButton(onClick = {
                                         runCatching { context.startActivity(BiometricAuthHelper.createBiometricEnrollIntent()) }
                                     }) {
-                                        Text("Enroll")
+                                        Text(stringResource(R.string.privacy_enroll_btn))
                                     }
                                 }
                             }
@@ -592,7 +594,7 @@ fun PrivacySecuritySettingsPage(
 
                         if (!bioCapabilities.hasFingerprintHardware && !bioCapabilities.hasFaceHardware) {
                             Text(
-                                text = "Biometric unlock is unavailable because this device has no fingerprint or face sensor.",
+                                text = stringResource(R.string.privacy_no_biometric_hw),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.testTag("privacy_no_biometrics_notice")
@@ -605,9 +607,9 @@ fun PrivacySecuritySettingsPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("App Lock on Launch", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.privacy_app_lock_title), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    text = "Require Fingerprint or Face ID when LinkUp opens or resumes",
+                                    text = stringResource(R.string.privacy_app_lock_desc),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -618,9 +620,9 @@ fun PrivacySecuritySettingsPage(
                                     if (enable) {
                                         if (!bioCapabilities.canUseAnyBiometric) {
                                             val msg = if (bioCapabilities.hasAnyHardware) {
-                                                "Enroll Fingerprint or Face ID in Android Settings first."
+                                                context.getString(R.string.privacy_enroll_first_msg)
                                             } else {
-                                                "Fingerprint or Face ID hardware is required for App Lock."
+                                                context.getString(R.string.privacy_hw_required_msg)
                                             }
                                             onShowMessage(msg)
                                         } else {
@@ -634,15 +636,15 @@ fun PrivacySecuritySettingsPage(
                                     } else {
                                         BiometricAuthHelper.authenticate(
                                             context = context,
-                                            title = "Deactivate App Lock",
-                                            subtitle = "Confirm Fingerprint or Face ID to turn off App Lock",
-                                            negativeButtonText = "Cancel",
+                                            title = context.getString(R.string.privacy_deactivate_lock_title),
+                                            subtitle = context.getString(R.string.privacy_deactivate_lock_sub),
+                                            negativeButtonText = context.getString(R.string.action_cancel),
                                             onSuccess = {
                                                 onToggleAppLock(false)
-                                                onShowMessage("App Lock deactivated")
+                                                onShowMessage(context.getString(R.string.privacy_lock_deactivated))
                                             },
                                             onError = { err -> onShowMessage(err) },
-                                            onCancel = { onShowMessage("Authentication cancelled. App Lock remains active.") }
+                                            onCancel = { onShowMessage(context.getString(R.string.privacy_auth_cancelled)) }
                                         )
                                     }
                                 },
@@ -657,8 +659,8 @@ fun PrivacySecuritySettingsPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Private Vault Enabled", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Allow access to encrypted storage vault in Tools", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.privacy_vault_enabled), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.privacy_vault_enabled_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = appSettings.privateVaultEnabled,
@@ -674,14 +676,14 @@ fun PrivacySecuritySettingsPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Stealth Privacy Mode", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Mask screen preview in Recent Apps & block screenshots", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.privacy_stealth_mode), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.privacy_stealth_mode_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = appSettings.stealthPrivacyMode,
                                 onCheckedChange = {
                                     onToggleStealthMode(it)
-                                    onShowMessage(if (it) "Stealth Mode activated" else "Stealth Mode disabled")
+                                    onShowMessage(if (it) context.getString(R.string.privacy_stealth_on) else context.getString(R.string.privacy_stealth_off))
                                 },
                                 colors = SwitchDefaults.colors(checkedThumbColor = primaryColor),
                                 modifier = Modifier.testTag("toggle_stealth_mode_switch")
@@ -694,14 +696,14 @@ fun PrivacySecuritySettingsPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Incognito File Browsing", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Do not record recent files or search query histories", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.privacy_incognito_title), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.privacy_incognito_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = appSettings.incognitoBrowsing,
                                 onCheckedChange = {
                                     onToggleIncognitoBrowsing(it)
-                                    onShowMessage(if (it) "Incognito mode on" else "Incognito mode off")
+                                    onShowMessage(if (it) context.getString(R.string.privacy_incognito_on) else context.getString(R.string.privacy_incognito_off))
                                 },
                                 colors = SwitchDefaults.colors(checkedThumbColor = primaryColor),
                                 modifier = Modifier.testTag("toggle_incognito_switch")
@@ -709,7 +711,7 @@ fun PrivacySecuritySettingsPage(
                         }
 
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Auto-Lock Timeout", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.privacy_auto_lock_timeout), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -719,7 +721,7 @@ fun PrivacySecuritySettingsPage(
                                     OutlinedButton(
                                         onClick = {
                                             onAutoLockTimeoutChange(ms)
-                                            onShowMessage("Auto-lock timeout set to $label")
+                                            onShowMessage(context.getString(R.string.privacy_timeout_set_msg, label))
                                         },
                                         modifier = Modifier.weight(1f),
                                         shape = RoundedCornerShape(10.dp),
@@ -758,14 +760,14 @@ fun PrivacySecuritySettingsPage(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Master Vault PIN & Access",
+                            text = stringResource(R.string.privacy_master_pin_title),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
                         )
 
                         Text(
-                            text = "Your private vault stores hardware-encrypted confidential documents, cryptographic keys, and secret notes.",
+                            text = stringResource(R.string.privacy_master_pin_desc),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -779,7 +781,7 @@ fun PrivacySecuritySettingsPage(
                                     if (appSettings.privateVaultEnabled) {
                                         onOpenVault()
                                     } else {
-                                        onShowMessage("Enable Private Vault above to access secured files.")
+                                        onShowMessage(context.getString(R.string.privacy_enable_vault_first))
                                     }
                                 },
                                 enabled = appSettings.privateVaultEnabled,
@@ -791,7 +793,7 @@ fun PrivacySecuritySettingsPage(
                             ) {
                                 Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Open Private Vault", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.privacy_open_vault_btn), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
 
                             OutlinedButton(
@@ -809,7 +811,7 @@ fun PrivacySecuritySettingsPage(
                             ) {
                                 Icon(Icons.Default.VpnKey, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(if (isPinSet) "Change Vault PIN" else "Set Vault PIN", fontSize = 12.sp)
+                                Text(if (isPinSet) stringResource(R.string.privacy_change_pin_btn) else stringResource(R.string.privacy_set_pin_btn), fontSize = 12.sp)
                             }
                         }
                     }
@@ -832,20 +834,20 @@ fun PrivacySecuritySettingsPage(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Device Permissions Audit",
+                            text = stringResource(R.string.privacy_permissions_audit),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
                         )
 
                         PermissionRow(
-                            name = "Storage Access",
+                            name = stringResource(R.string.privacy_perm_storage),
                             status = audit.storageStatus,
                             badgeColor = if (audit.storageGranted) Color(0xFF10B981) else Color(0xFFF59E0B),
                             onClick = onRequestStoragePermission
                         )
                         PermissionRow(
-                            name = "Biometric Sensor",
+                            name = stringResource(R.string.privacy_perm_biometric),
                             status = audit.biometricStatus,
                             badgeColor = if (audit.biometricReady) Color(0xFF10B981) else Color(0xFF64748B),
                             onClick = {
@@ -856,12 +858,12 @@ fun PrivacySecuritySettingsPage(
                             }
                         )
                         PermissionRow(
-                            name = "Network Connectivity",
+                            name = stringResource(R.string.privacy_perm_network),
                             status = audit.networkStatus,
                             badgeColor = if (audit.networkActive) Color(0xFF10B981) else Color(0xFFF59E0B)
                         )
                         PermissionRow(
-                            name = "Notifications",
+                            name = stringResource(R.string.privacy_perm_notifications),
                             status = audit.notificationStatus,
                             badgeColor = if (audit.notificationGranted) Color(0xFF10B981) else Color(0xFFF59E0B),
                             onClick = {
@@ -885,7 +887,7 @@ fun PrivacySecuritySettingsPage(
     if (showPinChangeDialog) {
         AlertDialog(
             onDismissRequest = { showPinChangeDialog = false },
-            title = { Text(if (isPinSet) "Change Vault PIN" else "Create Vault PIN", fontWeight = FontWeight.Bold) },
+            title = { Text(if (isPinSet) stringResource(R.string.privacy_change_pin_btn) else stringResource(R.string.privacy_create_pin_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (isPinSet) {
@@ -895,7 +897,7 @@ fun PrivacySecuritySettingsPage(
                                 currentPinInput = it.filter { ch -> ch.isDigit() }
                                 pinDialogError = null
                             },
-                            label = { Text("Current Vault PIN") },
+                            label = { Text(stringResource(R.string.privacy_current_pin_label)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                             visualTransformation = PasswordVisualTransformation(),
                             singleLine = true,
@@ -908,7 +910,7 @@ fun PrivacySecuritySettingsPage(
                             newPinInput = it.filter { ch -> ch.isDigit() }.take(12)
                             pinDialogError = null
                         },
-                        label = { Text("New Vault PIN (4-12 digits)") },
+                        label = { Text(stringResource(R.string.privacy_new_pin_label)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
@@ -920,7 +922,7 @@ fun PrivacySecuritySettingsPage(
                             confirmPinInput = it.filter { ch -> ch.isDigit() }.take(12)
                             pinDialogError = null
                         },
-                        label = { Text("Confirm Vault PIN") },
+                        label = { Text(stringResource(R.string.privacy_confirm_pin_label)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
@@ -940,18 +942,18 @@ fun PrivacySecuritySettingsPage(
                     onClick = {
                         when {
                             newPinInput.length < 4 -> {
-                                pinDialogError = "Vault PIN must be at least 4 digits."
+                                pinDialogError = context.getString(R.string.privacy_pin_min_len)
                             }
                             newPinInput != confirmPinInput -> {
-                                pinDialogError = "Vault PINs do not match."
+                                pinDialogError = context.getString(R.string.privacy_pin_mismatch)
                             }
                             else -> {
                                 val ok = onChangePin(currentPinInput, newPinInput)
                                 if (ok) {
                                     showPinChangeDialog = false
-                                    onShowMessage("Vault PIN saved securely")
+                                    onShowMessage(context.getString(R.string.privacy_pin_saved))
                                 } else {
-                                    pinDialogError = "Current Vault PIN is incorrect."
+                                    pinDialogError = context.getString(R.string.privacy_pin_incorrect)
                                 }
                             }
                         }
@@ -1021,9 +1023,9 @@ fun NotificationsSettingsPage(
         onPermissionUpdated()
         if (granted) {
             onToggleMaster(true)
-            onShowMessage("Notifications turned ON")
+            onShowMessage(context.getString(R.string.notif_turned_on))
         } else {
-            onShowMessage("Notification permission denied in Android settings")
+            onShowMessage(context.getString(R.string.notif_denied_msg))
         }
     }
 
@@ -1031,7 +1033,7 @@ fun NotificationsSettingsPage(
         title = stringResource(R.string.subpage_notifications_title),
         icon = Icons.Default.Notifications,
         iconBg = Color(0xFF8B5CF6),
-        subtitle = "Push notifications, alert sounds & storage triggers",
+        subtitle = stringResource(R.string.notif_subtitle),
         onBack = onBack
     ) {
         LazyColumn(
@@ -1057,9 +1059,9 @@ fun NotificationsSettingsPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text("System Permission Required", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.notif_sys_perm_title), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "Allow Android notifications so alerts appear in the system shade.",
+                                    stringResource(R.string.notif_sys_perm_desc),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1102,7 +1104,7 @@ fun NotificationsSettingsPage(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Receive system notifications and transfer logs",
+                                text = stringResource(R.string.notif_allow_push_desc),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1115,7 +1117,7 @@ fun NotificationsSettingsPage(
                                     notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 } else {
                                     onToggleMaster(enabled)
-                                    onShowMessage(if (enabled) "Notifications turned ON" else "Notifications muted")
+                                    onShowMessage(if (enabled) context.getString(R.string.notif_turned_on) else context.getString(R.string.notif_muted_msg))
                                 }
                             },
                             colors = SwitchDefaults.colors(checkedThumbColor = primaryColor),
@@ -1148,32 +1150,32 @@ fun NotificationsSettingsPage(
                         )
 
                         NotificationToggleRow(
-                            "File Transfers & Downloads",
-                            "Notify when batch compression or transfer finishes",
+                            stringResource(R.string.notif_transfers_title),
+                            stringResource(R.string.notif_transfers_desc),
                             appSettings.notifyFileTransfers,
                             appSettings.notificationsEnabled,
                             primaryColor,
                             onToggleFileTransfers
                         )
                         NotificationToggleRow(
-                            "Low Storage Warning",
-                            "Alert when free device storage is under 10%",
+                            stringResource(R.string.notif_low_storage_title),
+                            stringResource(R.string.notif_low_storage_desc),
                             appSettings.notifyLowStorage,
                             appSettings.notificationsEnabled,
                             primaryColor,
                             onToggleLowStorage
                         )
                         NotificationToggleRow(
-                            "Security & Vault Intruder Alert",
-                            "Notify on failed biometric / PIN unlock attempts",
+                            stringResource(R.string.notif_security_title),
+                            stringResource(R.string.notif_security_desc),
                             appSettings.notifySecurityAlerts,
                             appSettings.notificationsEnabled,
                             primaryColor,
                             onToggleSecurityAlerts
                         )
                         NotificationToggleRow(
-                            "Weekly Junk Clean Suggestions",
-                            "Suggest removing duplicate and cache files",
+                            stringResource(R.string.notif_junk_title),
+                            stringResource(R.string.notif_junk_desc),
                             appSettings.notifyJunkSuggestions,
                             appSettings.notificationsEnabled,
                             primaryColor,
@@ -1206,16 +1208,16 @@ fun NotificationsSettingsPage(
                         )
 
                         NotificationToggleRow(
-                            "Notification Chime",
-                            "Play audio alert chime on incoming file events",
+                            stringResource(R.string.notif_chime_title),
+                            stringResource(R.string.notif_chime_desc),
                             appSettings.notificationSoundEnabled,
                             appSettings.notificationsEnabled,
                             primaryColor,
                             onToggleSound
                         )
                         NotificationToggleRow(
-                            "Haptic Vibration",
-                            "Vibrate device on transfer completion",
+                            stringResource(R.string.notif_vibrate_title),
+                            stringResource(R.string.notif_vibrate_desc),
                             appSettings.notificationVibrateEnabled,
                             appSettings.notificationsEnabled,
                             primaryColor,
@@ -1286,20 +1288,21 @@ fun AppearanceSettingsPage(
     onFontScaleChange: (Float) -> Unit = {},
     onToggleAnimations: (Boolean) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val primaryColor = LocalAppPreferences.current.accentColor
 
     val fontScales = listOf(
-        0.85f to "Compact",
-        1.0f to "Standard",
-        1.15f to "Large"
+        0.85f to stringResource(R.string.appearance_scale_compact),
+        1.0f to stringResource(R.string.appearance_scale_standard),
+        1.15f to stringResource(R.string.appearance_scale_large)
     )
 
     ToolPageLayout(
         title = stringResource(R.string.subpage_appearance_title),
         icon = Icons.Default.Palette,
         iconBg = Color(0xFFF59E0B),
-        subtitle = "Theme, accent colors, glassmorphic styling",
+        subtitle = stringResource(R.string.appearance_subtitle),
         onBack = onBack
     ) {
         LazyColumn(
@@ -1331,35 +1334,35 @@ fun AppearanceSettingsPage(
                         )
 
                         ThemeCardOption(
-                            title = "Black / Dark Cyber Theme",
-                            subtitle = "OLED deep black (#000000) with neon electric blue waves",
+                            title = stringResource(R.string.appearance_theme_dark),
+                            subtitle = stringResource(R.string.appearance_theme_dark_desc),
                             isSelected = currentTheme == AppThemeMode.BLACK,
                             accentColor = primaryColor,
                             onClick = {
                                 onThemeChange(AppThemeMode.BLACK)
-                                onShowMessage("Dark Cyber theme activated")
+                                onShowMessage(context.getString(R.string.appearance_theme_dark_msg))
                             }
                         )
 
                         ThemeCardOption(
-                            title = "Light Azure Theme",
-                            subtitle = "Crisp frosted white with 70% glassmorphic transparency",
+                            title = stringResource(R.string.appearance_theme_light),
+                            subtitle = stringResource(R.string.appearance_theme_light_desc),
                             isSelected = currentTheme == AppThemeMode.LIGHT,
                             accentColor = primaryColor,
                             onClick = {
                                 onThemeChange(AppThemeMode.LIGHT)
-                                onShowMessage("Light Azure theme activated")
+                                onShowMessage(context.getString(R.string.appearance_theme_light_msg))
                             }
                         )
 
                         ThemeCardOption(
-                            title = "Follow Android System",
-                            subtitle = "Automatically align with device day / night schedule",
+                            title = stringResource(R.string.appearance_theme_system),
+                            subtitle = stringResource(R.string.appearance_theme_system_desc),
                             isSelected = currentTheme == AppThemeMode.SYSTEM,
                             accentColor = primaryColor,
                             onClick = {
                                 onThemeChange(AppThemeMode.SYSTEM)
-                                onShowMessage("System theme tracking enabled")
+                                onShowMessage(context.getString(R.string.appearance_theme_system_msg))
                             }
                         )
                     }
@@ -1408,7 +1411,7 @@ fun AppearanceSettingsPage(
                                         )
                                         .clickable {
                                             onAccentColorChange(argb)
-                                            onShowMessage("Accent color set to $name")
+                                            onShowMessage(context.getString(R.string.appearance_accent_set_msg, name))
                                         }
                                         .testTag("accent_swatch_${name.lowercase().replace(" ", "_")}"),
                                     contentAlignment = Alignment.Center
@@ -1451,8 +1454,8 @@ fun AppearanceSettingsPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("70% Translucent Frosted Glass", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Authentic pass-through light blur on cards and badges", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.appearance_frosted_title), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.appearance_frosted_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = appSettings.frostedGlassEnabled,
@@ -1467,8 +1470,8 @@ fun AppearanceSettingsPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Ambient Animated Waves", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Subtle cyber pulse in background canvas", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.appearance_waves_title), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.appearance_waves_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = appSettings.animatedWavesEnabled,
@@ -1483,8 +1486,8 @@ fun AppearanceSettingsPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("UI Transitions & Animations", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Smooth page and modal motion effects", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.appearance_transitions_title), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.appearance_transitions_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = appSettings.animationsEnabled,
@@ -1494,7 +1497,7 @@ fun AppearanceSettingsPage(
                         }
 
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Typography Scale", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.appearance_typography_scale), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1504,7 +1507,7 @@ fun AppearanceSettingsPage(
                                     OutlinedButton(
                                         onClick = {
                                             onFontScaleChange(scale)
-                                            onShowMessage("Font size set to $label")
+                                            onShowMessage(context.getString(R.string.appearance_font_set_msg, label))
                                         },
                                         modifier = Modifier.weight(1f),
                                         shape = RoundedCornerShape(10.dp),
@@ -1565,7 +1568,7 @@ private fun ThemeCardOption(
                 Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (isSelected) {
-                Icon(Icons.Default.Check, contentDescription = "Selected", tint = accentColor, modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.Check, contentDescription = stringResource(R.string.appearance_selected_desc), tint = accentColor, modifier = Modifier.size(20.dp))
             }
         }
     }

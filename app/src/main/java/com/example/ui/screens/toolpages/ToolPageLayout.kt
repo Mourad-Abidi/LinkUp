@@ -29,10 +29,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.components.glassmorphicSurface
 import com.example.ui.theme.DarkElectricBlue
 import com.example.ui.theme.DarkPrimaryBackground
@@ -50,6 +52,7 @@ fun ToolPageLayout(
     subtitle: String? = null,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    pageTagKey: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -58,7 +61,7 @@ fun ToolPageLayout(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .testTag("tool_page_${title.lowercase().replace(" ", "_")}")
+            .testTag("tool_page_${(pageTagKey ?: title).lowercase().replace(" ", "_")}")
     ) {
         // Sticky Tool Breadcrumb / Header with 70% transparent glassmorphism in light mode
         Box(
@@ -80,7 +83,7 @@ fun ToolPageLayout(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back to Tools",
+                        contentDescription = stringResource(R.string.tool_page_back_desc),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(20.dp)
                     )

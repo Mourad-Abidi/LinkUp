@@ -73,10 +73,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.local.VaultManager
 import com.example.data.model.ExternalStorageAccount
 import com.example.data.model.FileCategory
@@ -104,7 +106,7 @@ fun NotificationCenterModal(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Notification Center", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.modal_notif_center_title), fontWeight = FontWeight.Bold)
             }
         },
         text = {
@@ -114,7 +116,7 @@ fun NotificationCenterModal(
             ) {
                 if (notifications.isEmpty()) {
                     item {
-                        Text("No notifications right now.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.modal_notif_empty), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     items(notifications) { notif ->
@@ -140,7 +142,7 @@ fun NotificationCenterModal(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
         }
     )
 }
@@ -162,9 +164,9 @@ fun UserProfileModal(onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Account & Subscription", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                Text(stringResource(R.string.modal_account_sub_title), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                 IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Close")
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
                 }
             }
         },
@@ -207,7 +209,7 @@ fun UserProfileModal(onDismiss: () -> Unit) {
                                             .background(Color(0xFF10B981).copy(alpha = 0.15f))
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                     ) {
-                                        Text("• Active", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
+                                        Text(stringResource(R.string.modal_status_active), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
                                     }
                                 }
                             }
@@ -219,10 +221,10 @@ fun UserProfileModal(onDismiss: () -> Unit) {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                MiniStatItem("Joined", "Jan 2024")
-                                MiniStatItem("Email verified", "Yes")
-                                MiniStatItem("Security", "Good")
-                                MiniStatItem("Last login", "Today, 09:12")
+                                MiniStatItem(stringResource(R.string.modal_stat_joined), stringResource(R.string.modal_stat_joined_val))
+                                MiniStatItem(stringResource(R.string.modal_stat_email_verified), stringResource(R.string.comp_yes))
+                                MiniStatItem(stringResource(R.string.modal_stat_security), stringResource(R.string.modal_stat_security_good))
+                                MiniStatItem(stringResource(R.string.modal_stat_last_login), stringResource(R.string.modal_stat_last_login_val))
                             }
                         }
                     }
@@ -246,7 +248,7 @@ fun UserProfileModal(onDismiss: () -> Unit) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.Diamond, contentDescription = null, tint = Color(0xFF2563EB), modifier = Modifier.size(20.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("LinkUp Premium", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text(stringResource(R.string.modal_linkup_premium), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 }
                                 Box(
                                     modifier = Modifier
@@ -254,7 +256,7 @@ fun UserProfileModal(onDismiss: () -> Unit) {
                                         .background(Color(0xFF10B981).copy(alpha = 0.2f))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
-                                    Text("• Active Paid Plan", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
+                                    Text(stringResource(R.string.modal_active_paid_plan), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
                                 }
                             }
 
@@ -275,14 +277,14 @@ fun UserProfileModal(onDismiss: () -> Unit) {
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text("18", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = primaryAccent)
-                                        Text("days left", fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(stringResource(R.string.modal_days_left), fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
 
                                 Column {
-                                    Text("Next renewal: Sep 15, 2025", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("Price: $4.99 / month", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("Auto-renewal: ON", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF10B981))
+                                    Text(stringResource(R.string.modal_next_renewal_fmt, "Sep 15, 2025"), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(stringResource(R.string.modal_price_month_fmt, "$4.99"), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(stringResource(R.string.modal_auto_renewal_on), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF10B981))
                                 }
                             }
                         }
@@ -303,11 +305,11 @@ fun UserProfileModal(onDismiss: () -> Unit) {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Storage Usage", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text("Manage Storage >", fontSize = 11.sp, color = primaryAccent)
+                                Text(stringResource(R.string.modal_storage_usage), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(stringResource(R.string.modal_manage_storage_link), fontSize = 11.sp, color = primaryAccent)
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text("15.2 GB / 40 GB (38% Used)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.modal_storage_usage_fmt), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(modifier = Modifier.height(6.dp))
                             LinearProgressIndicator(
                                 progress = { 0.38f },
@@ -325,7 +327,7 @@ fun UserProfileModal(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
         }
     )
 }
@@ -357,50 +359,51 @@ fun PremiumPaywallModal(
     vaultManager: VaultManager? = null,
     onPlanSelected: ((String) -> Unit)? = null
 ) {
+    val context = LocalContext.current
     var selectedPlanId by remember { mutableStateOf(vaultManager?.getSelectedPlanId() ?: "PLAN_3_MONTHS") }
 
     val plans = listOf(
         SubscriptionPlanItem(
             id = "PLAN_1_MONTH",
-            title = "1 Month",
-            durationText = "Standard monthly subscription",
+            title = stringResource(R.string.modal_plan_1m_title),
+            durationText = stringResource(R.string.modal_plan_1m_desc),
             price = "$4.99",
-            trialNote = "First 7 Days Free",
+            trialNote = stringResource(R.string.modal_plan_free_trial_7d),
             savingsBadge = null
         ),
         SubscriptionPlanItem(
             id = "PLAN_3_MONTHS",
-            title = "2 Months + 1 Month FREE",
-            durationText = "3 Months Full Access ($3.33/mo)",
+            title = stringResource(R.string.modal_plan_3m_title),
+            durationText = stringResource(R.string.modal_plan_3m_desc),
             price = "$9.99",
-            trialNote = "First 7 Days Free",
-            savingsBadge = "BUY 2 GET 1 FREE (33% OFF)",
+            trialNote = stringResource(R.string.modal_plan_free_trial_7d),
+            savingsBadge = stringResource(R.string.modal_plan_3m_badge),
             isPopular = true
         ),
         SubscriptionPlanItem(
             id = "PLAN_6_MONTHS",
-            title = "6 Months",
-            durationText = "Half-year Pro pass ($3.33/mo)",
+            title = stringResource(R.string.modal_plan_6m_title),
+            durationText = stringResource(R.string.modal_plan_6m_desc),
             price = "$19.99",
-            trialNote = "First 7 Days Free",
-            savingsBadge = "SAVE 33%"
+            trialNote = stringResource(R.string.modal_plan_free_trial_7d),
+            savingsBadge = stringResource(R.string.modal_plan_6m_badge)
         ),
         SubscriptionPlanItem(
             id = "PLAN_1_YEAR",
-            title = "1 Year (Annual)",
-            durationText = "12 Months Unrestricted ($3.33/mo)",
+            title = stringResource(R.string.modal_plan_1y_title),
+            durationText = stringResource(R.string.modal_plan_1y_desc),
             price = "$39.99",
-            trialNote = "First 7 Days Free",
-            savingsBadge = "BEST VALUE (SAVE 33%)",
+            trialNote = stringResource(R.string.modal_plan_free_trial_7d),
+            savingsBadge = stringResource(R.string.modal_plan_1y_badge),
             isBestValue = true
         ),
         SubscriptionPlanItem(
             id = "PLAN_MULTI_DEVICE",
-            title = "Multi-Device Pass",
-            durationText = "Open account in different devices",
+            title = stringResource(R.string.modal_plan_multi_title),
+            durationText = stringResource(R.string.modal_plan_multi_desc),
             price = "$24.99",
-            trialNote = "Per new device license",
-            savingsBadge = "CROSS-DEVICE PASS",
+            trialNote = stringResource(R.string.modal_plan_multi_note),
+            savingsBadge = stringResource(R.string.modal_plan_multi_badge),
             isDeviceOffer = true
         )
     )
@@ -420,8 +423,8 @@ fun PremiumPaywallModal(
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
-                    Text("LinkUp Pro Subscription", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                    Text("First 7 days are free • Cancel anytime", fontSize = 11.sp, color = Color(0xFF10B981), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.modal_pro_sub_title), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                    Text(stringResource(R.string.modal_pro_sub_subtitle), fontSize = 11.sp, color = Color(0xFF10B981), fontWeight = FontWeight.Bold)
                 }
             }
         },
@@ -444,7 +447,7 @@ fun PremiumPaywallModal(
                             Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF10B981), modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                "First 7 Days FREE on all subscription plans. No commitment.",
+                                stringResource(R.string.modal_pro_trial_banner),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF10B981)
@@ -454,7 +457,7 @@ fun PremiumPaywallModal(
                 }
 
                 item {
-                    Text("Select Your Plan", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    Text(stringResource(R.string.modal_select_plan), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 }
 
                 items(plans) { plan ->
@@ -554,14 +557,14 @@ fun PremiumPaywallModal(
 
                 item {
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text("Included Pro Benefits", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.modal_included_benefits), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 2.dp)) {
-                        ProBenefitItem("Scan & Convert: Camera OCR paper docs to PDF/DOCX")
-                        ProBenefitItem("Private Vault: 256-Bit Hardware AES encryption")
-                        ProBenefitItem("Remote Share: Fast internet file transfers with expiry")
-                        ProBenefitItem("Audio/Video & Image Studio: Lossless transcoding")
-                        ProBenefitItem("Block Note: Sync tasks and digital notebooks")
-                        ProBenefitItem("Multi-device access support for connected accounts")
+                        ProBenefitItem(stringResource(R.string.modal_benefit_scan))
+                        ProBenefitItem(stringResource(R.string.modal_benefit_vault))
+                        ProBenefitItem(stringResource(R.string.modal_benefit_remote))
+                        ProBenefitItem(stringResource(R.string.modal_benefit_studio))
+                        ProBenefitItem(stringResource(R.string.modal_benefit_blocknote))
+                        ProBenefitItem(stringResource(R.string.modal_benefit_multidevice))
                     }
                 }
             }
@@ -572,7 +575,7 @@ fun PremiumPaywallModal(
                 onClick = {
                     if (selectedPlan.isDeviceOffer) {
                         vaultManager?.addDeviceSlot()
-                        onPlanSelected?.invoke("Multi-Device Slot ($24.99)")
+                        onPlanSelected?.invoke(context.getString(R.string.modal_multi_device_slot_fmt, "$24.99"))
                     } else {
                         vaultManager?.setSelectedPlan(selectedPlan.id)
                         vaultManager?.setSubscriptionStatus("PREMIUM")
@@ -584,7 +587,11 @@ fun PremiumPaywallModal(
                 shape = RoundedCornerShape(10.dp)
             ) {
                 Text(
-                    text = if (selectedPlan.isDeviceOffer) "Buy Device Pass ($24.99)" else "Start 7-Day Free Trial",
+                    text = if (selectedPlan.isDeviceOffer) {
+                        stringResource(R.string.modal_buy_device_pass_fmt, "$24.99")
+                    } else {
+                        stringResource(R.string.modal_start_free_trial)
+                    },
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp
@@ -592,7 +599,7 @@ fun PremiumPaywallModal(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Later") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.modal_later)) }
         }
     )
 }
@@ -613,6 +620,7 @@ fun PrivateVaultDialog(
     onDismiss: () -> Unit,
     onRestoreFile: (FileItem) -> Unit
 ) {
+    val context = LocalContext.current
     var isUnlocked by remember { mutableStateOf(false) }
     var pinInput by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -637,14 +645,17 @@ fun PrivateVaultDialog(
                     modifier = Modifier.size(24.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(if (isUnlocked) "Private Vault (Unlocked)" else "Private Vault Security", fontWeight = FontWeight.Bold)
+                Text(
+                    stringResource(if (isUnlocked) R.string.modal_vault_unlocked else R.string.modal_vault_security),
+                    fontWeight = FontWeight.Bold
+                )
             }
         },
         text = {
             if (!isUnlocked) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = if (isPinConfigured) "Enter your 4-digit PIN to access private vault" else "Create a 4-digit PIN to secure your vault",
+                        text = stringResource(if (isPinConfigured) R.string.modal_vault_enter_pin else R.string.modal_vault_create_pin),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -669,19 +680,19 @@ fun PrivateVaultDialog(
                             onClick = { isUnlocked = true },
                             modifier = Modifier.size(48.dp)
                         ) {
-                            Icon(Icons.Default.Fingerprint, contentDescription = "Biometric Unlock", tint = Color(0xFF0BAF83), modifier = Modifier.size(32.dp))
+                            Icon(Icons.Default.Fingerprint, contentDescription = stringResource(R.string.comp_biometric_unlock), tint = Color(0xFF0BAF83), modifier = Modifier.size(32.dp))
                         }
-                        Text("Tap for Biometric Unlock", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.modal_vault_tap_biometric), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             } else {
                 Column(modifier = Modifier.fillMaxWidth().height(280.dp)) {
-                    Text("Encrypted Files (${vaultFiles.size})", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(stringResource(R.string.modal_vault_encrypted_files_fmt, vaultFiles.size), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Spacer(modifier = Modifier.height(8.dp))
 
                     if (vaultFiles.isEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Vault is empty. Move files here to hide & encrypt them.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.modal_vault_empty_msg), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -704,7 +715,7 @@ fun PrivateVaultDialog(
                                             onRestoreFile(file)
                                             vaultFiles = vaultManager.getVaultFiles()
                                         }) {
-                                            Text("Restore", fontSize = 11.sp, color = Color(0xFF7857FF))
+                                            Text(stringResource(R.string.trash_restore), fontSize = 11.sp, color = Color(0xFF7857FF))
                                         }
                                     }
                                 }
@@ -722,27 +733,27 @@ fun PrivateVaultDialog(
                             if (vaultManager.setPin(pinInput)) {
                                 isUnlocked = true
                             } else {
-                                errorMessage = "PIN must be 4 digits"
+                                errorMessage = context.getString(R.string.modal_vault_pin_4_digits)
                             }
                         } else {
                             if (vaultManager.verifyPin(pinInput)) {
                                 isUnlocked = true
                                 errorMessage = null
                             } else {
-                                errorMessage = "Incorrect PIN. Try again."
+                                errorMessage = context.getString(R.string.modal_vault_incorrect_pin)
                             }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7857FF))
                 ) {
-                    Text(if (isPinConfigured) "Unlock" else "Set PIN & Open")
+                    Text(stringResource(if (isPinConfigured) R.string.modal_vault_unlock else R.string.modal_vault_set_pin_open))
                 }
             } else {
-                TextButton(onClick = onDismiss) { Text("Close") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }
@@ -769,7 +780,7 @@ fun TextEditorModal(
             OutlinedTextField(
                 value = fileName,
                 onValueChange = { fileName = it },
-                label = { Text("File Name") },
+                label = { Text(stringResource(R.string.modal_editor_file_name)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -778,7 +789,7 @@ fun TextEditorModal(
             OutlinedTextField(
                 value = content,
                 onValueChange = { content = it },
-                placeholder = { Text("Write content here...") },
+                placeholder = { Text(stringResource(R.string.modal_editor_placeholder)) },
                 modifier = Modifier.fillMaxSize()
             )
         },
@@ -791,11 +802,11 @@ fun TextEditorModal(
             ) {
                 Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Save")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }
@@ -814,14 +825,14 @@ fun StorageAnalyzerModal(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.PieChart, contentDescription = null, tint = Color(0xFF00A8FF))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Storage Breakdown", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.modal_storage_breakdown), fontWeight = FontWeight.Bold)
             }
         },
         text = {
             Column(modifier = Modifier.fillMaxWidth().height(320.dp)) {
                 if (storageDevice != null) {
                     Text(
-                        text = "Used: ${storageDevice.formattedUsed} of ${storageDevice.formattedTotal}",
+                        text = stringResource(R.string.modal_storage_used_of_fmt, storageDevice.formattedUsed, storageDevice.formattedTotal),
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp
                     )
@@ -836,7 +847,7 @@ fun StorageAnalyzerModal(
                     Spacer(modifier = Modifier.height(14.dp))
                 }
 
-                Text("Categories", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.modal_storage_categories), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(8.dp))
 
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -846,7 +857,7 @@ fun StorageAnalyzerModal(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(entry.key.displayName, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(stringResource(entry.key.displayNameRes), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             Text(StorageDevice.formatBytes(entry.value), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -860,11 +871,11 @@ fun StorageAnalyzerModal(
                     onDismiss()
                 }
             ) {
-                Text("Clean 340 MB Junk")
+                Text(stringResource(R.string.modal_clean_junk_btn))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
         }
     )
 }
@@ -886,12 +897,12 @@ fun NearbyDevicesModal(onDismiss: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Devices, contentDescription = null, tint = Color(0xFF13C9F5))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Nearby Devices", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.modal_nearby_devices), fontWeight = FontWeight.Bold)
             }
         },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Text("Scanning local WiFi and Bluetooth for LinkUp peers...", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.modal_nearby_scanning), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Box(
@@ -924,7 +935,7 @@ fun NearbyDevicesModal(onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
-                        Text("Discovered Peers (1)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(stringResource(R.string.modal_nearby_peers_fmt, 1), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text("• Pixel 9 Pro (LinkUp Desktop Hub)", fontSize = 11.sp, color = Color(0xFF0BAF83))
                     }
@@ -932,7 +943,7 @@ fun NearbyDevicesModal(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
         }
     )
 }

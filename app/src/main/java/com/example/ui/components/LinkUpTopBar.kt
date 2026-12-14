@@ -149,7 +149,7 @@ fun LinkUpTopBar(
                                     .size(128)
                                     .build()
                             },
-                            contentDescription = "LinkUp Ribbon Emblem",
+                            contentDescription = stringResource(R.string.topbar_emblem_desc),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -223,7 +223,7 @@ fun LinkUpTopBar(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Search,
-                                    contentDescription = "Search",
+                                    contentDescription = stringResource(R.string.action_search),
                                     tint = primaryAccent,
                                     modifier = Modifier.size(15.dp)
                                 )
@@ -265,7 +265,7 @@ fun LinkUpTopBar(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Search,
-                                    contentDescription = "Search",
+                                    contentDescription = stringResource(R.string.action_search),
                                     tint = if (isSearchActive || !isDark) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(if (isCompactForMiniPlayer) 14.dp else 16.dp)
                                 )
@@ -295,7 +295,7 @@ fun LinkUpTopBar(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.Diamond,
-                                contentDescription = "Premium",
+                                contentDescription = stringResource(R.string.action_premium),
                                 tint = if (isDark) MaterialTheme.colorScheme.onPrimary else primaryAccent,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -321,7 +321,7 @@ fun LinkUpTopBar(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Diamond,
-                                contentDescription = "Premium",
+                                contentDescription = stringResource(R.string.action_premium),
                                 tint = if (isDark) MaterialTheme.colorScheme.onPrimary else primaryAccent,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -381,14 +381,14 @@ fun LinkUpTopBar(
                             if (darkActive) {
                                 Icon(
                                     imageVector = Icons.Default.LightMode,
-                                    contentDescription = "Switch to Light Theme",
+                                    contentDescription = stringResource(R.string.topbar_light_theme_desc),
                                     tint = Color(0xFFFBBF24),
                                     modifier = Modifier.size(if (isCompactForMiniPlayer) 15.dp else 20.dp)
                                 )
                             } else {
                                 Icon(
                                     imageVector = Icons.Default.DarkMode,
-                                    contentDescription = "Switch to Dark Theme",
+                                    contentDescription = stringResource(R.string.topbar_dark_theme_desc),
                                     tint = primaryAccent,
                                     modifier = Modifier.size(if (isCompactForMiniPlayer) 15.dp else 20.dp)
                                 )
@@ -421,7 +421,7 @@ fun LinkUpTopBar(
                                 .size(128)
                                 .build()
                         },
-                        contentDescription = "User Avatar",
+                        contentDescription = stringResource(R.string.topbar_avatar_desc),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(if (isCompactForMiniPlayer) 24.dp else 30.dp)
@@ -516,7 +516,7 @@ fun TopNavMusicMiniPlayer(
             ) {
                 Icon(
                     imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (isPlaying) "Pause" else "Play",
+                    contentDescription = if (isPlaying) stringResource(R.string.action_pause) else stringResource(R.string.action_play),
                     tint = primaryAccent,
                     modifier = Modifier.size(13.dp)
                 )
@@ -538,7 +538,7 @@ fun TopNavMusicMiniPlayer(
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "Close music player",
+                    contentDescription = stringResource(R.string.topbar_close_music_desc),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(12.dp)
                 )

@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import com.example.R
 import com.example.data.gallery.GalleryAlbum
 import com.example.data.gallery.GalleryImage
 import com.example.data.gallery.GalleryImageInfo
@@ -220,7 +222,7 @@ fun GalleryImageThumbnail(
                 if (isSelected) {
                     Icon(
                         imageVector = Icons.Default.Check,
-                        contentDescription = "Selected",
+                        contentDescription = stringResource(R.string.common_selected),
                         tint = GalleryPalette.OnAccent,
                         modifier = Modifier.size(14.dp)
                     )
@@ -238,7 +240,7 @@ fun GalleryImageThumbnail(
             ) {
                 Icon(
                     imageVector = Icons.Default.Favorite,
-                    contentDescription = "Favorite",
+                    contentDescription = stringResource(R.string.gallery_favorite_label),
                     tint = GalleryPalette.RedAccent,
                     modifier = Modifier.size(12.dp)
                 )
@@ -307,7 +309,7 @@ fun GalleryAlbumCard(
                         .crossfade(true)
                         .size(480)
                         .build(),
-                    contentDescription = "${album.name} album cover",
+                    contentDescription = stringResource(R.string.gallery_album_cover_desc, album.name),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                     error = {
@@ -342,7 +344,11 @@ fun GalleryAlbumCard(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = if (album.count == 1) "1 photo" else "${album.count} photos",
+                    text = if (album.count == 1) {
+                        stringResource(R.string.gallery_photos_count_one)
+                    } else {
+                        stringResource(R.string.gallery_photos_count_many, album.count)
+                    },
                     color = GalleryPalette.TextSecondary,
                     fontSize = 12.sp,
                     maxLines = 1
@@ -441,14 +447,14 @@ fun GalleryPermissionDeniedView(
         ) {
             Icon(
                 imageVector = Icons.Default.Lock,
-                contentDescription = "Permission required",
+                contentDescription = stringResource(R.string.gallery_permission_required_desc),
                 tint = GalleryPalette.RedAccent,
                 modifier = Modifier.size(34.dp)
             )
         }
         Spacer(modifier = Modifier.height(18.dp))
         Text(
-            text = "Photo Access Needed",
+            text = stringResource(R.string.gallery_photo_access_needed_title),
             color = GalleryPalette.TextPrimary,
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
@@ -456,7 +462,7 @@ fun GalleryPermissionDeniedView(
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Allow LinkUp to view photos stored on your device so you can browse albums, favorites, and image details.",
+            text = stringResource(R.string.gallery_photo_access_needed_sub),
             color = GalleryPalette.TextSecondary,
             fontSize = 13.sp,
             textAlign = TextAlign.Center
@@ -476,7 +482,7 @@ fun GalleryPermissionDeniedView(
         ) {
             Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Grant Photo Access", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(stringResource(R.string.gallery_grant_photo_access), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
         Spacer(modifier = Modifier.height(10.dp))
         OutlinedButton(
@@ -494,7 +500,7 @@ fun GalleryPermissionDeniedView(
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Open App Settings", color = GalleryPalette.TextPrimary, fontSize = 14.sp)
+            Text(stringResource(R.string.gallery_open_app_settings), color = GalleryPalette.TextPrimary, fontSize = 14.sp)
         }
     }
 }
@@ -513,16 +519,20 @@ fun GalleryDeleteConfirmationDialog(
         textContentColor = GalleryPalette.TextSecondary,
         title = {
             Text(
-                text = if (count <= 1) "Delete photo?" else "Delete $count photos?",
+                text = if (count <= 1) {
+                    stringResource(R.string.gallery_delete_single_title)
+                } else {
+                    stringResource(R.string.gallery_delete_multi_title_fmt, count)
+                },
                 fontWeight = FontWeight.Bold,
                 fontSize = 17.sp
             )
         },
         text = {
             val detail = if (count <= 1 && !singleFileName.isNullOrBlank()) {
-                "\"$singleFileName\" will be moved to Trash."
+                stringResource(R.string.gallery_delete_single_named_msg, singleFileName)
             } else {
-                "The selected $count photos will be moved to Trash."
+                stringResource(R.string.gallery_delete_multi_msg_fmt, count)
             }
             Text(text = detail, fontSize = 14.sp)
         },
@@ -535,7 +545,7 @@ fun GalleryDeleteConfirmationDialog(
                 ),
                 modifier = Modifier.testTag("gallery_confirm_delete_button")
             ) {
-                Text("Delete", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.action_delete), fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
@@ -543,7 +553,7 @@ fun GalleryDeleteConfirmationDialog(
                 onClick = onDismiss,
                 modifier = Modifier.testTag("gallery_cancel_delete_button")
             ) {
-                Text("Cancel", color = GalleryPalette.TextSecondary)
+                Text(stringResource(R.string.action_cancel), color = GalleryPalette.TextSecondary)
             }
         }
     )
@@ -582,7 +592,7 @@ fun GalleryImageInfoSheet(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Image Information",
+                    text = stringResource(R.string.gallery_info_title),
                     color = GalleryPalette.TextPrimary,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold
@@ -592,11 +602,11 @@ fun GalleryImageInfoSheet(
             HorizontalDivider(color = GalleryPalette.BorderSubtle)
             Spacer(modifier = Modifier.height(12.dp))
 
-            GalleryInfoRow(label = "Filename", value = info.fileName, testTag = "gallery_info_filename")
-            GalleryInfoRow(label = "File size", value = info.formattedSize, testTag = "gallery_info_size")
-            GalleryInfoRow(label = "Resolution", value = info.resolutionText, testTag = "gallery_info_resolution")
-            GalleryInfoRow(label = "Date & time", value = info.dateTimeText, testTag = "gallery_info_datetime")
-            GalleryInfoRow(label = "Storage location", value = info.storageLocation, testTag = "gallery_info_location")
+            GalleryInfoRow(label = stringResource(R.string.gallery_info_filename), value = info.fileName, testTag = "gallery_info_filename")
+            GalleryInfoRow(label = stringResource(R.string.gallery_info_filesize), value = info.formattedSize, testTag = "gallery_info_size")
+            GalleryInfoRow(label = stringResource(R.string.gallery_info_resolution), value = info.resolutionText, testTag = "gallery_info_resolution")
+            GalleryInfoRow(label = stringResource(R.string.gallery_info_datetime), value = info.dateTimeText, testTag = "gallery_info_datetime")
+            GalleryInfoRow(label = stringResource(R.string.gallery_info_location), value = info.storageLocation, testTag = "gallery_info_location")
 
             Spacer(modifier = Modifier.height(12.dp))
         }

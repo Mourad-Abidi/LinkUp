@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -72,6 +73,7 @@ fun GoogleDriveConnectDialog(
     onClearAuthError: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val accentColor = LocalAppPreferences.current.accentColor
     val brandColor = Color(CloudProvider.GOOGLE_DRIVE.brandColorHex)
@@ -111,7 +113,7 @@ fun GoogleDriveConnectDialog(
                 ) {
                     Text(
                         text = if (reconnectAccountId != null) {
-                            "Reconnect Google Drive"
+                            stringResource(R.string.cloud_reconnect_drive)
                         } else {
                             stringResource(R.string.cloud_choose_provider_title)
                         },
@@ -134,7 +136,7 @@ fun GoogleDriveConnectDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(R.string.action_close),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -154,13 +156,13 @@ fun GoogleDriveConnectDialog(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Google Drive",
+                                text = stringResource(R.string.cloud_google_drive_name),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Simple sign-in with your Gmail account",
+                                text = stringResource(R.string.cloud_gmail_signin_subtitle),
                                 fontSize = 12.sp,
                                 color = brandColor,
                                 fontWeight = FontWeight.SemiBold
@@ -214,7 +216,7 @@ fun GoogleDriveConnectDialog(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "LinkUp never asks for or stores your Gmail password.",
+                                    text = stringResource(R.string.cloud_never_stores_password),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -229,8 +231,8 @@ fun GoogleDriveConnectDialog(
                             validationError = null
                             if (!authErrorMessage.isNullOrBlank()) onClearAuthError()
                         },
-                        label = { Text("Gmail address (optional)") },
-                        placeholder = { Text("you@gmail.com") },
+                        label = { Text(stringResource(R.string.cloud_gmail_optional_label)) },
+                        placeholder = { Text(stringResource(R.string.cloud_gmail_placeholder)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Email,
@@ -276,7 +278,7 @@ fun GoogleDriveConnectDialog(
                                 }
                                 if (authErrorMessage.contains("GOOGLE_DRIVE_CLIENT_ID")) {
                                     Text(
-                                        text = "Redirect URI: ${CloudProvider.GOOGLE_DRIVE.redirectUri}",
+                                        text = stringResource(R.string.cloud_redirect_uri_fmt, CloudProvider.GOOGLE_DRIVE.redirectUri),
                                         fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -284,14 +286,14 @@ fun GoogleDriveConnectDialog(
                                     OutlinedButton(
                                         onClick = {
                                             clipboard.setText(AnnotatedString(CloudProvider.GOOGLE_DRIVE.redirectUri))
-                                            onShowMessage("Copied redirect URI")
+                                            onShowMessage(context.getString(R.string.cloud_copied_redirect_uri))
                                         },
                                         shape = RoundedCornerShape(10.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Copy Redirect URI", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.cloud_copy_redirect_uri), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -315,7 +317,7 @@ fun GoogleDriveConnectDialog(
                                     color = brandColor
                                 )
                                 Text(
-                                    text = "Complete Gmail sign-in to connect your Google Drive.",
+                                    text = stringResource(R.string.cloud_complete_gmail_signin),
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -323,7 +325,7 @@ fun GoogleDriveConnectDialog(
                                     onClick = onCancelAuth,
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
-                                    Text("Cancel")
+                                    Text(stringResource(R.string.action_cancel))
                                 }
                             }
                         }
@@ -332,7 +334,7 @@ fun GoogleDriveConnectDialog(
                             onClick = {
                                 val trimmed = gmailInput.trim()
                                 if (trimmed.isNotEmpty() && !isValidEmailFormat(trimmed)) {
-                                    validationError = "Enter a valid Gmail address or leave blank to choose on Google"
+                                    validationError = context.getString(R.string.cloud_invalid_gmail_error)
                                 } else {
                                     onClearAuthError()
                                     onSignInWithGoogle(trimmed)
@@ -351,7 +353,7 @@ fun GoogleDriveConnectDialog(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Sign in with Google", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.cloud_sign_in_google), fontWeight = FontWeight.Bold)
                         }
                     }
                 }

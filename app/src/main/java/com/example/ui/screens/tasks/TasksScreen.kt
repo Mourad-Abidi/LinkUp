@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,14 +96,18 @@ import com.example.ui.screens.toolpages.ToolPageLayout
 import com.example.ui.search.UnifiedSearchEmptyState
 import com.example.ui.search.UnifiedSearchMatcher
 import com.example.ui.theme.DarkPrimaryBackground
+import com.example.util.LocalAppPreferences
+import com.example.util.LocaleHelper
 import com.example.util.NotificationHelper
 import com.example.widget.TasksWidgetPrefs
 import com.example.widget.TasksWidgetUpdater
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Calendar
 
 @Composable
 fun TasksScreen(
@@ -228,11 +233,14 @@ fun TasksScreen(
         }
     }
 
+    val activeLanguageTag = LocalAppPreferences.current.languageTag
+    val activeLocale = remember(activeLanguageTag) { LocaleHelper.toLocale(activeLanguageTag) }
+
     ToolPageLayout(
-        title = "Tasks",
+        title = stringResource(R.string.tasks_title),
         icon = Icons.Default.TaskAlt,
         iconBg = brandBlue,
-        subtitle = TaskDateTimeHelper.formatTodayHeader(nowMillis),
+        subtitle = TaskDateTimeHelper.formatTodayHeader(nowMillis, activeLocale),
         onBack = onBack,
         modifier = modifier.testTag("tasks_screen"),
         actions = {
@@ -249,7 +257,7 @@ fun TasksScreen(
             ) {
                 Icon(
                     imageVector = Icons.Default.Tune,
-                    contentDescription = "Widget Settings",
+                    contentDescription = stringResource(R.string.tasks_widget_settings_desc),
                     tint = brandBlue,
                     modifier = Modifier.size(20.dp)
                 )
@@ -279,7 +287,7 @@ fun TasksScreen(
                 ) {
                     Icon(
                         imageVector = if (isPremiumActive) Icons.Default.Add else Icons.Default.Lock,
-                        contentDescription = if (isPremiumActive) "Add Task" else "Premium Locked",
+                        contentDescription = if (isPremiumActive) stringResource(R.string.tasks_add_task) else stringResource(R.string.explore_premium_locked),
                         tint = Color.White,
                         modifier = Modifier.size(19.dp)
                     )
@@ -333,13 +341,13 @@ fun TasksScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "Tasks is a Premium Tool",
+                                    text = stringResource(R.string.tasks_premium_tool_title),
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = titleColor
                                 )
                                 Text(
-                                    text = "Upgrade or renew LinkUp Pro to manage tasks. Saved tasks remain safe.",
+                                    text = stringResource(R.string.tasks_premium_tool_desc),
                                     fontSize = 11.sp,
                                     color = subtextColor
                                 )
@@ -353,7 +361,7 @@ fun TasksScreen(
                             modifier = Modifier.testTag("tasks_upgrade_button")
                         ) {
                             Text(
-                                text = "Upgrade",
+                                text = stringResource(R.string.explore_upgrade),
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.Black
@@ -386,14 +394,14 @@ fun TasksScreen(
                     ) {
                         Column {
                             Text(
-                                text = TaskDateTimeHelper.formatTodayHeader(nowMillis),
+                                text = TaskDateTimeHelper.formatTodayHeader(nowMillis, activeLocale),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = titleColor,
                                 modifier = Modifier.testTag("tasks_today_date_text")
                             )
                             Text(
-                                text = "${summary.pendingCount} pending • ${summary.completedCount} completed",
+                                text = stringResource(R.string.tasks_counts_fmt, summary.pendingCount, summary.completedCount),
                                 fontSize = 12.sp,
                                 color = subtextColor,
                                 modifier = Modifier.testTag("tasks_counts_text")
@@ -423,7 +431,7 @@ fun TasksScreen(
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = "${summary.overdueCount} Overdue",
+                                    text = stringResource(R.string.tasks_overdue_count_fmt, summary.overdueCount),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (overdueOnlyFilter) Color.White else dangerRed
@@ -473,13 +481,13 @@ fun TasksScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Allow notifications so scheduled task reminders alert you on time.",
+                            text = stringResource(R.string.tasks_allow_notif_banner),
                             fontSize = 11.5.sp,
                             color = titleColor
                         )
                     }
                     Text(
-                        text = "Allow",
+                        text = stringResource(R.string.tasks_allow_btn),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = brandBlue,
@@ -506,7 +514,7 @@ fun TasksScreen(
                         },
                         label = {
                             Text(
-                                text = tab.label,
+                                text = stringResource(tab.labelRes),
                                 fontSize = 12.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )
@@ -555,18 +563,18 @@ fun TasksScreen(
                             )
                             Text(
                                 text = when {
-                                    overdueOnlyFilter -> "No overdue tasks"
-                                    selectedCategory == TaskCategoryTab.COMPLETED -> "No completed tasks yet"
-                                    selectedCategory == TaskCategoryTab.TODAY -> "Nothing scheduled for today"
-                                    selectedCategory == TaskCategoryTab.UPCOMING -> "No upcoming tasks"
-                                    else -> "No tasks yet"
+                                    overdueOnlyFilter -> stringResource(R.string.tasks_empty_overdue)
+                                    selectedCategory == TaskCategoryTab.COMPLETED -> stringResource(R.string.tasks_empty_completed)
+                                    selectedCategory == TaskCategoryTab.TODAY -> stringResource(R.string.tasks_empty_today)
+                                    selectedCategory == TaskCategoryTab.UPCOMING -> stringResource(R.string.tasks_empty_upcoming)
+                                    else -> stringResource(R.string.tasks_empty_all)
                                 },
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = titleColor
                             )
                             Text(
-                                text = "Tap + to create a task with due time, priority, reminders, and repeat rules.",
+                                text = stringResource(R.string.tasks_empty_hint),
                                 fontSize = 12.sp,
                                 color = subtextColor
                             )
@@ -587,7 +595,7 @@ fun TasksScreen(
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Add Task")
+                                Text(stringResource(R.string.tasks_add_task))
                             }
                         }
                     }
@@ -718,12 +726,12 @@ fun TasksScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Home Widget Settings",
+                        text = stringResource(R.string.tasks_home_widget_settings_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Tasks displayed on home widget",
+                        text = stringResource(R.string.tasks_displayed_home_widget),
                         fontSize = 12.5.sp,
                         color = subtextColor
                     )
@@ -732,7 +740,7 @@ fun TasksScreen(
                             FilterChip(
                                 selected = taskCount == count,
                                 onClick = { taskCount = count },
-                                label = { Text("$count tasks") },
+                                label = { Text(stringResource(R.string.tasks_widget_config_count_chip, count)) },
                                 modifier = Modifier.testTag("tasks_widget_count_$count")
                             )
                         }
@@ -742,7 +750,7 @@ fun TasksScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Show progress bar", fontSize = 13.sp)
+                        Text(stringResource(R.string.tasks_widget_config_show_progress), fontSize = 13.sp)
                         Switch(
                             checked = showProgressBar,
                             onCheckedChange = { showProgressBar = it },
@@ -754,7 +762,7 @@ fun TasksScreen(
                         horizontalArrangement = Arrangement.End
                     ) {
                         TextButton(onClick = { showWidgetSettingsDialog = false }) {
-                            Text("Cancel")
+                            Text(stringResource(R.string.action_cancel))
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Button(
@@ -768,7 +776,7 @@ fun TasksScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = brandBlue),
                             modifier = Modifier.testTag("tasks_widget_settings_save")
                         ) {
-                            Text("Save")
+                            Text(stringResource(R.string.action_save))
                         }
                     }
                 }
@@ -831,11 +839,15 @@ private fun TaskCardRow(
         ) {
             Icon(
                 imageVector = if (task.isCompleted) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
-                contentDescription = if (task.isCompleted) "Mark task incomplete" else "Mark task complete",
+                contentDescription = if (task.isCompleted) stringResource(R.string.explore_mark_task_incomplete) else stringResource(R.string.explore_mark_task_complete),
                 tint = if (task.isCompleted) emerald else brandBlue,
                 modifier = Modifier.size(24.dp)
             )
         }
+
+        val context = LocalContext.current
+        val activeLanguageTag = LocalAppPreferences.current.languageTag
+        val activeLocale = remember(activeLanguageTag) { LocaleHelper.toLocale(activeLanguageTag) }
 
         Column(
             modifier = Modifier.weight(1f),
@@ -863,7 +875,7 @@ private fun TaskCardRow(
                         .padding(horizontal = 7.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = task.priority.label,
+                        text = stringResource(task.priority.labelRes),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = priorityColor
@@ -879,7 +891,7 @@ private fun TaskCardRow(
                             .testTag("task_overdue_badge_${task.id}")
                     ) {
                         Text(
-                            text = "Overdue",
+                            text = stringResource(R.string.tasks_overdue_badge),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = dangerRed
@@ -911,7 +923,7 @@ private fun TaskCardRow(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = TaskDateTimeHelper.formatDueSummary(task, nowMillis),
+                        text = TaskDateTimeHelper.formatDueSummary(context, task, nowMillis, activeLocale),
                         fontSize = 11.sp,
                         color = if (isOverdue) dangerRed else subtextColor,
                         fontWeight = if (isOverdue) FontWeight.SemiBold else FontWeight.Normal
@@ -921,7 +933,7 @@ private fun TaskCardRow(
                 if (task.reminderEnabled) {
                     Icon(
                         imageVector = Icons.Default.NotificationsActive,
-                        contentDescription = "Reminder active",
+                        contentDescription = stringResource(R.string.tasks_reminder_active_desc),
                         tint = brandBlue,
                         modifier = Modifier.size(13.dp)
                     )
@@ -931,13 +943,13 @@ private fun TaskCardRow(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.Repeat,
-                            contentDescription = "Repeating",
+                            contentDescription = stringResource(R.string.tasks_repeating_desc),
                             tint = brandBlue,
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(2.dp))
                         Text(
-                            text = task.repeatRule.label,
+                            text = stringResource(task.repeatRule.labelRes),
                             fontSize = 10.5.sp,
                             color = brandBlue
                         )
@@ -955,7 +967,7 @@ private fun TaskCardRow(
         ) {
             Icon(
                 imageVector = Icons.Default.DeleteOutline,
-                contentDescription = "Delete Task",
+                contentDescription = stringResource(R.string.tasks_delete_task),
                 tint = subtextColor,
                 modifier = Modifier.size(20.dp)
             )
@@ -997,7 +1009,10 @@ fun TaskEditorDialog(
     var reminderEnabled by remember(initialTask) { mutableStateOf(initialTask?.reminderEnabled ?: false) }
     var repeatRule by remember(initialTask) { mutableStateOf(initialTask?.repeatRule ?: TaskRepeatRule.NONE) }
 
-    val dateFormatter = remember { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy") }
+    val activeLanguageTag = LocalAppPreferences.current.languageTag
+    val activeLocale = remember(activeLanguageTag) { LocaleHelper.toLocale(activeLanguageTag) }
+    val dateFormatter = remember(activeLocale) { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", activeLocale) }
+    val timeFormatter = remember(activeLocale) { SimpleDateFormat("h:mm a", activeLocale) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1020,7 +1035,7 @@ fun TaskEditorDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = if (initialTask == null) "New Task" else "Edit Task",
+                    text = if (initialTask == null) stringResource(R.string.tasks_new_task) else stringResource(R.string.tasks_edit_task),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -1034,7 +1049,7 @@ fun TaskEditorDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Task title") },
+                    label = { Text(stringResource(R.string.tasks_field_title)) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1044,14 +1059,14 @@ fun TaskEditorDialog(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Description (optional)") },
+                    label = { Text(stringResource(R.string.tasks_field_description_optional)) },
                     maxLines = 3,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("task_editor_desc_input")
                 )
 
-                Text("Due Date", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.tasks_due_date_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1062,17 +1077,17 @@ fun TaskEditorDialog(
                     FilterChip(
                         selected = selectedDate == today,
                         onClick = { selectedDate = today },
-                        label = { Text("Today") }
+                        label = { Text(stringResource(R.string.tasks_date_today)) }
                     )
                     FilterChip(
                         selected = selectedDate == today.plusDays(1),
                         onClick = { selectedDate = today.plusDays(1) },
-                        label = { Text("Tomorrow") }
+                        label = { Text(stringResource(R.string.tasks_date_tomorrow)) }
                     )
                     FilterChip(
                         selected = selectedDate == today.plusWeeks(1),
                         onClick = { selectedDate = today.plusWeeks(1) },
-                        label = { Text("Next Week") }
+                        label = { Text(stringResource(R.string.tasks_chip_next_week)) }
                     )
                     OutlinedButton(
                         onClick = {
@@ -1094,7 +1109,7 @@ fun TaskEditorDialog(
                     }
                 }
 
-                Text("Time", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.tasks_time_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1104,7 +1119,7 @@ fun TaskEditorDialog(
                     FilterChip(
                         selected = !hasDueTime,
                         onClick = { hasDueTime = false },
-                        label = { Text("Anytime") }
+                        label = { Text(stringResource(R.string.tasks_time_anytime)) }
                     )
                     FilterChip(
                         selected = hasDueTime && selectedHour == 9 && selectedMinute == 0,
@@ -1113,7 +1128,7 @@ fun TaskEditorDialog(
                             selectedHour = 9
                             selectedMinute = 0
                         },
-                        label = { Text("9:00 AM") }
+                        label = { Text(stringResource(R.string.tasks_chip_9am)) }
                     )
                     FilterChip(
                         selected = hasDueTime && selectedHour == 14 && selectedMinute == 0,
@@ -1122,7 +1137,7 @@ fun TaskEditorDialog(
                             selectedHour = 14
                             selectedMinute = 0
                         },
-                        label = { Text("2:00 PM") }
+                        label = { Text(stringResource(R.string.tasks_chip_2pm)) }
                     )
                     FilterChip(
                         selected = hasDueTime && selectedHour == 18 && selectedMinute == 0,
@@ -1131,7 +1146,7 @@ fun TaskEditorDialog(
                             selectedHour = 18
                             selectedMinute = 0
                         },
-                        label = { Text("6:00 PM") }
+                        label = { Text(stringResource(R.string.tasks_chip_6pm)) }
                     )
                     OutlinedButton(
                         onClick = {
@@ -1153,18 +1168,20 @@ fun TaskEditorDialog(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             if (hasDueTime) {
-                                val h12 = if (selectedHour % 12 == 0) 12 else selectedHour % 12
-                                val amPm = if (selectedHour < 12) "AM" else "PM"
-                                String.format("%d:%02d %s", h12, selectedMinute, amPm)
+                                val cal = Calendar.getInstance().apply {
+                                    set(Calendar.HOUR_OF_DAY, selectedHour)
+                                    set(Calendar.MINUTE, selectedMinute)
+                                }
+                                timeFormatter.format(cal.time)
                             } else {
-                                "Pick Time"
+                                stringResource(R.string.tasks_pick_time)
                             },
                             fontSize = 11.sp
                         )
                     }
                 }
 
-                Text("Priority", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.tasks_priority_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1173,7 +1190,7 @@ fun TaskEditorDialog(
                         FilterChip(
                             selected = priority == p,
                             onClick = { priority = p },
-                            label = { Text(p.label) },
+                            label = { Text(stringResource(p.labelRes)) },
                             modifier = Modifier.testTag("task_priority_${p.name.lowercase()}")
                         )
                     }
@@ -1192,7 +1209,7 @@ fun TaskEditorDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Reminder notification", fontSize = 13.sp)
+                        Text(stringResource(R.string.tasks_reminder_notification), fontSize = 13.sp)
                     }
                     Switch(
                         checked = reminderEnabled,
@@ -1206,7 +1223,7 @@ fun TaskEditorDialog(
                     )
                 }
 
-                Text("Repeat", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.tasks_repeat_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1217,7 +1234,7 @@ fun TaskEditorDialog(
                         FilterChip(
                             selected = repeatRule == rule,
                             onClick = { repeatRule = rule },
-                            label = { Text(rule.label, fontSize = 11.5.sp) },
+                            label = { Text(stringResource(rule.labelRes), fontSize = 11.5.sp) },
                             modifier = Modifier.testTag("task_repeat_${rule.name.lowercase()}")
                         )
                     }
@@ -1231,7 +1248,7 @@ fun TaskEditorDialog(
                     ) {
                         Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Delete Task")
+                        Text(stringResource(R.string.tasks_delete_task))
                     }
                 }
             }
@@ -1241,7 +1258,7 @@ fun TaskEditorDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
@@ -1278,7 +1295,7 @@ fun TaskEditorDialog(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
                     modifier = Modifier.testTag("task_editor_save_button")
                 ) {
-                    Text(if (initialTask == null) "Create Task" else "Save Changes")
+                    Text(if (initialTask == null) stringResource(R.string.tasks_create_task_btn) else stringResource(R.string.account_save_changes))
                 }
             }
         }

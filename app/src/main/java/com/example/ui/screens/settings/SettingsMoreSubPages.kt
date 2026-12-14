@@ -158,26 +158,24 @@ fun DataStorageSettingsPage(
     val storageRootPath = remember(context) {
         StorageScannerEngine(context).getPrimaryStorageRoot().absolutePath
     }
-    val openLocationPresets = remember(storageRootPath) {
-        listOf(
-            "" to "Root",
-            File(storageRootPath, Environment.DIRECTORY_DOWNLOADS).absolutePath to "Downloads",
-            File(storageRootPath, Environment.DIRECTORY_DOCUMENTS).absolutePath to "Documents",
-            File(storageRootPath, Environment.DIRECTORY_PICTURES).absolutePath to "Pictures"
-        )
-    }
+    val openLocationPresets = listOf(
+        "" to stringResource(R.string.data_loc_root),
+        File(storageRootPath, Environment.DIRECTORY_DOWNLOADS).absolutePath to stringResource(R.string.home_shortcut_downloads),
+        File(storageRootPath, Environment.DIRECTORY_DOCUMENTS).absolutePath to stringResource(R.string.home_shortcut_documents),
+        File(storageRootPath, Environment.DIRECTORY_PICTURES).absolutePath to stringResource(R.string.data_loc_pictures)
+    )
     val homeTabs = listOf(
-        0 to "Explore",
-        1 to "Files",
-        2 to "Home",
-        3 to "Tools"
+        0 to stringResource(R.string.nav_explore),
+        1 to stringResource(R.string.nav_files),
+        2 to stringResource(R.string.nav_home),
+        3 to stringResource(R.string.nav_tools)
     )
 
     ToolPageLayout(
         title = stringResource(R.string.subpage_data_storage_title),
         icon = Icons.Default.Storage,
         iconBg = Color(0xFF0284C7),
-        subtitle = "Disk overview, file manager defaults, indexing & behavior",
+        subtitle = stringResource(R.string.data_storage_subtitle),
         onBack = onBack
     ) {
         LazyColumn(
@@ -207,7 +205,7 @@ fun DataStorageSettingsPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Internal Storage",
+                                text = stringResource(R.string.explore_internal_storage),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -216,7 +214,7 @@ fun DataStorageSettingsPage(
                                 text = if (totalBytes > 0L) {
                                     "${StorageDevice.formatBytes(usedBytes)} / ${StorageDevice.formatBytes(totalBytes)}"
                                 } else {
-                                    "Scanning..."
+                                    stringResource(R.string.data_scanning_badge)
                                 },
                                 badgeColor = primaryColor
                             )
@@ -233,7 +231,12 @@ fun DataStorageSettingsPage(
                         )
 
                         Text(
-                            text = "${StorageDevice.formatBytes(freeBytes)} available • ${dashboardStats.totalFilesCount} files across ${dashboardStats.totalFoldersCount} folders",
+                            text = stringResource(
+                                R.string.data_avail_files_folders,
+                                StorageDevice.formatBytes(freeBytes),
+                                dashboardStats.totalFilesCount,
+                                dashboardStats.totalFoldersCount
+                            ),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -254,7 +257,7 @@ fun DataStorageSettingsPage(
                             ) {
                                 Icon(Icons.Default.PieChart, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Storage Donut", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.data_storage_donut), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
 
                             OutlinedButton(
@@ -266,7 +269,7 @@ fun DataStorageSettingsPage(
                             ) {
                                 Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Junk Cleaner", fontSize = 12.sp)
+                                Text(stringResource(R.string.data_junk_cleaner), fontSize = 12.sp)
                             }
                         }
                     }
@@ -289,7 +292,7 @@ fun DataStorageSettingsPage(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Temporary Cache & Thumbnails",
+                            text = stringResource(R.string.data_temp_cache_header),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
@@ -301,8 +304,8 @@ fun DataStorageSettingsPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("App Cache & Temporary Files", fontSize = 13.sp)
-                                Text("Safely removes internal cache without touching user files", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.data_app_cache_title), fontSize = 13.sp)
+                                Text(stringResource(R.string.data_app_cache_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(
                                 text = StorageDevice.formatBytes(cacheSizeBytes),
@@ -325,9 +328,9 @@ fun DataStorageSettingsPage(
                                         }
                                         isCleaning = false
                                         val msg = if (freed > 0L) {
-                                            "Cleared ${StorageDevice.formatBytes(freed)} of app cache successfully"
+                                            context.getString(R.string.data_cache_cleared_msg, StorageDevice.formatBytes(freed))
                                         } else {
-                                            "App cache is clean"
+                                            context.getString(R.string.data_cache_clean_msg)
                                         }
                                         onShowMessage(msg)
                                     }
@@ -345,12 +348,12 @@ fun DataStorageSettingsPage(
                             if (isCleaning) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Cleaning Cache...", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.data_cleaning_cache), fontWeight = FontWeight.Bold)
                             } else {
                                 Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    if (cacheSizeBytes > 0L) "Clear App Cache Now" else "Clear App Cache",
+                                    if (cacheSizeBytes > 0L) stringResource(R.string.data_clear_cache_now) else stringResource(R.string.data_clear_cache),
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -375,23 +378,23 @@ fun DataStorageSettingsPage(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Storage Scanning & Indexing",
+                            text = stringResource(R.string.data_scanning_indexing),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
                         )
 
                         SettingSwitchRow(
-                            title = "Auto-Scan on Startup",
-                            subtitle = "Automatically index storage folders when LinkUp opens",
+                            title = stringResource(R.string.data_auto_scan_title),
+                            subtitle = stringResource(R.string.data_auto_scan_desc),
                             checked = appSettings.autoScanOnStartup,
                             accentColor = primaryColor,
                             onCheckedChange = onToggleAutoScanStartup
                         )
 
                         SettingSwitchRow(
-                            title = "Background Periodic Indexing",
-                            subtitle = "Keep search & category counts updated via WorkManager",
+                            title = stringResource(R.string.data_bg_scan_title),
+                            subtitle = stringResource(R.string.data_bg_scan_desc),
                             checked = appSettings.backgroundScanEnabled,
                             accentColor = primaryColor,
                             onCheckedChange = onToggleBackgroundScan
@@ -407,7 +410,7 @@ fun DataStorageSettingsPage(
                                 color = primaryColor
                             )
                             Text(
-                                text = "${scanState.statusMessage} (${scanState.discoveredFilesCount} files)",
+                                text = "${scanState.statusMessage} (${scanState.discoveredFilesCount})",
                                 fontSize = 11.sp,
                                 color = primaryColor
                             )
@@ -416,7 +419,7 @@ fun DataStorageSettingsPage(
                         OutlinedButton(
                             onClick = {
                                 onManualRescan()
-                                onShowMessage("Storage rescan started")
+                                onShowMessage(context.getString(R.string.data_rescan_started))
                             },
                             enabled = !scanState.isScanning,
                             modifier = Modifier
@@ -426,7 +429,10 @@ fun DataStorageSettingsPage(
                         ) {
                             Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(if (scanState.isScanning) "Scanning Storage..." else "Rescan All Storage Now", fontWeight = FontWeight.Bold)
+                            Text(
+                                if (scanState.isScanning) stringResource(R.string.data_scanning_storage) else stringResource(R.string.data_rescan_all_now),
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
@@ -448,13 +454,13 @@ fun DataStorageSettingsPage(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "File Manager Preferences",
+                            text = stringResource(R.string.data_file_mgr_prefs),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
                         )
 
-                        Text("Default Opening Location", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.data_default_open_loc), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -465,7 +471,7 @@ fun DataStorageSettingsPage(
                                 OutlinedButton(
                                     onClick = {
                                         onDefaultOpenLocationChange(path)
-                                        onShowMessage("Default folder set to $label")
+                                        onShowMessage(context.getString(R.string.data_default_folder_msg, label))
                                     },
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(10.dp),
@@ -484,7 +490,7 @@ fun DataStorageSettingsPage(
                             }
                         }
 
-                        Text("Default View Layout", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.data_default_view_layout), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -500,7 +506,7 @@ fun DataStorageSettingsPage(
                                     ) else ButtonDefaults.outlinedButtonColors()
                                 ) {
                                     Text(
-                                        text = if (mode == ViewMode.LIST) "List View" else "Grid View",
+                                        text = if (mode == ViewMode.LIST) stringResource(R.string.data_view_list) else stringResource(R.string.data_view_grid),
                                         fontSize = 11.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                                     )
@@ -508,13 +514,19 @@ fun DataStorageSettingsPage(
                             }
                         }
 
-                        Text("Default Sorting", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.data_default_sorting), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             FileSortBy.entries.forEach { sort ->
                                 val selected = appSettings.sortBy == sort
+                                val sortLabelRes = when (sort) {
+                                    FileSortBy.NAME -> R.string.files_sort_name
+                                    FileSortBy.DATE -> R.string.files_sort_date
+                                    FileSortBy.SIZE -> R.string.files_sort_size
+                                    FileSortBy.TYPE -> R.string.files_sort_type
+                                }
                                 OutlinedButton(
                                     onClick = { onSortChange(sort, appSettings.sortAscending) },
                                     modifier = Modifier.weight(1f),
@@ -525,9 +537,10 @@ fun DataStorageSettingsPage(
                                     ) else ButtonDefaults.outlinedButtonColors()
                                 ) {
                                     Text(
-                                        text = sort.name.lowercase().replaceFirstChar { it.uppercase() },
+                                        text = stringResource(sortLabelRes),
                                         fontSize = 10.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                        maxLines = 1
                                     )
                                 }
                             }
@@ -537,7 +550,7 @@ fun DataStorageSettingsPage(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            listOf(true to "Ascending", false to "Descending").forEach { (asc, label) ->
+                            listOf(true to stringResource(R.string.data_sort_asc), false to stringResource(R.string.data_sort_desc)).forEach { (asc, label) ->
                                 val selected = appSettings.sortAscending == asc
                                 OutlinedButton(
                                     onClick = { onSortChange(appSettings.sortBy, asc) },
@@ -553,36 +566,36 @@ fun DataStorageSettingsPage(
                         }
 
                         SettingSwitchRow(
-                            title = "Folder-First Sorting",
-                            subtitle = "Keep directories listed above files",
+                            title = stringResource(R.string.data_folder_first_title),
+                            subtitle = stringResource(R.string.data_folder_first_desc),
                             checked = appSettings.folderFirstSorting,
                             accentColor = primaryColor,
                             onCheckedChange = onToggleFolderFirst
                         )
                         SettingSwitchRow(
-                            title = "Show Hidden Files",
-                            subtitle = "Display dotfiles and hidden system directories",
+                            title = stringResource(R.string.data_show_hidden_title),
+                            subtitle = stringResource(R.string.data_show_hidden_desc),
                             checked = appSettings.showHiddenFiles,
                             accentColor = primaryColor,
                             onCheckedChange = onToggleShowHidden
                         )
                         SettingSwitchRow(
-                            title = "Show File Extensions",
-                            subtitle = "Display .pdf, .jpg, .zip extensions on file names",
+                            title = stringResource(R.string.data_show_ext_title),
+                            subtitle = stringResource(R.string.data_show_ext_desc),
                             checked = appSettings.showFileExtensions,
                             accentColor = primaryColor,
                             onCheckedChange = onToggleShowExtensions
                         )
                         SettingSwitchRow(
-                            title = "Display File Sizes",
-                            subtitle = "Show file size details in browser & search rows",
+                            title = stringResource(R.string.data_display_sizes_title),
+                            subtitle = stringResource(R.string.data_display_sizes_desc),
                             checked = appSettings.displayFileSizes,
                             accentColor = primaryColor,
                             onCheckedChange = onToggleDisplaySizes
                         )
                         SettingSwitchRow(
-                            title = "Confirm Before Delete",
-                            subtitle = "Show confirmation prompt before removing files",
+                            title = stringResource(R.string.data_confirm_delete_title),
+                            subtitle = stringResource(R.string.data_confirm_delete_desc),
                             checked = appSettings.confirmBeforeDelete,
                             accentColor = primaryColor,
                             onCheckedChange = onToggleConfirmDelete
@@ -607,7 +620,7 @@ fun DataStorageSettingsPage(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Download & Network Preferences",
+                            text = stringResource(R.string.data_download_net_prefs),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
@@ -619,23 +632,23 @@ fun DataStorageSettingsPage(
                                 downloadPathDraft = it
                                 onDefaultDownloadPathChange(it)
                             },
-                            label = { Text("Default Download Path") },
+                            label = { Text(stringResource(R.string.data_default_download_path)) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp)
                         )
 
                         SettingSwitchRow(
-                            title = "Wi-Fi Only File Transfers",
-                            subtitle = "Require active Wi-Fi before uploading files to external storages",
+                            title = stringResource(R.string.data_wifi_only_title),
+                            subtitle = stringResource(R.string.data_wifi_only_desc),
                             checked = appSettings.wifiOnlyTransfers,
                             accentColor = primaryColor,
                             onCheckedChange = onToggleWifiOnlyTransfers
                         )
 
                         SettingSwitchRow(
-                            title = "Pre-compress Shared Archives",
-                            subtitle = "Compress folders to .zip before export",
+                            title = stringResource(R.string.data_precompress_title),
+                            subtitle = stringResource(R.string.data_precompress_desc),
                             checked = appSettings.compressBeforeShare,
                             accentColor = primaryColor,
                             onCheckedChange = onToggleCompressBeforeShare
@@ -660,13 +673,13 @@ fun DataStorageSettingsPage(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Application Behavior",
+                            text = stringResource(R.string.data_app_behavior),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
                         )
 
-                        Text("Default Home Screen Tab", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.data_default_home_tab), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -676,7 +689,7 @@ fun DataStorageSettingsPage(
                                 OutlinedButton(
                                     onClick = {
                                         onDefaultHomeTabChange(tabIdx)
-                                        onShowMessage("Startup tab set to $label")
+                                        onShowMessage(context.getString(R.string.data_startup_tab_msg, label))
                                     },
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(10.dp),
@@ -691,22 +704,22 @@ fun DataStorageSettingsPage(
                         }
 
                         SettingSwitchRow(
-                            title = "Track Recent Files",
-                            subtitle = "Populate Recent Files list from device storage",
+                            title = stringResource(R.string.data_track_recent_title),
+                            subtitle = stringResource(R.string.data_track_recent_desc),
                             checked = appSettings.trackRecentFiles,
                             accentColor = primaryColor,
                             onCheckedChange = onToggleTrackRecentFiles
                         )
                         SettingSwitchRow(
-                            title = "Open Text & Code In-App",
-                            subtitle = "Open .txt, .json, .md, and code files inside LinkUp editor",
+                            title = stringResource(R.string.data_open_text_title),
+                            subtitle = stringResource(R.string.data_open_text_desc),
                             checked = appSettings.openTextFilesInApp,
                             accentColor = primaryColor,
                             onCheckedChange = onToggleOpenTextInApp
                         )
                         SettingSwitchRow(
-                            title = "Haptic Feedback",
-                            subtitle = "Tactile feedback on long-press and key actions",
+                            title = stringResource(R.string.data_haptic_title),
+                            subtitle = stringResource(R.string.data_haptic_desc),
                             checked = appSettings.hapticFeedbackEnabled,
                             accentColor = primaryColor,
                             onCheckedChange = onToggleHapticFeedback
@@ -721,14 +734,14 @@ fun DataStorageSettingsPage(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text("Clear Search History", fontSize = 11.sp)
+                                Text(stringResource(R.string.data_clear_search_history), fontSize = 11.sp)
                             }
                             OutlinedButton(
                                 onClick = onResetOnboarding,
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text("Reset Intro", fontSize = 11.sp)
+                                Text(stringResource(R.string.data_reset_intro), fontSize = 11.sp)
                             }
                         }
 
@@ -740,7 +753,7 @@ fun DataStorageSettingsPage(
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                         ) {
-                            Text("Reset All Settings to Defaults", fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(stringResource(R.string.data_reset_all_btn), fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
                 }
@@ -753,8 +766,8 @@ fun DataStorageSettingsPage(
     if (showResetConfirm) {
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
-            title = { Text("Reset All Settings?", fontWeight = FontWeight.Bold) },
-            text = { Text("Restore theme, language, file manager sorting, notification and privacy preferences back to defaults?") },
+            title = { Text(stringResource(R.string.data_reset_all_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.data_reset_all_msg)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -814,11 +827,15 @@ fun LanguageSettingsPage(
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val primaryColor = LocalAppPreferences.current.accentColor
 
+    val langSettingsSubtitle = stringResource(R.string.lang_settings_subtitle)
+    val langSetTemplate = stringResource(R.string.lang_set_message)
+    val currentBadgeLabel = stringResource(R.string.lang_current_badge)
+
     ToolPageLayout(
         title = stringResource(R.string.subpage_language_title),
         icon = Icons.Default.Language,
         iconBg = Color(0xFF0D9488),
-        subtitle = "Display language, time format & regional units",
+        subtitle = langSettingsSubtitle,
         onBack = onBack
     ) {
         LazyColumn(
@@ -849,14 +866,15 @@ fun LanguageSettingsPage(
                             color = primaryColor
                         )
 
-                        AppSettings.SUPPORTED_LANGUAGES.forEach { (tag, displayName, nativeLabel) ->
-                            val isSelected = appSettings.languageTag.equals(tag, ignoreCase = true)
+                        AppSettings.SUPPORTED_LANGUAGES.forEach { (tag, nativeName, englishName) ->
+                            val isSelected = com.example.util.LocaleHelper.normalizeLanguageTag(appSettings.languageTag)
+                                .equals(tag, ignoreCase = true)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
                                         onLanguageChange(tag)
-                                        onShowMessage("Language set to $displayName")
+                                        onShowMessage(String.format(langSetTemplate, nativeName))
                                     }
                                     .padding(vertical = 6.dp)
                                     .testTag("lang_option_$tag"),
@@ -866,17 +884,19 @@ fun LanguageSettingsPage(
                                     selected = isSelected,
                                     onClick = {
                                         onLanguageChange(tag)
-                                        onShowMessage("Language set to $displayName")
+                                        onShowMessage(String.format(langSetTemplate, nativeName))
                                     },
                                     colors = RadioButtonDefaults.colors(selectedColor = primaryColor)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(displayName, fontSize = 13.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
-                                    Text(nativeLabel, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(nativeName, fontSize = 14.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                                    if (!nativeName.equals(englishName, ignoreCase = true)) {
+                                        Text(englishName, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                                 if (isSelected) {
-                                    GlassmorphicBadge(text = "CURRENT", badgeColor = primaryColor)
+                                    GlassmorphicBadge(text = currentBadgeLabel, badgeColor = primaryColor)
                                 }
                             }
                         }
@@ -913,7 +933,7 @@ fun LanguageSettingsPage(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(stringResource(R.string.lang_24_hour), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text("e.g., 14:30 instead of 2:30 PM", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.lang_24_hour_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = appSettings.is24HourTime,
@@ -969,18 +989,18 @@ fun HelpSupportSettingsPage(
     val coroutineScope = rememberCoroutineScope()
 
     val faqs = listOf(
-        "How does the Encrypted Vault secure my files?" to "The Private Vault encrypts both binary files and secret notes into a local Room database table using AES-256-GCM hardware keys managed via Android Keystore.",
-        "How do I scan for duplicate files?" to "Navigate to Tools > Storage Cleaner or Cleaner Utility. LinkUp computes SHA-256 hashes to find identical content across directories.",
-        "Can I restore deleted files?" to "Files moved to the Private Vault can be restored at any time. Deleted items placed in Trash can also be restored until emptied.",
-        "How to transfer files to my PC?" to "Use LinkUp Share or Wi-Fi Transfer over your local network, or copy to an attached USB / external storage location.",
-        "How to change themes and accent colors?" to "Open Settings > Appearance and choose OLED Black Cyber, Light Azure, System mode, and your preferred accent highlight."
+        stringResource(R.string.help_faq_1_q) to stringResource(R.string.help_faq_1_a),
+        stringResource(R.string.help_faq_2_q) to stringResource(R.string.help_faq_2_a),
+        stringResource(R.string.help_faq_3_q) to stringResource(R.string.help_faq_3_a),
+        stringResource(R.string.help_faq_4_q) to stringResource(R.string.help_faq_4_a),
+        stringResource(R.string.help_faq_5_q) to stringResource(R.string.help_faq_5_a)
     )
 
     ToolPageLayout(
         title = stringResource(R.string.subpage_help_title),
         icon = Icons.Default.HelpOutline,
         iconBg = Color(0xFF10B981),
-        subtitle = "Frequently asked questions, real diagnostics & support",
+        subtitle = stringResource(R.string.help_subtitle),
         onBack = onBack
     ) {
         LazyColumn(
@@ -1005,7 +1025,7 @@ fun HelpSupportSettingsPage(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Frequently Asked Questions",
+                            text = stringResource(R.string.help_faq_header),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
@@ -1066,14 +1086,14 @@ fun HelpSupportSettingsPage(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Hardware & Engine Diagnostics",
+                            text = stringResource(R.string.help_diag_header),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
                         )
 
                         Text(
-                            text = "Run live checks on storage read/write access, AES-256-GCM cryptography, Room DB health, and device memory.",
+                            text = stringResource(R.string.help_diag_desc),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1097,8 +1117,8 @@ fun HelpSupportSettingsPage(
                                     diagReport = reportResult
                                     isRunningDiag = false
                                     onShowMessage(
-                                        if (reportResult.allPassed) "Diagnostics passed"
-                                        else "Diagnostics completed with warnings"
+                                        if (reportResult.allPassed) context.getString(R.string.help_diag_passed)
+                                        else context.getString(R.string.help_diag_warnings)
                                     )
                                 }
                             },
@@ -1112,11 +1132,11 @@ fun HelpSupportSettingsPage(
                             if (isRunningDiag) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Running Live Checks...", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.help_diag_running), fontWeight = FontWeight.Bold)
                             } else {
                                 Icon(Icons.Default.Build, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Run Diagnostic Check", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.help_diag_run_btn), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1139,7 +1159,7 @@ fun HelpSupportSettingsPage(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Contact Support / Report a Bug",
+                            text = stringResource(R.string.help_contact_header),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
@@ -1148,7 +1168,7 @@ fun HelpSupportSettingsPage(
                         OutlinedTextField(
                             value = issueText,
                             onValueChange = { issueText = it },
-                            label = { Text("Describe your feedback or question...") },
+                            label = { Text(stringResource(R.string.help_feedback_hint)) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(100.dp),
@@ -1159,7 +1179,7 @@ fun HelpSupportSettingsPage(
                             onClick = {
                                 val messageBody = issueText.trim()
                                 if (messageBody.isEmpty()) {
-                                    onShowMessage("Please enter your message first.")
+                                    onShowMessage(context.getString(R.string.help_enter_message_first))
                                 } else {
                                     val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
                                         data = Uri.parse("mailto:support@linkup.io")
@@ -1176,12 +1196,12 @@ fun HelpSupportSettingsPage(
                                         )
                                     }
                                     try {
-                                        context.startActivity(Intent.createChooser(emailIntent, "Send Support Email"))
+                                        context.startActivity(Intent.createChooser(emailIntent, context.getString(R.string.help_send_email_chooser)))
                                         issueText = ""
                                     } catch (_: ActivityNotFoundException) {
-                                        onShowMessage("No email app installed. Write to support@linkup.io")
+                                        onShowMessage(context.getString(R.string.help_no_email_app))
                                     } catch (_: Exception) {
-                                        onShowMessage("No email app installed. Write to support@linkup.io")
+                                        onShowMessage(context.getString(R.string.help_no_email_app))
                                     }
                                 }
                             },
@@ -1191,7 +1211,7 @@ fun HelpSupportSettingsPage(
                         ) {
                             Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Send Message to Team", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.help_send_to_team), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1214,7 +1234,7 @@ fun AboutSettingsPage(
     val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val primaryColor = LocalAppPreferences.current.accentColor
-    val versionDisplay = "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
+    val versionDisplay = stringResource(R.string.about_version_display, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
 
     var legalDialogTitle by remember { mutableStateOf<String?>(null) }
     var legalDialogBody by remember { mutableStateOf("") }
@@ -1223,7 +1243,7 @@ fun AboutSettingsPage(
         title = stringResource(R.string.subpage_about_title),
         icon = Icons.Default.Info,
         iconBg = Color(0xFF0284C7),
-        subtitle = "App version, changelog and legal notices",
+        subtitle = stringResource(R.string.about_subtitle),
         onBack = onBack
     ) {
         LazyColumn(
@@ -1260,7 +1280,7 @@ fun AboutSettingsPage(
                         Spacer(modifier = Modifier.height(10.dp))
 
                         Text(
-                            text = "LinkUp File Manager",
+                            text = stringResource(R.string.about_app_title),
                             fontSize = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -1274,19 +1294,25 @@ fun AboutSettingsPage(
 
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        GlassmorphicBadge(text = "INSTALLED BUILD", badgeColor = Color(0xFF10B981))
+                        GlassmorphicBadge(text = stringResource(R.string.about_installed_badge), badgeColor = Color(0xFF10B981))
 
                         Spacer(modifier = Modifier.height(12.dp))
 
                         OutlinedButton(
                             onClick = {
-                                onShowMessage("Installed build: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                                onShowMessage(
+                                    context.getString(
+                                        R.string.about_installed_build_msg,
+                                        BuildConfig.VERSION_NAME,
+                                        BuildConfig.VERSION_CODE
+                                    )
+                                )
                             },
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Verify App Build", fontSize = 12.sp)
+                            Text(stringResource(R.string.about_verify_build), fontSize = 12.sp)
                         }
                     }
                 }
@@ -1308,16 +1334,16 @@ fun AboutSettingsPage(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Capabilities in v${BuildConfig.VERSION_NAME}",
+                            text = stringResource(R.string.about_capabilities_header, BuildConfig.VERSION_NAME),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
                         )
 
-                        ChangelogItem("Full Storage Indexing", "Recursive scanner and WorkManager indexing across shared & external volumes.")
-                        ChangelogItem("Encrypted Room Vault", "AES-256-GCM local authenticated storage for confidential documents and notes.")
-                        ChangelogItem("PDF, Media & Archive Engines", "Real PDF merging/splitting, image resizing, audio/video metadata & ZIP compression.")
-                        ChangelogItem("Persistent Settings & Localization", "Instant dark/light themes, 10-language UI, app lock & granular notification control.")
+                        ChangelogItem(stringResource(R.string.about_cap_1_title), stringResource(R.string.about_cap_1_desc))
+                        ChangelogItem(stringResource(R.string.about_cap_2_title), stringResource(R.string.about_cap_2_desc))
+                        ChangelogItem(stringResource(R.string.about_cap_3_title), stringResource(R.string.about_cap_3_desc))
+                        ChangelogItem(stringResource(R.string.about_cap_4_title), stringResource(R.string.about_cap_4_desc))
                     }
                 }
             }
@@ -1338,7 +1364,7 @@ fun AboutSettingsPage(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Walkthrough & App Tour",
+                            text = stringResource(R.string.about_walkthrough_header),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
@@ -1351,7 +1377,7 @@ fun AboutSettingsPage(
                         ) {
                             Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Replay Intro Walkthrough Pages", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.about_replay_intro), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1373,47 +1399,23 @@ fun AboutSettingsPage(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Legal & Privacy Policy",
+                            text = stringResource(R.string.about_legal_header),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryColor
                         )
 
-                        LegalRow("Open Source Licenses", "Apache 2.0, MIT, Jetpack Compose") {
-                            legalDialogTitle = "Open Source Licenses"
-                            legalDialogBody = """
-LinkUp File Manager uses open-source libraries under permissive licenses:
-
-• AndroidX (Core KTX, Activity Compose, Lifecycle, DataStore, WorkManager, Biometric, Room) — Apache License 2.0
-• Jetpack Compose & Material 3 — Apache License 2.0
-• Kotlin Coroutines — Apache License 2.0
-• PDFBox-Android — Apache License 2.0
-• Zip4j — Apache License 2.0
-• Coil Compose — Apache License 2.0
-• Retrofit, OkHttp, Moshi — Apache License 2.0
-• Media3 ExoPlayer — Apache License 2.0
-                            """.trimIndent()
+                        LegalRow(stringResource(R.string.about_oss_title), stringResource(R.string.about_oss_sub)) {
+                            legalDialogTitle = context.getString(R.string.about_oss_title)
+                            legalDialogBody = context.getString(R.string.about_oss_body)
                         }
-                        LegalRow("Privacy Policy", "On-device indexing, zero background telemetry") {
-                            legalDialogTitle = "Privacy Policy"
-                            legalDialogBody = """
-Your privacy is central to LinkUp:
-
-1. Local File Indexing: Directory scans run locally on your device. LinkUp does not upload your personal files to external servers unless you explicitly initiate a share or transfer action.
-2. Private Vault Security: Confidential vault entries are encrypted using AES-256-GCM keys protected by Android Keystore.
-3. Incognito Mode: When Incognito Browsing is enabled, LinkUp suspends recent file tracking and search query history storage.
-4. Permissions: Storage, Biometric, and Notification permissions are requested solely for user-initiated features and can be audited or revoked at any time in Privacy & Security or Android Settings.
-                            """.trimIndent()
+                        LegalRow(stringResource(R.string.about_privacy_title), stringResource(R.string.about_privacy_sub)) {
+                            legalDialogTitle = context.getString(R.string.about_privacy_title)
+                            legalDialogBody = context.getString(R.string.about_privacy_body)
                         }
-                        LegalRow("Terms of Service", "LinkUp standard end-user software terms") {
-                            legalDialogTitle = "Terms of Service"
-                            legalDialogBody = """
-By using LinkUp File Manager (v${BuildConfig.VERSION_NAME}):
-
-• You retain full ownership and responsibility for all files processed, converted, compressed, or shared through the application.
-• File deletions (including permanent Trash removal) act directly on accessible device storage.
-• Always keep backups of critical data before batch move or deletion operations.
-                            """.trimIndent()
+                        LegalRow(stringResource(R.string.about_terms_title), stringResource(R.string.about_terms_sub)) {
+                            legalDialogTitle = context.getString(R.string.about_terms_title)
+                            legalDialogBody = context.getString(R.string.about_terms_body, BuildConfig.VERSION_NAME)
                         }
                     }
                 }
@@ -1431,13 +1433,13 @@ By using LinkUp File Manager (v${BuildConfig.VERSION_NAME}):
                                 type = "text/plain"
                                 putExtra(
                                     Intent.EXTRA_TEXT,
-                                    "Manage files, PDFs, media, and encrypted vault items on Android with LinkUp File Manager."
+                                    context.getString(R.string.about_share_text)
                                 )
                             }
                             try {
-                                context.startActivity(Intent.createChooser(shareIntent, "Share LinkUp"))
+                                context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.about_share_chooser)))
                             } catch (_: Exception) {
-                                onShowMessage("Unable to open share sheet")
+                                onShowMessage(context.getString(R.string.about_share_error))
                             }
                         },
                         modifier = Modifier.weight(1f),
@@ -1446,7 +1448,7 @@ By using LinkUp File Manager (v${BuildConfig.VERSION_NAME}):
                     ) {
                         Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Share App", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.about_share_app), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
 
                     OutlinedButton(
@@ -1460,10 +1462,10 @@ By using LinkUp File Manager (v${BuildConfig.VERSION_NAME}):
                                 try {
                                     context.startActivity(webIntent)
                                 } catch (_: Exception) {
-                                    onShowMessage("Play Store is unavailable on this device")
+                                    onShowMessage(context.getString(R.string.about_play_unavailable))
                                 }
                             } catch (_: Exception) {
-                                onShowMessage("Unable to open Play Store")
+                                onShowMessage(context.getString(R.string.about_play_error))
                             }
                         },
                         modifier = Modifier.weight(1f),
@@ -1471,7 +1473,7 @@ By using LinkUp File Manager (v${BuildConfig.VERSION_NAME}):
                     ) {
                         Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Rate Us", fontSize = 13.sp)
+                        Text(stringResource(R.string.about_rate_us), fontSize = 13.sp)
                     }
                 }
             }
@@ -1531,7 +1533,7 @@ private fun LegalRow(title: String, subtitle: String, onClick: () -> Unit) {
             Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        GlassmorphicBadge(text = "VIEW", badgeColor = LocalAppPreferences.current.accentColor)
+        GlassmorphicBadge(text = stringResource(R.string.about_view_badge), badgeColor = LocalAppPreferences.current.accentColor)
     }
 }
 
@@ -1558,8 +1560,8 @@ fun HomeShortcutsSettingsPage(
         com.example.shortcuts.PinnedShortcutEvents.events.collect { event ->
             pinnedIds = pinnedIds + event.shortcutId +
                 com.example.shortcuts.LinkUpShortcutManager.getPinnedShortcutIds(context)
-            val display = event.label.ifBlank { "Shortcut" }
-            onShowMessage("$display added to your Android Home screen.")
+            val display = event.label.ifBlank { context.getString(R.string.home_shortcuts_fallback_label) }
+            onShowMessage(context.getString(R.string.home_shortcuts_added_msg, display))
         }
     }
 
@@ -1567,7 +1569,7 @@ fun HomeShortcutsSettingsPage(
         title = stringResource(R.string.subpage_home_shortcuts_title),
         icon = Icons.Default.AddToHomeScreen,
         iconBg = primaryColor,
-        subtitle = "Pin separate icons to your phone's Android Home screen",
+        subtitle = stringResource(R.string.home_shortcuts_subtitle),
         onBack = onBack
     ) {
         LazyColumn(
@@ -1597,9 +1599,9 @@ fun HomeShortcutsSettingsPage(
                     ) {
                         Text(
                             text = if (isPinSupported) {
-                                "System Confirmation Required"
+                                stringResource(R.string.home_shortcuts_confirm_title)
                             } else {
-                                "Launcher Pinning Unavailable"
+                                stringResource(R.string.home_shortcuts_unavailable_title)
                             },
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
@@ -1607,9 +1609,9 @@ fun HomeShortcutsSettingsPage(
                         )
                         Text(
                             text = if (isPinSupported) {
-                                "Tap Add next to any category below and confirm Android's 'Add to Home screen' prompt. You can also drag all 7 shortcuts directly from your phone's Home screen Widgets drawer under LinkUp."
+                                stringResource(R.string.home_shortcuts_confirm_desc)
                             } else {
-                                "Your current Android launcher does not support programmatic shortcut pinning. Open your phone's Home screen Widgets drawer under LinkUp (or long-press the LinkUp icon) to drag shortcuts onto your Home screen."
+                                stringResource(R.string.home_shortcuts_unavailable_desc)
                             },
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1639,9 +1641,11 @@ fun HomeShortcutsSettingsPage(
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val localizedShortLabel = if (spec.shortLabelRes != 0) stringResource(spec.shortLabelRes) else spec.shortLabel
+                        val localizedDescription = if (spec.descriptionRes != 0) stringResource(spec.descriptionRes) else spec.description
                         Image(
                             painter = painterResource(id = spec.iconResId),
-                            contentDescription = spec.shortLabel,
+                            contentDescription = localizedShortLabel,
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(RoundedCornerShape(12.dp))
@@ -1653,21 +1657,21 @@ fun HomeShortcutsSettingsPage(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = spec.shortLabel,
+                                    text = localizedShortLabel,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 if (isPinned) {
                                     GlassmorphicBadge(
-                                        text = "PINNED",
+                                        text = stringResource(R.string.home_shortcuts_pinned_badge),
                                         badgeColor = Color(0xFF10B981)
                                     )
                                 }
                             }
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = spec.description,
+                                text = localizedDescription,
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1678,10 +1682,10 @@ fun HomeShortcutsSettingsPage(
                                 onClick = {
                                     when (val result = com.example.shortcuts.LinkUpShortcutManager.requestPinShortcut(context, spec)) {
                                         is com.example.shortcuts.ShortcutPinRequestResult.ConfirmationPrompted -> {
-                                            onShowMessage("Confirm Android's prompt to add ${spec.shortLabel} to your Home screen.")
+                                            onShowMessage(context.getString(R.string.home_shortcuts_prompt_msg, localizedShortLabel))
                                         }
                                         is com.example.shortcuts.ShortcutPinRequestResult.UnsupportedLauncher -> {
-                                            onShowMessage("Launcher pinning is not supported on this Home screen.")
+                                            onShowMessage(context.getString(R.string.home_shortcuts_unsupported_short))
                                         }
                                         is com.example.shortcuts.ShortcutPinRequestResult.Failed -> {
                                             onShowMessage(result.reason)
@@ -1694,17 +1698,17 @@ fun HomeShortcutsSettingsPage(
                                     .heightIn(min = 48.dp)
                                     .testTag("shortcut_add_button_${spec.id}")
                             ) {
-                                Text("Add Again", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.home_shortcuts_add_again), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         } else {
                             Button(
                                 onClick = {
                                     when (val result = com.example.shortcuts.LinkUpShortcutManager.requestPinShortcut(context, spec)) {
                                         is com.example.shortcuts.ShortcutPinRequestResult.ConfirmationPrompted -> {
-                                            onShowMessage("Confirm Android's prompt to add ${spec.shortLabel} to your Home screen.")
+                                            onShowMessage(context.getString(R.string.home_shortcuts_prompt_msg, localizedShortLabel))
                                         }
                                         is com.example.shortcuts.ShortcutPinRequestResult.UnsupportedLauncher -> {
-                                            onShowMessage("Your launcher does not support pinning shortcuts automatically. Long-press the LinkUp icon or check your launcher shortcuts tray.")
+                                            onShowMessage(context.getString(R.string.home_shortcuts_unsupported_msg))
                                         }
                                         is com.example.shortcuts.ShortcutPinRequestResult.Failed -> {
                                             onShowMessage(result.reason)
@@ -1718,7 +1722,7 @@ fun HomeShortcutsSettingsPage(
                                     .heightIn(min = 48.dp)
                                     .testTag("shortcut_add_button_${spec.id}")
                             ) {
-                                Text("Add", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.action_add), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

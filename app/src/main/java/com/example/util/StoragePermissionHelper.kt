@@ -8,14 +8,37 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
+import com.example.R
 
 enum class StorageAccessMode(val label: String) {
     ALL_FILES("All Files Access"),
     FULL_MEDIA("Full Media Access"),
     PARTIAL_MEDIA("Selected Media Only"),
     LEGACY_STORAGE("Legacy Storage Access"),
-    NONE("No Storage Access")
+    NONE("No Storage Access");
+
+    @Composable
+    fun localizedLabel(): String = when (this) {
+        ALL_FILES -> stringResource(R.string.storage_mode_all_files)
+        FULL_MEDIA -> stringResource(R.string.storage_mode_full_media)
+        PARTIAL_MEDIA -> stringResource(R.string.storage_mode_partial_media)
+        LEGACY_STORAGE -> stringResource(R.string.storage_mode_legacy)
+        NONE -> stringResource(R.string.storage_mode_none)
+    }
+
+    fun localizedLabel(context: Context): String {
+        val localized = LocaleHelper.withPersistedLocale(context)
+        return when (this) {
+            ALL_FILES -> localized.getString(R.string.storage_mode_all_files)
+            FULL_MEDIA -> localized.getString(R.string.storage_mode_full_media)
+            PARTIAL_MEDIA -> localized.getString(R.string.storage_mode_partial_media)
+            LEGACY_STORAGE -> localized.getString(R.string.storage_mode_legacy)
+            NONE -> localized.getString(R.string.storage_mode_none)
+        }
+    }
 }
 
 data class StoragePermissionStatus(

@@ -20,6 +20,7 @@ import com.example.MainActivity
 import com.example.R
 import com.example.data.video.VideoPlaybackState
 import com.example.data.video.formatVideoDuration
+import com.example.util.LocaleHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -140,11 +141,15 @@ class VideoPlaybackService : Service() {
     private fun updatePlatformSession(state: VideoPlaybackState) {
         val session = platformSession ?: return
         val video = state.currentVideo ?: return
+        val locCtx = LocaleHelper.withPersistedLocale(this)
         runCatching {
             session.setMetadata(
                 MediaMetadata.Builder()
                     .putString(MediaMetadata.METADATA_KEY_TITLE, video.title)
-                    .putString(MediaMetadata.METADATA_KEY_ARTIST, video.folderName.ifBlank { "LinkUp Video" })
+                    .putString(
+                        MediaMetadata.METADATA_KEY_ARTIST,
+                        video.folderName.ifBlank { locCtx.getString(R.string.video_artist_fallback) }
+                    )
                     .putLong(MediaMetadata.METADATA_KEY_DURATION, state.durationMs)
                     .build()
             )
@@ -167,9 +172,14 @@ class VideoPlaybackService : Service() {
     }
 
     private fun buildNotification(state: VideoPlaybackState): Notification {
+        val locCtx = LocaleHelper.withPersistedLocale(this)
         val video = state.currentVideo
-        val title = video?.title ?: getString(R.string.videos_title)
-        val statusPrefix = if (state.isPlaying) "Playing in background" else "Paused"
+        val title = video?.title ?: locCtx.getString(R.string.videos_title)
+        val statusPrefix = if (state.isPlaying) {
+            locCtx.getString(R.string.video_playing_background)
+        } else {
+            locCtx.getString(R.string.video_paused)
+        }
         val timeInfo = if (state.durationMs > 0L) {
             "${formatVideoDuration(state.positionMs)} / ${formatVideoDuration(state.durationMs)}"
         } else {
@@ -198,14 +208,14 @@ class VideoPlaybackService : Service() {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .addAction(android.R.drawable.ic_media_previous, "Previous", prevPi)
+            .addAction(android.R.drawable.ic_media_previous, locCtx.getString(R.string.media_action_previous), prevPi)
             .addAction(
                 if (state.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
-                if (state.isPlaying) "Pause" else "Play",
+                if (state.isPlaying) locCtx.getString(R.string.media_action_pause) else locCtx.getString(R.string.media_action_play),
                 playPausePi
             )
-            .addAction(android.R.drawable.ic_media_next, "Next", nextPi)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPi)
+            .addAction(android.R.drawable.ic_media_next, locCtx.getString(R.string.media_action_next), nextPi)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, locCtx.getString(R.string.media_action_stop), stopPi)
             .build()
     }
 
@@ -236,14 +246,14 @@ class VideoPlaybackService : Service() {
 
         fun ensureNotificationChannel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val locCtx = LocaleHelper.withPersistedLocale(context)
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-            if (nm.getNotificationChannel(CHANNEL_ID) != null) return
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                context.getString(R.string.video_notif_channel_name),
+                locCtx.getString(R.string.video_notif_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = context.getString(R.string.video_notif_channel_desc)
+                description = locCtx.getString(R.string.video_notif_channel_desc)
                 setShowBadge(false)
             }
             nm.createNotificationChannel(channel)

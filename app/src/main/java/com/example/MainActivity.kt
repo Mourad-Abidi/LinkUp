@@ -229,7 +229,7 @@ class MainActivity : FragmentActivity() {
                 viewModel.videoController.setPipMode(true)
             }
         } else {
-            viewModel.showSnackbar("Picture-in-Picture requires Android 8.0 or higher")
+            viewModel.showSnackbar(getString(R.string.msg_pip_requires_oreo))
         }
     }
 
@@ -419,7 +419,8 @@ fun MainAppContent(
     val musicState by viewModel.musicState.collectAsState()
     val snackbarMessage by viewModel.snackbarMessage.collectAsState()
     val indexedFiles by viewModel.indexedFiles.collectAsState()
-    val downloadFiles by viewModel.downloadFiles.collectAsState()
+    val downloadsItems by viewModel.downloadsItems.collectAsState()
+    val downloadsCurrentPath by viewModel.downloadsCurrentPath.collectAsState()
     val documentFiles by viewModel.documentFiles.collectAsState()
     val scanState by viewModel.scanState.collectAsState()
     val dashboardStats by viewModel.dashboardStats.collectAsState()
@@ -442,6 +443,8 @@ fun MainAppContent(
     val isScanningHiddenItems by viewModel.isScanningHiddenItems.collectAsState()
     val zipFiles by viewModel.zipFiles.collectAsState()
     val archiveProgress by viewModel.archiveProgress.collectAsState()
+    val installedApps by viewModel.installedApps.collectAsState()
+    val isLoadingInstalledApps by viewModel.isLoadingInstalledApps.collectAsState()
 
     val allIndexedOrLoadedFiles = remember(indexedFiles, filesInCurrentDir, recentFiles) {
         if (indexedFiles.isNotEmpty() && filesInCurrentDir.isEmpty() && recentFiles.isEmpty()) {
@@ -524,7 +527,7 @@ fun MainAppContent(
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             viewModel.refreshStorage()
-            viewModel.showSnackbar("Permission granted. Retry hiding the selected item.")
+            viewModel.showSnackbar(context.getString(R.string.msg_hidden_permission_retry))
         }
     }
 
@@ -723,7 +726,7 @@ fun MainAppContent(
                     isExternalIntent = true
                 )
             } else {
-                viewModel.showSnackbar("Unable to open image from external URI")
+                viewModel.showSnackbar(context.getString(R.string.msg_unable_open_external_uri))
             }
         }
     }
@@ -934,7 +937,7 @@ fun MainAppContent(
             }
             context.startActivity(browserIntent)
         } catch (_: Exception) {
-            viewModel.showSnackbar("No web browser available to complete sign-in")
+            viewModel.showSnackbar(context.getString(R.string.msg_no_browser_signin))
         }
     }
 
@@ -1107,7 +1110,7 @@ fun MainAppContent(
                         setDataAndType(uri, mime)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
-                    context.startActivity(Intent.createChooser(viewIntent, "Open ${file.name}"))
+                    context.startActivity(Intent.createChooser(viewIntent, context.getString(R.string.msg_open_chooser, file.name)))
                     openedWithIntent = true
                 } catch (_: Exception) {}
             }
@@ -1215,6 +1218,35 @@ fun MainAppContent(
         }
     }
 
+    val isIntroCompleted by viewModel.isIntroCompleted.collectAsState()
+    var onboardingStep by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(isIntroCompleted) {
+        if (!isIntroCompleted) {
+            onboardingStep = 0
+        }
+    }
+
+    if (!isIntroCompleted) {
+        if (onboardingStep == 0) {
+            IntroWalkthroughScreen(
+                onCompleteIntro = { onboardingStep = 1 },
+                onNavigateToAuth = { onboardingStep = 1 }
+            )
+        } else {
+            BackHandler { onboardingStep = 0 }
+            com.example.ui.screens.intro.LanguageSelectionOnboardingScreen(
+                selectedLanguageTag = appSettings.languageTag,
+                onSelectLanguage = { tag -> viewModel.setLanguageTag(tag) },
+                onContinue = {
+                    viewModel.setLanguageTag(appSettings.languageTag)
+                    viewModel.authManager.setIntroCompleted(true)
+                },
+                onBack = { onboardingStep = 0 }
+            )
+        }
+        return
+    }
+
     if (!authState.canAccessApp) {
         AuthContainerPage(
             authManager = viewModel.authManager,
@@ -1248,83 +1280,91 @@ fun MainAppContent(
         blockNoteScreen,
         archiveManagerMode,
         isSettingsInSubPage,
-        appSettings.privateVaultEnabled
+        appSettings.privateVaultEnabled,
+        appSettings.languageTag
     ) {
         if (isFullScreenDocReaderOpen || isVideoPlayerShowing || isFullMusicPlayerShowing) {
             UnifiedSearchContext("", showTypeFilters = false, isSearchAvailable = false)
         } else if (activeToolId != null) {
             when (activeToolId) {
-                "quick_favorite", "favorites" -> UnifiedSearchContext("Search favorites", showTypeFilters = true)
-                "quick_trash", "trash" -> UnifiedSearchContext("Search trash items", showTypeFilters = true)
-                "quick_downloads" -> UnifiedSearchContext("Search downloads", showTypeFilters = true)
+                "quick_favorite", "favorites" -> UnifiedSearchContext(context.getString(R.string.search_hint_favorites), showTypeFilters = true)
+                "quick_trash", "trash" -> UnifiedSearchContext(context.getString(R.string.search_hint_trash), showTypeFilters = true)
+                "quick_downloads" -> UnifiedSearchContext(context.getString(R.string.search_hint_downloads), showTypeFilters = true)
+                "quick_applications", "applications_manager" -> UnifiedSearchContext(context.getString(R.string.search_hint_applications), showTypeFilters = false)
                 "quick_cloud_storage" -> if (cloudBrowserState.activeAccountId != null) {
-                    UnifiedSearchContext("Search ${activeCloudAccountName.ifBlank { "cloud" }} files", showTypeFilters = true)
+                    UnifiedSearchContext(
+                        context.getString(
+                            R.string.search_hint_cloud_files,
+                            activeCloudAccountName.ifBlank { context.getString(R.string.search_hint_cloud_word) }
+                        ),
+                        showTypeFilters = true
+                    )
                 } else {
-                    UnifiedSearchContext("Search cloud accounts", showTypeFilters = false)
+                    UnifiedSearchContext(context.getString(R.string.search_hint_cloud_accounts), showTypeFilters = false)
                 }
                 "compress_zip", "extract_archive" -> if (zipActiveTab == 0) {
-                    UnifiedSearchContext("Search files to compress", showTypeFilters = true)
+                    UnifiedSearchContext(context.getString(R.string.search_hint_files_compress), showTypeFilters = true)
                 } else {
-                    UnifiedSearchContext("Search ZIP archives", showTypeFilters = false)
+                    UnifiedSearchContext(context.getString(R.string.search_hint_zip_archives), showTypeFilters = false)
                 }
                 "linkup_share", "nearby_devices" -> when (shareDestination) {
-                    ShareScreenDestination.FILE_SELECTION -> UnifiedSearchContext("Search files to share", showTypeFilters = true)
-                    ShareScreenDestination.TRANSFER_HISTORY -> UnifiedSearchContext("Search transfer history", showTypeFilters = false)
+                    ShareScreenDestination.FILE_SELECTION -> UnifiedSearchContext(context.getString(R.string.search_hint_files_share), showTypeFilters = true)
+                    ShareScreenDestination.TRANSFER_HISTORY -> UnifiedSearchContext(context.getString(R.string.search_hint_transfer_history), showTypeFilters = false)
                     else -> UnifiedSearchContext("", showTypeFilters = false, isSearchAvailable = false)
                 }
-                "share_anything" -> UnifiedSearchContext("Search files to share", showTypeFilters = true)
-                "hidden_files" -> UnifiedSearchContext("Search hidden items", showTypeFilters = true)
+                "share_anything" -> UnifiedSearchContext(context.getString(R.string.search_hint_files_share), showTypeFilters = true)
+                "hidden_files" -> UnifiedSearchContext(context.getString(R.string.search_hint_hidden_items), showTypeFilters = true)
                 "private_vault", "private_vault_plus" -> if (
                     appSettings.privateVaultEnabled &&
                     (vaultMode == VaultScreenMode.HOME || vaultMode == VaultScreenMode.IMPORT)
                 ) {
-                    UnifiedSearchContext("Search vault items", showTypeFilters = true)
+                    UnifiedSearchContext(context.getString(R.string.search_hint_vault_items), showTypeFilters = true)
                 } else {
                     UnifiedSearchContext("", showTypeFilters = false, isSearchAvailable = false)
                 }
-                "private_vault_pro" -> UnifiedSearchContext("Search vault items", showTypeFilters = true)
+                "private_vault_pro" -> UnifiedSearchContext(context.getString(R.string.search_hint_vault_items), showTypeFilters = true)
                 "advanced_archive_manager", "archive_master" -> if (archiveManagerMode == ArchiveMode.CREATE) {
-                    UnifiedSearchContext("Search files to archive", showTypeFilters = true)
+                    UnifiedSearchContext(context.getString(R.string.search_hint_files_archive), showTypeFilters = true)
                 } else {
-                    UnifiedSearchContext("Search ZIP archives", showTypeFilters = false)
+                    UnifiedSearchContext(context.getString(R.string.search_hint_zip_archives), showTypeFilters = false)
                 }
-                "remote_sharing", "secure_sharing" -> UnifiedSearchContext("Search files to share", showTypeFilters = true)
-                "batch_file_studio" -> UnifiedSearchContext("Search files for batch operations", showTypeFilters = true)
-                "storage_cleaner" -> UnifiedSearchContext("Search files in cleaner", showTypeFilters = true)
-                "large_files", "discovery_large_files" -> UnifiedSearchContext("Search large files", showTypeFilters = true)
-                "clean_duplicates", "discovery_duplicates" -> UnifiedSearchContext("Search duplicate files", showTypeFilters = true)
-                "discovery_empty_folders" -> UnifiedSearchContext("Search empty folders", showTypeFilters = false)
-                "discovery_old_downloads" -> UnifiedSearchContext("Search old downloads", showTypeFilters = true)
-                "discovery_recently_modified" -> UnifiedSearchContext("Search recently modified files", showTypeFilters = true)
-                "secure_transfer" -> UnifiedSearchContext("Search files for encrypted transfer", showTypeFilters = true)
+                "remote_sharing", "secure_sharing" -> UnifiedSearchContext(context.getString(R.string.search_hint_files_share), showTypeFilters = true)
+                "batch_file_studio" -> UnifiedSearchContext(context.getString(R.string.search_hint_batch_files), showTypeFilters = true)
+                "storage_cleaner" -> UnifiedSearchContext(context.getString(R.string.search_hint_cleaner_files), showTypeFilters = true)
+                "large_files", "discovery_large_files" -> UnifiedSearchContext(context.getString(R.string.search_hint_large_files), showTypeFilters = true)
+                "clean_duplicates", "discovery_duplicates" -> UnifiedSearchContext(context.getString(R.string.search_hint_duplicate_files), showTypeFilters = true)
+                "discovery_empty_folders" -> UnifiedSearchContext(context.getString(R.string.search_hint_empty_folders), showTypeFilters = false)
+                "discovery_old_downloads" -> UnifiedSearchContext(context.getString(R.string.search_hint_old_downloads), showTypeFilters = true)
+                "discovery_recently_modified" -> UnifiedSearchContext(context.getString(R.string.search_hint_recent_modified), showTypeFilters = true)
+                "secure_transfer" -> UnifiedSearchContext(context.getString(R.string.search_hint_encrypted_transfer), showTypeFilters = true)
                 "music_player", "quick_music" -> if (musicActiveSection != MusicSection.SETTINGS) {
-                    UnifiedSearchContext("Search music, artists & playlists", showTypeFilters = false)
+                    UnifiedSearchContext(context.getString(R.string.search_hint_music_library), showTypeFilters = false)
                 } else {
                     UnifiedSearchContext("", showTypeFilters = false, isSearchAvailable = false)
                 }
-                "video_player", "quick_videos", "videos" -> UnifiedSearchContext("Search videos", showTypeFilters = false)
-                "gallery", "quick_photos" -> UnifiedSearchContext("Search photos & albums", showTypeFilters = false)
-                "quick_documents", "documents", "documents_reader", "pdf_reader" -> UnifiedSearchContext("Search documents", showTypeFilters = false)
+                "video_player", "quick_videos", "videos" -> UnifiedSearchContext(context.getString(R.string.search_hint_videos), showTypeFilters = false)
+                "gallery", "quick_photos" -> UnifiedSearchContext(context.getString(R.string.search_hint_photos_albums), showTypeFilters = false)
+                "quick_documents", "documents", "documents_reader", "pdf_reader" -> UnifiedSearchContext(context.getString(R.string.search_hint_documents), showTypeFilters = false)
                 "block_note", "digital_notes", "notes" -> if (blockNoteScreen == BlockNoteScreen.HOME || blockNoteScreen == BlockNoteScreen.ALL_NOTES) {
-                    UnifiedSearchContext("Search notes", showTypeFilters = false)
+                    UnifiedSearchContext(context.getString(R.string.search_hint_notes), showTypeFilters = false)
                 } else {
                     UnifiedSearchContext("", showTypeFilters = false, isSearchAvailable = false)
                 }
-                "tasks_tool", "tasks" -> UnifiedSearchContext("Search tasks", showTypeFilters = false)
+                "tasks_tool", "tasks" -> UnifiedSearchContext(context.getString(R.string.search_hint_tasks), showTypeFilters = false)
                 else -> UnifiedSearchContext("", showTypeFilters = false, isSearchAvailable = false)
             }
         } else {
             when (selectedTab) {
-                0 -> UnifiedSearchContext("Search recent files & notes", showTypeFilters = true)
+                0 -> UnifiedSearchContext(context.getString(R.string.search_hint_explore_tab), showTypeFilters = true)
                 1 -> UnifiedSearchContext(
-                    if (currentSource == StorageSource.GOOGLE_DRIVE) "Search Google Drive files"
-                    else "Search current folder & category",
+                    if (currentSource == StorageSource.GOOGLE_DRIVE) context.getString(R.string.search_hint_gdrive_tab)
+                    else context.getString(R.string.search_hint_files_tab),
                     showTypeFilters = true
                 )
-                2 -> UnifiedSearchContext("Search recent files, quick access & storage", showTypeFilters = true)
-                3 -> UnifiedSearchContext("Search tools", showTypeFilters = false)
+                2 -> UnifiedSearchContext(context.getString(R.string.search_hint_home_tab), showTypeFilters = true)
+                3 -> UnifiedSearchContext(context.getString(R.string.search_hint_tools_tab), showTypeFilters = false)
                 4 -> if (!isSettingsInSubPage) {
-                    UnifiedSearchContext("Search settings", showTypeFilters = false)
+                    UnifiedSearchContext(context.getString(R.string.search_hint_settings_tab), showTypeFilters = false)
                 } else {
                     UnifiedSearchContext("", showTypeFilters = false, isSearchAvailable = false)
                 }
@@ -1542,7 +1582,7 @@ fun MainAppContent(
                                     try {
                                         context.startActivity(com.example.util.StoragePermissionHelper.createAppDetailsSettingsIntent(context))
                                     } catch (_: Exception) {
-                                        viewModel.showSnackbar("Unable to open system app settings")
+                                        viewModel.showSnackbar(context.getString(R.string.msg_unable_open_app_settings))
                                     }
                                 }
                             )
@@ -1583,7 +1623,7 @@ fun MainAppContent(
                                 try {
                                     context.startActivity(com.example.util.StoragePermissionHelper.createAppDetailsSettingsIntent(context))
                                 } catch (_: Exception) {
-                                    viewModel.showSnackbar("Unable to open system app settings")
+                                    viewModel.showSnackbar(context.getString(R.string.msg_unable_open_app_settings))
                                 }
                             },
                             onRefreshLibrary = {
@@ -1615,7 +1655,7 @@ fun MainAppContent(
                                 try {
                                     context.startActivity(com.example.util.StoragePermissionHelper.createAppDetailsSettingsIntent(context))
                                 } catch (_: Exception) {
-                                    viewModel.showSnackbar("Unable to open system app settings")
+                                    viewModel.showSnackbar(context.getString(R.string.msg_unable_open_app_settings))
                                 }
                             },
                             initialImagePath = activeGalleryInitialPath,
@@ -1805,7 +1845,7 @@ fun MainAppContent(
                     "private_vault" -> {
                         if (!appSettings.privateVaultEnabled) {
                             LaunchedEffect(Unit) {
-                                viewModel.showSnackbar("Private Vault is disabled in Privacy & Security settings")
+                                viewModel.showSnackbar(context.getString(R.string.msg_private_vault_disabled))
                                 activeToolId = null
                             }
                         } else {
@@ -1834,15 +1874,15 @@ fun MainAppContent(
                             autoLockTimeoutMs = appSettings.autoLockTimeoutMs,
                             onToggleAppLock = { enable ->
                                 viewModel.setAppLockEnabled(enable)
-                                viewModel.showSnackbar(if (enable) "App Lock activated" else "App Lock deactivated")
+                                viewModel.showSnackbar(context.getString(if (enable) R.string.msg_applock_activated else R.string.msg_applock_deactivated))
                             },
                             onToggleFingerprint = { enabled ->
                                 viewModel.setFingerprintEnabled(enabled)
-                                viewModel.showSnackbar(if (enabled) "Fingerprint unlock enabled" else "Fingerprint unlock disabled")
+                                viewModel.showSnackbar(context.getString(if (enabled) R.string.msg_fingerprint_enabled else R.string.msg_fingerprint_disabled))
                             },
                             onToggleFace = { enabled ->
                                 viewModel.setFaceEnabled(enabled)
-                                viewModel.showSnackbar(if (enabled) "Face ID unlock enabled" else "Face ID unlock disabled")
+                                viewModel.showSnackbar(context.getString(if (enabled) R.string.msg_face_enabled else R.string.msg_face_disabled))
                             },
                             onAutoLockTimeoutChange = { ms -> viewModel.setAutoLockTimeoutMs(ms) },
                             onShowMessage = { msg -> viewModel.showSnackbar(msg) },
@@ -1898,7 +1938,7 @@ fun MainAppContent(
                                 if (!viewModel.vaultManager.isPremiumActive()) {
                                     activeToolId = "subscription_page"
                                 } else if (rec.isDirectory) {
-                                    viewModel.showSnackbar("Folders cannot be shared directly. ZIP or unhide first.")
+                                    viewModel.showSnackbar(context.getString(R.string.msg_folders_cannot_share))
                                 } else {
                                     when (val res = ShareHelper.shareFiles(context, listOf(rec.toFileItem()))) {
                                         is ShareActionResult.Launched -> viewModel.showSnackbar(res.message)
@@ -2167,11 +2207,13 @@ fun MainAppContent(
                             onOpenLogin = {
                                 activeToolId = null
                                 isLauncherShortcutSession = false
+                                viewModel.selectTab(2)
                                 viewModel.authManager.exitGuestToLogin()
                             },
                             onOpenSignUp = {
                                 activeToolId = null
                                 isLauncherShortcutSession = false
+                                viewModel.selectTab(2)
                                 viewModel.authManager.exitGuestToLogin()
                             },
                             onLogout = {
@@ -2388,22 +2430,53 @@ fun MainAppContent(
                             onShowMessage = { msg -> viewModel.showSnackbar(msg) }
                         )
                     }
+                    "quick_applications", "applications_manager" -> {
+                        com.example.ui.screens.apps.ApplicationsManagerScreen(
+                            repository = viewModel.installedAppsRepository,
+                            apps = installedApps,
+                            isLoading = isLoadingInstalledApps,
+                            onRefreshApps = { force -> viewModel.refreshInstalledApps(force) },
+                            onBack = { activeToolId = null },
+                            onShowMessage = { msg -> viewModel.showSnackbar(msg) },
+                            externalSearchQuery = searchQuery,
+                            onClearExternalSearch = { viewModel.clearSearchQuery() }
+                        )
+                    }
                     "quick_downloads" -> {
-                        QuickAccessDownloadsPage(
-                            allFiles = downloadFiles,
-                            onClearCache = { viewModel.clearDownloadsCache() },
-                            onCreateSampleDownload = { name -> viewModel.createSampleDownloadFile(name) },
-                            onOpenFile = { file -> openFileItem(file) },
-                            onBrowseFiles = {
-                                viewModel.setFilterCategory(FileCategory.DOWNLOADS)
-                                activeToolId = null
-                                viewModel.selectTab(1)
+                        LaunchedEffect(permissionStatus.hasAnyAccess) {
+                            viewModel.refreshDownloadsDirectory()
+                        }
+                        DownloadsScreen(
+                            items = downloadsItems,
+                            rootPath = viewModel.downloadsRootPath,
+                            currentPath = downloadsCurrentPath.ifBlank { viewModel.downloadsRootPath },
+                            hasStoragePermission = permissionStatus.hasAnyAccess,
+                            confirmBeforeDelete = appSettings.confirmBeforeDelete,
+                            favoritePaths = favoritePaths,
+                            onRequestStoragePermission = requestStorageAccess,
+                            onRefresh = { viewModel.refreshDownloadsDirectory() },
+                            onNavigateToFolder = { path -> viewModel.loadDownloadsDirectory(path) },
+                            onNavigateUp = { viewModel.navigateUpDownloads() },
+                            onOpenItem = { file -> openFileItem(file) },
+                            onShareItem = { file ->
+                                when (val res = com.example.util.ShareHelper.shareFiles(context, listOf(file))) {
+                                    is com.example.util.ShareActionResult.Failure -> viewModel.showSnackbar(res.error)
+                                    is com.example.util.ShareActionResult.Launched -> Unit
+                                }
                             },
+                            onRenameItem = { file, newName -> viewModel.renameFile(file, newName) },
+                            onMoveItem = { file, destPath -> viewModel.moveFile(file, destPath) },
+                            onCopyItem = { file, destPath -> viewModel.copyFile(file, destPath) },
+                            onDeleteItem = { file -> viewModel.moveToTrash(file) },
+                            onToggleFavorite = { file -> viewModel.toggleFavorite(file) },
+                            getQuickFolders = { viewModel.getQuickDestinationFolders() },
+                            listSubdirectories = { path -> viewModel.listSubdirectories(path) },
+                            onCreateFolder = { parent, name -> viewModel.createFolderForPicker(parent, name) },
                             onBack = { activeToolId = null },
                             externalSearchQuery = searchQuery,
                             externalTypeFilter = searchTypeFilter,
                             onClearExternalSearch = { viewModel.clearSearchQuery() },
-                            onOpenWithFile = { file ->
+                            onOpenWithItem = { file ->
                                 openWithExternalApp(file.name, file.path, file.contentUriString, file.mimeType)
                             }
                         )
@@ -2942,11 +3015,13 @@ fun MainAppContent(
                             onOpenLogin = {
                                 activeToolId = null
                                 isLauncherShortcutSession = false
+                                viewModel.selectTab(2)
                                 viewModel.authManager.exitGuestToLogin()
                             },
                             onOpenSignUp = {
                                 activeToolId = null
                                 isLauncherShortcutSession = false
+                                viewModel.selectTab(2)
                                 viewModel.authManager.exitGuestToLogin()
                             },
                             onLogout = {
@@ -3010,11 +3085,11 @@ fun MainAppContent(
                             onVerifyAppLockCredential = { secret -> viewModel.verifyAppLockCredential(secret) },
                             onToggleFingerprint = { enabled ->
                                 viewModel.setFingerprintEnabled(enabled)
-                                viewModel.showSnackbar(if (enabled) "Fingerprint enabled" else "Fingerprint disabled")
+                                viewModel.showSnackbar(context.getString(if (enabled) R.string.msg_fingerprint_enabled else R.string.msg_fingerprint_disabled))
                             },
                             onToggleFace = { enabled ->
                                 viewModel.setFaceEnabled(enabled)
-                                viewModel.showSnackbar(if (enabled) "Face unlock enabled" else "Face unlock disabled")
+                                viewModel.showSnackbar(context.getString(if (enabled) R.string.msg_face_enabled else R.string.msg_face_disabled))
                             },
                             onRequestStoragePermission = requestStorageAccess,
                             onToggleTwoFactor = { enabled -> viewModel.setTwoFactorEnabled(enabled) },
@@ -3067,7 +3142,7 @@ fun MainAppContent(
                         type = "text/plain"
                     }
                 }
-                context.startActivity(Intent.createChooser(sendIntent, "Share ${file.name}"))
+                context.startActivity(Intent.createChooser(sendIntent, context.getString(R.string.msg_share_chooser, file.name)))
             },
             onCopy = { file ->
                 viewModel.copyFileToClipboard(file)
@@ -3101,7 +3176,7 @@ fun MainAppContent(
             onUploadToCloud = { file ->
                 when {
                     cloudAccounts.isEmpty() -> {
-                        viewModel.showSnackbar("Connect a cloud storage account first")
+                        viewModel.showSnackbar(context.getString(R.string.msg_connect_cloud_first))
                         activeToolId = "quick_cloud_storage"
                     }
                     cloudAccounts.size == 1 -> {
@@ -3122,7 +3197,7 @@ fun MainAppContent(
     uploadToCloudFileCandidate?.let { uploadFile ->
         AlertDialog(
             onDismissRequest = { uploadToCloudFileCandidate = null },
-            title = { Text("Upload \"${uploadFile.name}\" to...", fontWeight = FontWeight.Bold) },
+            title = { Text(androidx.compose.ui.res.stringResource(R.string.msg_upload_to_title, uploadFile.name), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     cloudAccounts.forEach { acc ->
@@ -3150,7 +3225,7 @@ fun MainAppContent(
             },
             confirmButton = {
                 TextButton(onClick = { uploadToCloudFileCandidate = null }) {
-                    Text("Cancel")
+                    Text(androidx.compose.ui.res.stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -3209,12 +3284,14 @@ fun MainAppContent(
                 viewModel.closeProfile()
                 activeToolId = null
                 isLauncherShortcutSession = false
+                viewModel.selectTab(2)
                 viewModel.authManager.exitGuestToLogin()
             },
             onOpenSignUp = {
                 viewModel.closeProfile()
                 activeToolId = null
                 isLauncherShortcutSession = false
+                viewModel.selectTab(2)
                 viewModel.authManager.exitGuestToLogin()
             },
             onLogout = {
@@ -3244,7 +3321,7 @@ fun MainAppContent(
             onDismissRequest = { showStoragePermissionDialog = false },
             title = {
                 Text(
-                    text = "Storage Access (${permissionStatus.mode.label})",
+                    text = androidx.compose.ui.res.stringResource(R.string.msg_storage_access_title, permissionStatus.mode.label),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -3252,7 +3329,7 @@ fun MainAppContent(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "LinkUp needs storage permission to scan internal storage and accessible SD cards recursively, index all documents, downloads, images, music and videos, and manage files.\n\nChoose 'All Files Access' for full folder access in Android Settings, 'Select Folder' to grant a specific directory, or 'Media Access' for media permissions.",
+                        text = androidx.compose.ui.res.stringResource(R.string.msg_storage_access_body),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -3262,11 +3339,11 @@ fun MainAppContent(
                             try {
                                 safFolderGrantLauncher.launch(null)
                             } catch (_: Exception) {
-                                viewModel.showSnackbar("Folder picker unavailable on this device")
+                                viewModel.showSnackbar(context.getString(R.string.msg_folder_picker_unavailable))
                             }
                         }
                     ) {
-                        Text("Select Folder (SD Card / Documents)")
+                        Text(androidx.compose.ui.res.stringResource(R.string.msg_select_folder_sd))
                     }
                 }
             },
@@ -3286,13 +3363,13 @@ fun MainAppContent(
                         }
                     }
                 ) {
-                    Text("All Files Access")
+                    Text(androidx.compose.ui.res.stringResource(R.string.msg_all_files_access))
                 }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = { showStoragePermissionDialog = false }) {
-                        Text("Cancel")
+                        Text(androidx.compose.ui.res.stringResource(R.string.action_cancel))
                     }
                     TextButton(
                         onClick = {
@@ -3309,7 +3386,7 @@ fun MainAppContent(
                             }
                         }
                     ) {
-                        Text("Media / Settings")
+                        Text(androidx.compose.ui.res.stringResource(R.string.msg_media_settings))
                     }
                 }
             }
@@ -3556,7 +3633,7 @@ fun MainAppContent(
                         androidx.activity.result.IntentSenderRequest.Builder(sender).build()
                     )
                 } catch (_: Exception) {
-                    viewModel.showSnackbar("Unable to launch Android media consent dialog.")
+                    viewModel.showSnackbar(context.getString(R.string.msg_unable_media_consent))
                 }
             },
             onDismiss = { pendingRestrictedHideItems = null }
@@ -3661,7 +3738,7 @@ fun MainAppContent(
             onSelectApp = { app ->
                 pendingOpenWithRequest = null
                 if (uri == null) {
-                    viewModel.showSnackbar("Unable to share image URI for external viewer")
+                    viewModel.showSnackbar(context.getString(R.string.msg_unable_share_external))
                 } else {
                     when (val res = com.example.util.ImageIntentHelper.launchImageWithApp(
                         context = context,
@@ -3689,9 +3766,9 @@ fun MainAppContent(
         val triggerBiometricUnlock: () -> Unit = {
             BiometricAuthHelper.authenticate(
                 context = context,
-                title = "Unlock LinkUp",
-                subtitle = "Confirm with Fingerprint or Face ID to open LinkUp",
-                negativeButtonText = "Cancel",
+                title = context.getString(R.string.applock_unlock_title),
+                subtitle = context.getString(R.string.applock_unlock_subtitle),
+                negativeButtonText = context.getString(R.string.action_cancel),
                 onSuccess = {
                     lockFeedback = null
                     viewModel.vaultManager.recordUnlock()
@@ -3701,7 +3778,7 @@ fun MainAppContent(
                     lockFeedback = err
                 },
                 onCancel = {
-                    lockFeedback = "Authentication cancelled. Use Fingerprint or Face ID to unlock."
+                    lockFeedback = context.getString(R.string.applock_cancel_error)
                 }
             )
         }
@@ -3764,10 +3841,10 @@ internal fun AppLockGateOverlay(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Text("LinkUp Locked", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+            Text(androidx.compose.ui.res.stringResource(R.string.applock_locked_title), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Verify with Fingerprint or Face ID to access LinkUp",
+                text = androidx.compose.ui.res.stringResource(R.string.applock_locked_subtitle),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -3801,7 +3878,7 @@ internal fun AppLockGateOverlay(
                 ) {
                     Icon(Icons.Default.Fingerprint, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Unlock with Fingerprint", fontWeight = FontWeight.Bold)
+                    Text(androidx.compose.ui.res.stringResource(R.string.applock_btn_fingerprint), fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -3823,7 +3900,7 @@ internal fun AppLockGateOverlay(
                 ) {
                     Icon(Icons.Default.Face, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Unlock with Face ID", fontWeight = FontWeight.Bold)
+                    Text(androidx.compose.ui.res.stringResource(R.string.applock_btn_face), fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -3842,7 +3919,7 @@ internal fun AppLockGateOverlay(
                 ) {
                     Icon(Icons.Default.Fingerprint, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Unlock with Biometrics", fontWeight = FontWeight.Bold)
+                    Text(androidx.compose.ui.res.stringResource(R.string.applock_btn_biometric), fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -3868,7 +3945,7 @@ internal fun AppLockGateOverlay(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = accentColor)
                     ) {
-                        Text("Enroll Fingerprint or Face ID", fontWeight = FontWeight.Bold)
+                        Text(androidx.compose.ui.res.stringResource(R.string.applock_btn_enroll), fontWeight = FontWeight.Bold)
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                 }

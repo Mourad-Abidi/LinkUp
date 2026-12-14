@@ -1,30 +1,32 @@
 package com.example.data.model
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.example.R
 
-enum class StorageSource(val displayName: String) {
-    LOCAL("Local Storage"),
-    SD_CARD("SD Card"),
-    USB("USB / OTG"),
-    GOOGLE_DRIVE("Google Drive"),
-    ADD_STORAGE("Add Storage")
+enum class StorageSource(val displayName: String, @param:StringRes val displayNameRes: Int) {
+    LOCAL("Local Storage", R.string.home_local_storage),
+    SD_CARD("SD Card", R.string.explore_sd_card),
+    USB("USB / OTG", R.string.files_source_usb),
+    GOOGLE_DRIVE("Google Drive", R.string.cloud_storage_title),
+    ADD_STORAGE("Add Storage", R.string.storage_source_add)
 }
 
-enum class FileCategory(val displayName: String) {
-    ALL("All Files"),
-    IMAGES("Images"),
-    VIDEOS("Videos"),
-    AUDIO("Audio"),
-    DOCUMENTS("Documents"),
-    PDF("PDF"),
-    APK("APK"),
-    ARCHIVES("Archives"),
-    APPLICATIONS("Applications"),
-    DOWNLOADS("Downloads"),
-    OTHER("Other Files"),
-    NOTES("Notes")
+enum class FileCategory(val displayName: String, @param:StringRes val displayNameRes: Int) {
+    ALL("All Files", R.string.category_all_files),
+    IMAGES("Images", R.string.search_filter_images),
+    VIDEOS("Videos", R.string.search_filter_videos),
+    AUDIO("Audio", R.string.category_audio),
+    DOCUMENTS("Documents", R.string.search_filter_documents),
+    PDF("PDF", R.string.category_pdf),
+    APK("APK", R.string.category_apk),
+    ARCHIVES("Archives", R.string.category_archives),
+    APPLICATIONS("Applications", R.string.category_applications),
+    DOWNLOADS("Downloads", R.string.home_shortcut_downloads),
+    OTHER("Other Files", R.string.category_other_files),
+    NOTES("Notes", R.string.category_notes)
 }
 
 @Immutable

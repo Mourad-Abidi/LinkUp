@@ -48,11 +48,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.FileCategory
 import com.example.data.model.FileItem
 import com.example.ui.components.GlassmorphicBadge
@@ -102,7 +104,7 @@ fun FileListScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Navigate Up",
+                        contentDescription = stringResource(R.string.files_nav_up_desc),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(20.dp)
                     )
@@ -116,7 +118,7 @@ fun FileListScreen(
                     } else currentPath
 
                     Text(
-                        text = displayPath.ifEmpty { "Root Storage" },
+                        text = displayPath.ifEmpty { stringResource(R.string.files_root_storage) },
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -133,7 +135,7 @@ fun FileListScreen(
                         dirs to nonDirs
                     }
                     GlassmorphicBadge(
-                        text = "$folderCount folders, $fileCount files",
+                        text = stringResource(R.string.files_folders_files_count, folderCount, fileCount),
                         badgeColor = primaryAccent,
                         isDark = isDark,
                         fontSize = 9.sp
@@ -146,7 +148,7 @@ fun FileListScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
-                        contentDescription = "Refresh",
+                        contentDescription = stringResource(R.string.action_refresh),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
@@ -164,20 +166,20 @@ fun FileListScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
                             imageVector = Icons.Default.FolderOpen,
-                            contentDescription = "Empty Directory",
+                            contentDescription = stringResource(R.string.files_empty_directory_desc),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                             modifier = Modifier.size(64.dp)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "This folder is empty",
+                            text = stringResource(R.string.files_folder_empty),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "No files or subdirectories found in current path",
+                            text = stringResource(R.string.files_no_subdirs),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
@@ -298,7 +300,7 @@ fun FileFolderGridItem(
 
                 // Glassmorphic label / badge (70% transparent in light mode)
                 GlassmorphicBadge(
-                    text = if (item.isDirectory) "Folder" else item.formattedSize,
+                    text = if (item.isDirectory) stringResource(R.string.files_folder_badge) else item.formattedSize,
                     badgeColor = iconColor,
                     isDark = isDark,
                     fontSize = 9.sp

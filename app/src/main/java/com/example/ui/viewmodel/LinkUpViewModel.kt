@@ -125,6 +125,9 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     private val noteDao = database.noteDao()
     val noteRepository = NoteRepository(noteDao)
     val taskRepository = com.example.data.local.TaskRepository.getInstance(application)
+    val installedAppsRepository = com.example.data.local.InstalledAppsRepository.getInstance(application)
+    val installedApps: StateFlow<List<com.example.data.model.InstalledAppInfo>> = installedAppsRepository.apps
+    val isLoadingInstalledApps: StateFlow<Boolean> = installedAppsRepository.isLoading
     val secureVaultRepository = SecureVaultRepository(database.secureVaultDao())
     val musicController: MusicPlayerController = MusicPlaybackHolder.getController(application)
     val musicState: StateFlow<MusicUiState> = musicController.state
@@ -524,6 +527,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
     private var activeScanJob: Job? = null
     private var mediaObserverDebounceJob: Job? = null
+    private var downloadsLoadJob: Job? = null
 
     private val mediaStoreObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) {
@@ -695,7 +699,8 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     private fun scheduleDebouncedRescan() {
         mediaObserverDebounceJob?.cancel()
         mediaObserverDebounceJob = viewModelScope.launch {
-            delay(1500L)
+            delay(800L)
+            refreshDownloadsDirectory()
             triggerFullStorageScan(quiet = true, force = true)
         }
     }
@@ -854,6 +859,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         refreshPermissionStatus()
         refreshStorageDevices()
         loadDirectory(_currentPath.value)
+        refreshDownloadsDirectory()
         if (withinCooldown) {
             return
         }
@@ -876,6 +882,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         refreshStorageDevices()
         refreshCacheSize()
         loadDirectory(_currentPath.value)
+        refreshDownloadsDirectory()
         viewModelScope.launch(Dispatchers.IO) {
             favoriteRepository.reconcileAndMigrateLegacyFavorites()
         }
@@ -891,6 +898,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         refreshPermissionStatus()
         refreshStorageDevices()
         refreshCacheSize()
+        refreshDownloadsDirectory()
         galleryController.refresh(showIndicator = true)
         videoController.refreshLibrary(showLoading = true)
         musicController.refreshLibrary(showLoading = true)
@@ -977,6 +985,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
             settingsRepository.setShowHiddenFiles(next)
         }
         loadDirectory(_currentPath.value)
+        refreshDownloadsDirectory()
         refreshRecentFiles()
         showSnackbar(if (next) "Showing hidden files & folders" else "Hidden files excluded from browser")
     }
@@ -1023,27 +1032,13 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
             downloadsRootPath
         }
         _downloadsCurrentPath.value = safePath
-        viewModelScope.launch {
-            val loaded = withContext(Dispatchers.IO) {
-                val dir = File(safePath)
-                if (!dir.exists() || !dir.isDirectory || !dir.canRead()) {
-                    emptyList()
-                } else {
-                    dir.listFiles()
-                        ?.filter {
-                            it.name != ".linkup_trash" &&
-                                it.name != ".linkup_hidden" &&
-                                !hiddenRepository.isPathHidden(it.absolutePath) &&
-                                (_showHiddenFiles.value || !it.name.startsWith("."))
-                        }
-                        ?.map { repository.mapToFileItem(it) }
-                        ?.sortedWith(
-                            compareByDescending<FileItem> { it.isDirectory }
-                                .thenByDescending { it.modifiedTime }
-                        )
-                        ?: emptyList()
-                }
-            }
+        downloadsLoadJob?.cancel()
+        downloadsLoadJob = viewModelScope.launch {
+            val loaded = repository.loadRealDownloadsFeed(
+                targetPath = safePath,
+                rootPath = downloadsRootPath,
+                includeHidden = _showHiddenFiles.value
+            )
             _downloadsItems.value = loaded
         }
     }
@@ -3434,54 +3429,6 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         restoreSelectedTrashItems(trashItems.value)
     }
 
-    // Quick Access Downloads action
-    fun createSampleDownloadFile(name: String, format: String = "txt") {
-        val base = name.substringBeforeLast('.')
-        val ext = if (name.contains('.')) name.substringAfterLast('.').lowercase() else format
-        val fileName = "$base.$ext"
-        val targetDir = LinkupStorageManager.getSubfolder(
-            getApplication(),
-            LinkupFolderCategory.DOWNLOADED
-        )
-        viewModelScope.launch {
-            if (ext == "pdf") {
-                val outPdf = LinkupStorageManager.resolveUniqueFile(targetDir, fileName, "pdf")
-                val res = pdfEngine.textToPdf(
-                    title = base,
-                    bodyText = "LinkUp Storage Report\nGenerated: ${java.util.Date()}\nTotal Indexed Items: ${indexedFiles.value.size}",
-                    outputFile = outPdf
-                )
-                if (res is com.example.data.processing.ToolResult.Success) {
-                    LinkupStorageManager.notifyFileCreated(getApplication(), outPdf, repository)
-                    loadDirectory(_currentPath.value)
-                    refreshRecentFiles()
-                    val rel = LinkupStorageManager.formatReadableLocation(getApplication(), outPdf)
-                    postAppNotification("TRANSFER", "Saved to Linkup", "Created ${outPdf.name} in $rel")
-                    showSnackbar("Saved to $rel")
-                } else {
-                    showSnackbar("Could not write $fileName to ${targetDir.name}")
-                }
-            } else {
-                val outTxt = LinkupStorageManager.resolveUniqueFile(targetDir, fileName, ext)
-                val ok = repository.createFile(
-                    targetDir.absolutePath,
-                    outTxt.name,
-                    "LinkUp Storage Summary\nCreated: ${java.util.Date()}\nIndexed items: ${indexedFiles.value.size}\n"
-                )
-                if (ok) {
-                    LinkupStorageManager.notifyMediaScanner(getApplication(), outTxt)
-                    loadDirectory(_currentPath.value)
-                    refreshRecentFiles()
-                    val rel = LinkupStorageManager.formatReadableLocation(getApplication(), outTxt)
-                    postAppNotification("TRANSFER", "Saved to Linkup", "Created ${outTxt.name} in $rel")
-                    showSnackbar("Saved to $rel")
-                } else {
-                    showSnackbar("Could not write to ${targetDir.name}")
-                }
-            }
-        }
-    }
-
     fun clearDownloadsCache() {
         cleanJunkCache()
     }
@@ -3513,8 +3460,18 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setLanguageTag(tag: String) {
+        val normalized = LocaleHelper.normalizeLanguageTag(tag)
+        LocaleHelper.persistLanguageTagSync(getApplication(), normalized)
         viewModelScope.launch {
-            settingsRepository.setLanguageTag(tag)
+            settingsRepository.setLanguageTag(normalized)
+            val localizedApp = LocaleHelper.withPersistedLocale(getApplication())
+            com.example.shortcuts.LinkUpShortcutManager.registerDynamicShortcuts(localizedApp)
+            com.example.widget.TasksWidgetUpdater.refreshAllWidgetsAsync(getApplication())
+            com.example.widget.LinkUpHomeWidgetUpdater.refreshAllWidgetsAsync(getApplication())
+            com.example.widget.MusicWidgetUpdater.updateAllWidgets(
+                getApplication(),
+                musicController.state.value
+            )
         }
     }
 
@@ -3858,6 +3815,12 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
             settingsRepository.resetAllPreferences()
             StorageScanWorker.schedulePeriodicScan(getApplication())
             showSnackbar("All preferences restored to defaults")
+        }
+    }
+
+    fun refreshInstalledApps(forceReload: Boolean = false) {
+        viewModelScope.launch {
+            installedAppsRepository.refreshApps(forceReload)
         }
     }
 

@@ -45,10 +45,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.FileItem
 import com.example.ui.theme.DarkPrimaryBackground
 import com.example.util.AppFormatting
@@ -186,7 +188,9 @@ fun FileItemRow(
             ) {
                 Icon(
                     imageVector = if (item.isFavorite) Icons.Default.Star else Icons.Outlined.StarBorder,
-                    contentDescription = if (item.isFavorite) "Remove from Favorites" else "Add to Favorites",
+                    contentDescription = stringResource(
+                        if (item.isFavorite) R.string.favorites_remove else R.string.documents_reader_menu_add_favorite
+                    ),
                     tint = if (item.isFavorite) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                     modifier = Modifier.size(20.dp)
                 )
@@ -200,7 +204,7 @@ fun FileItemRow(
             ) {
                 Icon(
                     imageVector = Icons.Default.MoreVert,
-                    contentDescription = "Options for ${item.name}",
+                    contentDescription = stringResource(R.string.documents_options_for_desc, item.name),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
                 )
@@ -265,7 +269,7 @@ fun FileItemGrid(
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
-                        contentDescription = "Options",
+                        contentDescription = stringResource(R.string.comp_options_desc),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
                     )

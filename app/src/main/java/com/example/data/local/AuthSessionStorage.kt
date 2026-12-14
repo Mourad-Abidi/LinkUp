@@ -107,7 +107,7 @@ class AuthSessionStorage(context: Context) {
     fun isIntroCompleted(): Boolean = prefs.getBoolean(KEY_INTRO_COMPLETED, false)
 
     fun setIntroCompleted(completed: Boolean) {
-        prefs.edit().putBoolean(KEY_INTRO_COMPLETED, completed).apply()
+        prefs.edit().putBoolean(KEY_INTRO_COMPLETED, completed).commit()
     }
 
     companion object {

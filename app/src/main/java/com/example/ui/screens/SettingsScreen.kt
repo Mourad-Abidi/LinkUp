@@ -185,8 +185,8 @@ fun SettingsScreen(
     val primaryAccent = LocalAppPreferences.current.accentColor
     val currentUser = authManager?.currentUser?.collectAsState()?.value
 
-    val displayFullName = currentUser?.fullName ?: "Guest User"
-    val displayUsername = currentUser?.let { "@${it.username}" } ?: "Tap to sign in"
+    val displayFullName = currentUser?.fullName ?: stringResource(R.string.settings_guest_user)
+    val displayUsername = currentUser?.let { "@${it.username}" } ?: stringResource(R.string.settings_tap_sign_in)
     val avatarInitials = remember(currentUser?.fullName) {
         currentUser?.fullName?.trim()
             ?.split(" ")
@@ -417,7 +417,7 @@ fun SettingsScreen(
                     Triple(
                         Triple(
                             stringResource(R.string.settings_row_about),
-                            "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}), changelog, legal",
+                            stringResource(R.string.settings_row_about_desc, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                             Icons.Default.Info
                         ),
                         Color(0xFF64748B) to "setting_row_about",
@@ -428,7 +428,7 @@ fun SettingsScreen(
                     UnifiedSearchMatcher.matchesAnyField(externalSearchQuery, info.first, info.second)
                 }
                 val isSignedIn = currentUser != null
-                val authLabel = if (isSignedIn) stringResource(R.string.settings_logout) else "Sign In"
+                val authLabel = if (isSignedIn) stringResource(R.string.settings_logout) else stringResource(R.string.settings_sign_in)
                 val matchesAuth = !isSearching || UnifiedSearchMatcher.matchesQuery(authLabel, externalSearchQuery)
 
                 LazyColumn(
@@ -521,7 +521,7 @@ fun SettingsScreen(
 
                                     Icon(
                                         imageVector = Icons.Default.ChevronRight,
-                                        contentDescription = "Profile Details",
+                                        contentDescription = stringResource(R.string.settings_profile_details_desc),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -648,7 +648,7 @@ fun SettingsScreen(
                         coroutineScope.launch {
                             authManager?.logout()
                             onLogout()
-                            onShowMessage("Logged out of LinkUp")
+                            onShowMessage(context.getString(R.string.settings_logged_out_msg))
                         }
                     },
                     modifier = Modifier.testTag("confirm_logout_button")

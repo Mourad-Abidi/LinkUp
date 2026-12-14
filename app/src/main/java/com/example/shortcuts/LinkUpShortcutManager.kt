@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
@@ -13,6 +14,7 @@ import androidx.core.graphics.drawable.IconCompat
 import com.example.BuildConfig
 import com.example.MainActivity
 import com.example.R
+import com.example.util.LocaleHelper
 
 data class LinkUpShortcutSpec(
     val id: String,
@@ -23,7 +25,10 @@ data class LinkUpShortcutSpec(
     @param:DrawableRes val iconResId: Int,
     val accentColor: Color,
     val requestCode: Int,
-    val aliasClassName: String
+    val aliasClassName: String,
+    @param:StringRes val shortLabelRes: Int = 0,
+    @param:StringRes val longLabelRes: Int = 0,
+    @param:StringRes val descriptionRes: Int = 0
 )
 
 sealed interface ShortcutPinRequestResult {
@@ -49,7 +54,10 @@ object LinkUpShortcutManager {
             iconResId = R.drawable.ic_shortcut_music,
             accentColor = Color(0xFFF97316),
             requestCode = 4101,
-            aliasClassName = "com.example.shortcuts.MusicLauncherShortcut"
+            aliasClassName = "com.example.shortcuts.MusicLauncherShortcut",
+            shortLabelRes = R.string.shortcut_music_short,
+            longLabelRes = R.string.shortcut_music_long,
+            descriptionRes = R.string.shortcut_music_desc
         ),
         LinkUpShortcutSpec(
             id = "shortcut_videos",
@@ -60,7 +68,10 @@ object LinkUpShortcutManager {
             iconResId = R.drawable.ic_shortcut_videos,
             accentColor = Color(0xFFEC4899),
             requestCode = 4102,
-            aliasClassName = "com.example.shortcuts.VideosLauncherShortcut"
+            aliasClassName = "com.example.shortcuts.VideosLauncherShortcut",
+            shortLabelRes = R.string.shortcut_videos_short,
+            longLabelRes = R.string.shortcut_videos_long,
+            descriptionRes = R.string.shortcut_videos_desc
         ),
         LinkUpShortcutSpec(
             id = "shortcut_images",
@@ -71,7 +82,10 @@ object LinkUpShortcutManager {
             iconResId = R.drawable.ic_shortcut_images,
             accentColor = Color(0xFF8B5CF6),
             requestCode = 4103,
-            aliasClassName = "com.example.shortcuts.ImagesLauncherShortcut"
+            aliasClassName = "com.example.shortcuts.ImagesLauncherShortcut",
+            shortLabelRes = R.string.shortcut_images_short,
+            longLabelRes = R.string.shortcut_images_long,
+            descriptionRes = R.string.shortcut_images_desc
         ),
         LinkUpShortcutSpec(
             id = "shortcut_documents",
@@ -82,7 +96,10 @@ object LinkUpShortcutManager {
             iconResId = R.drawable.ic_shortcut_documents,
             accentColor = Color(0xFF0284C7),
             requestCode = 4104,
-            aliasClassName = "com.example.shortcuts.DocumentsLauncherShortcut"
+            aliasClassName = "com.example.shortcuts.DocumentsLauncherShortcut",
+            shortLabelRes = R.string.shortcut_documents_short,
+            longLabelRes = R.string.shortcut_documents_long,
+            descriptionRes = R.string.shortcut_documents_desc
         ),
         LinkUpShortcutSpec(
             id = "shortcut_downloads",
@@ -93,7 +110,10 @@ object LinkUpShortcutManager {
             iconResId = R.drawable.ic_shortcut_downloads,
             accentColor = Color(0xFF10B981),
             requestCode = 4105,
-            aliasClassName = "com.example.shortcuts.DownloadsLauncherShortcut"
+            aliasClassName = "com.example.shortcuts.DownloadsLauncherShortcut",
+            shortLabelRes = R.string.shortcut_downloads_short,
+            longLabelRes = R.string.shortcut_downloads_long,
+            descriptionRes = R.string.shortcut_downloads_desc
         ),
         LinkUpShortcutSpec(
             id = "shortcut_favorites",
@@ -104,7 +124,10 @@ object LinkUpShortcutManager {
             iconResId = R.drawable.ic_shortcut_favorites,
             accentColor = Color(0xFFF59E0B),
             requestCode = 4106,
-            aliasClassName = "com.example.shortcuts.FavoritesLauncherShortcut"
+            aliasClassName = "com.example.shortcuts.FavoritesLauncherShortcut",
+            shortLabelRes = R.string.shortcut_favorites_short,
+            longLabelRes = R.string.shortcut_favorites_long,
+            descriptionRes = R.string.shortcut_favorites_desc
         ),
         LinkUpShortcutSpec(
             id = "shortcut_cloud_storage",
@@ -115,7 +138,10 @@ object LinkUpShortcutManager {
             iconResId = R.drawable.ic_shortcut_cloud_storage,
             accentColor = Color(0xFF06B6D4),
             requestCode = 4107,
-            aliasClassName = "com.example.shortcuts.CloudStorageLauncherShortcut"
+            aliasClassName = "com.example.shortcuts.CloudStorageLauncherShortcut",
+            shortLabelRes = R.string.shortcut_cloud_storage_short,
+            longLabelRes = R.string.shortcut_cloud_storage_long,
+            descriptionRes = R.string.shortcut_cloud_storage_desc
         )
     )
 
@@ -181,22 +207,27 @@ object LinkUpShortcutManager {
         }
     }
 
-    fun buildShortcutInfo(context: Context, spec: LinkUpShortcutSpec): ShortcutInfoCompat =
-        ShortcutInfoCompat.Builder(context, spec.id)
-            .setShortLabel(spec.shortLabel)
-            .setLongLabel(spec.longLabel)
-            .setIcon(IconCompat.createWithResource(context, spec.iconResId))
-            .setIntent(createShortcutIntent(context, spec))
+    fun buildShortcutInfo(context: Context, spec: LinkUpShortcutSpec): ShortcutInfoCompat {
+        val localized = LocaleHelper.withPersistedLocale(context)
+        val shortLabel = if (spec.shortLabelRes != 0) localized.getString(spec.shortLabelRes) else spec.shortLabel
+        val longLabel = if (spec.longLabelRes != 0) localized.getString(spec.longLabelRes) else spec.longLabel
+        return ShortcutInfoCompat.Builder(localized, spec.id)
+            .setShortLabel(shortLabel)
+            .setLongLabel(longLabel)
+            .setIcon(IconCompat.createWithResource(localized, spec.iconResId))
+            .setIntent(createShortcutIntent(localized, spec))
             .build()
+    }
 
     fun registerDynamicShortcuts(context: Context) {
         try {
-            val maxAllowed = ShortcutManagerCompat.getMaxShortcutCountPerActivity(context)
+            val localized = LocaleHelper.withPersistedLocale(context)
+            val maxAllowed = ShortcutManagerCompat.getMaxShortcutCountPerActivity(localized)
                 .takeIf { it > 0 } ?: 4
             val dynamicList = shortcuts.take(maxAllowed).map { spec ->
-                buildShortcutInfo(context, spec)
+                buildShortcutInfo(localized, spec)
             }
-            ShortcutManagerCompat.setDynamicShortcuts(context, dynamicList)
+            ShortcutManagerCompat.setDynamicShortcuts(localized, dynamicList)
         } catch (_: Throwable) {
             // Some launchers/environments restrict dynamic shortcuts cleanly
         }
@@ -222,25 +253,31 @@ object LinkUpShortcutManager {
         context: Context,
         spec: LinkUpShortcutSpec
     ): ShortcutPinRequestResult {
-        if (!isRequestPinShortcutSupported(context)) {
+        val localized = LocaleHelper.withPersistedLocale(context)
+        if (!isRequestPinShortcutSupported(localized)) {
             return ShortcutPinRequestResult.UnsupportedLauncher(spec)
         }
+        val localizedShortLabel = if (spec.shortLabelRes != 0) {
+            localized.getString(spec.shortLabelRes)
+        } else {
+            spec.shortLabel
+        }
         return try {
-            val shortcutInfo = buildShortcutInfo(context, spec)
-            val callbackIntent = Intent(context, PinnedShortcutReceiver::class.java).apply {
+            val shortcutInfo = buildShortcutInfo(localized, spec)
+            val callbackIntent = Intent(localized, PinnedShortcutReceiver::class.java).apply {
                 putExtra(EXTRA_PINNED_SHORTCUT_ID, spec.id)
-                putExtra(EXTRA_PINNED_SHORTCUT_LABEL, spec.shortLabel)
+                putExtra(EXTRA_PINNED_SHORTCUT_LABEL, localizedShortLabel)
             }
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
             val successCallback = PendingIntent.getBroadcast(
-                context,
+                localized,
                 spec.requestCode,
                 callbackIntent,
                 flags
             )
             val launched = ShortcutManagerCompat.requestPinShortcut(
-                context,
+                localized,
                 shortcutInfo,
                 successCallback.intentSender
             )
@@ -249,13 +286,13 @@ object LinkUpShortcutManager {
             } else {
                 ShortcutPinRequestResult.Failed(
                     spec = spec,
-                    reason = "Your launcher declined the pin shortcut request."
+                    reason = localized.getString(R.string.shortcut_pin_declined)
                 )
             }
         } catch (e: Exception) {
             ShortcutPinRequestResult.Failed(
                 spec = spec,
-                reason = e.localizedMessage ?: "Unable to request shortcut pinning."
+                reason = e.localizedMessage ?: localized.getString(R.string.shortcut_pin_unable)
             )
         }
     }

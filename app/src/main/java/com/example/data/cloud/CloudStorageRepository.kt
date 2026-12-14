@@ -338,7 +338,14 @@ class CloudStorageRepository(
         forceRefresh: Boolean = false
     ): CloudOperationResult<List<CloudFileItem>> = withContext(Dispatchers.IO) {
         val key = folderCacheKey(accountId, folderIdOrPath)
-        if (!forceRefresh) {
+        val currentAccount = accountStore.getSnapshot().firstOrNull { it.id == accountId }
+        val currentTokens = tokenVault.getTokens(accountId)
+        val canUseCache = !forceRefresh &&
+            currentAccount?.status == CloudConnectionStatus.CONNECTED &&
+            isOnline() &&
+            currentTokens != null &&
+            !currentTokens.isExpired()
+        if (canUseCache) {
             val cached = folderCache[key]
             if (cached != null && (System.currentTimeMillis() - cached.cachedAtMs) <= folderCacheTtlMs) {
                 val annotated = cached.items.map { item ->
@@ -557,8 +564,11 @@ class CloudStorageRepository(
     ): CloudOperationResult<CloudTokenBundle> {
         if (tokens.authMode == CloudTokenBundle.AUTH_MODE_GOOGLE_PLAY && tokens.refreshToken.isBlank()) {
             val emailHint = account.emailOrUsername.ifBlank { tokens.loginUser }
-            val newToken = silentGoogleTokenRefresher?.invoke(emailHint)
-                ?: requestSilentGooglePlayAccessToken(emailHint)
+            val newToken = if (silentGoogleTokenRefresher != null) {
+                silentGoogleTokenRefresher.invoke(emailHint)
+            } else {
+                requestSilentGooglePlayAccessToken(emailHint)
+            }
             return if (!newToken.isNullOrBlank()) {
                 CloudOperationResult.Success(
                     tokens.copy(

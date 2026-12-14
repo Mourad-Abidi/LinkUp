@@ -74,6 +74,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,6 +85,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import com.example.R
 import com.example.data.model.FileItem
 import com.example.data.processing.AudioMetadataInfo
 import com.example.data.processing.ImageMetadataInfo
@@ -191,8 +193,8 @@ fun VideoPlayerPage(
     }
 
     ToolPageLayout(
-        title = "Video Player",
-        subtitle = currentVideo?.name ?: "No video files selected",
+        title = stringResource(R.string.media_video_player_title),
+        subtitle = currentVideo?.name ?: stringResource(R.string.media_no_video_selected),
         icon = Icons.Default.VideoLibrary,
         iconBg = Color(0xFF8B5CF6),
         onBack = onBack,
@@ -204,7 +206,7 @@ fun VideoPlayerPage(
                         is ShareActionResult.Failure -> onShowMessage(res.error)
                     }
                 }) {
-                    Icon(Icons.Default.Share, contentDescription = "Share Video", tint = primaryAccent)
+                    Icon(Icons.Default.Share, contentDescription = stringResource(R.string.media_share_video_desc), tint = primaryAccent)
                 }
             }
         },
@@ -237,7 +239,7 @@ fun VideoPlayerPage(
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        Text("No video files indexed in storage.", color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
+                        Text(stringResource(R.string.media_no_videos_indexed), color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
                     }
                 }
             }
@@ -301,13 +303,13 @@ fun VideoPlayerPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             IconButton(onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)) }) {
-                                Icon(Icons.Default.Replay10, contentDescription = "Rewind 10s")
+                                Icon(Icons.Default.Replay10, contentDescription = stringResource(R.string.media_rewind_10s_desc))
                             }
                             IconButton(onClick = {
                                 val idx = realVideos.indexOfFirst { it.path == currentVideo?.path }
                                 if (idx > 0) currentVideo = realVideos[idx - 1]
                             }) {
-                                Icon(Icons.Default.SkipPrevious, contentDescription = "Previous Video")
+                                Icon(Icons.Default.SkipPrevious, contentDescription = stringResource(R.string.media_prev_video_desc))
                             }
                             IconButton(
                                 onClick = {
@@ -321,7 +323,7 @@ fun VideoPlayerPage(
                             ) {
                                 Icon(
                                     imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                    contentDescription = "Play/Pause",
+                                    contentDescription = stringResource(R.string.common_play_pause),
                                     tint = Color.White,
                                     modifier = Modifier.size(28.dp)
                                 )
@@ -330,10 +332,10 @@ fun VideoPlayerPage(
                                 val idx = realVideos.indexOfFirst { it.path == currentVideo?.path }
                                 if (idx >= 0 && idx < realVideos.size - 1) currentVideo = realVideos[idx + 1]
                             }) {
-                                Icon(Icons.Default.SkipNext, contentDescription = "Next Video")
+                                Icon(Icons.Default.SkipNext, contentDescription = stringResource(R.string.media_next_video_desc))
                             }
                             IconButton(onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L) }) {
-                                Icon(Icons.Default.FastForward, contentDescription = "Forward 10s")
+                                Icon(Icons.Default.FastForward, contentDescription = stringResource(R.string.media_forward_10s_desc))
                             }
                         }
                     }
@@ -347,10 +349,10 @@ fun VideoPlayerPage(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(16.dp), tint = primaryAccent)
-                    Text("Speed:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.common_speed_label), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { speed ->
                         GlassmorphicLabel(
-                            text = "${speed}x",
+                            text = stringResource(R.string.common_speed_fmt, speed.toString()),
                             isSelected = playbackSpeed == speed,
                             accentColor = primaryAccent,
                             shape = RoundedCornerShape(8.dp),
@@ -367,12 +369,12 @@ fun VideoPlayerPage(
             }
 
             item {
-                Text("Playlist (${realVideos.size} Videos)", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.media_playlist_videos_fmt, realVideos.size), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
 
             if (realVideos.isEmpty()) {
                 item {
-                    Text("No video files detected in indexed storage.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.media_no_videos_detected), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 items(realVideos, key = { it.path }) { vid ->
@@ -400,7 +402,7 @@ fun VideoPlayerPage(
                                 Text(vid.formattedSize, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (isSelected) {
-                                Text(if (isPlaying) "Playing" else "Loaded", fontSize = 11.sp, color = primaryAccent, fontWeight = FontWeight.Bold)
+                                Text(stringResource(if (isPlaying) R.string.status_playing else R.string.status_loaded), fontSize = 11.sp, color = primaryAccent, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -481,8 +483,8 @@ fun MusicPlayerPage(
     }
 
     ToolPageLayout(
-        title = "Music Player",
-        subtitle = audioInfo?.title ?: currentTrack?.name ?: "No audio tracks",
+        title = stringResource(R.string.media_music_player_title),
+        subtitle = audioInfo?.title ?: currentTrack?.name ?: stringResource(R.string.media_no_audio_tracks),
         icon = Icons.Default.MusicNote,
         iconBg = Color(0xFFEC4899),
         onBack = onBack,
@@ -494,7 +496,7 @@ fun MusicPlayerPage(
                         is ShareActionResult.Failure -> onShowMessage(res.error)
                     }
                 }) {
-                    Icon(Icons.Default.Share, contentDescription = "Share Audio", tint = primaryAccent)
+                    Icon(Icons.Default.Share, contentDescription = stringResource(R.string.media_share_audio_desc), tint = primaryAccent)
                 }
             }
         },
@@ -540,7 +542,7 @@ fun MusicPlayerPage(
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = audioInfo?.title ?: currentTrack?.name ?: "No Audio Track Loaded",
+                            text = audioInfo?.title ?: currentTrack?.name ?: stringResource(R.string.media_no_audio_loaded),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
@@ -596,13 +598,13 @@ fun MusicPlayerPage(
                                 isShuffle = !isShuffle
                                 exoPlayer.shuffleModeEnabled = isShuffle
                             }) {
-                                Icon(Icons.Default.Shuffle, contentDescription = "Shuffle", tint = if (isShuffle) primaryAccent else Color.Gray)
+                                Icon(Icons.Default.Shuffle, contentDescription = stringResource(R.string.media_shuffle_desc), tint = if (isShuffle) primaryAccent else Color.Gray)
                             }
                             IconButton(onClick = {
                                 val idx = realTracks.indexOfFirst { it.path == currentTrack?.path }
                                 if (idx > 0) currentTrack = realTracks[idx - 1]
                             }) {
-                                Icon(Icons.Default.SkipPrevious, contentDescription = "Previous")
+                                Icon(Icons.Default.SkipPrevious, contentDescription = stringResource(R.string.common_previous))
                             }
                             IconButton(
                                 onClick = {
@@ -616,7 +618,7 @@ fun MusicPlayerPage(
                             ) {
                                 Icon(
                                     imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                    contentDescription = "Play/Pause",
+                                    contentDescription = stringResource(R.string.common_play_pause),
                                     tint = Color.White,
                                     modifier = Modifier.size(30.dp)
                                 )
@@ -629,13 +631,13 @@ fun MusicPlayerPage(
                                     currentTrack = realTracks[idx + 1]
                                 }
                             }) {
-                                Icon(Icons.Default.SkipNext, contentDescription = "Next")
+                                Icon(Icons.Default.SkipNext, contentDescription = stringResource(R.string.action_next))
                             }
                             IconButton(onClick = {
                                 isRepeat = !isRepeat
                                 exoPlayer.repeatMode = if (isRepeat) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
                             }) {
-                                Icon(Icons.Default.Repeat, contentDescription = "Repeat", tint = if (isRepeat) primaryAccent else Color.Gray)
+                                Icon(Icons.Default.Repeat, contentDescription = stringResource(R.string.media_repeat_desc), tint = if (isRepeat) primaryAccent else Color.Gray)
                             }
                         }
                     }
@@ -643,12 +645,12 @@ fun MusicPlayerPage(
             }
 
             item {
-                Text("Playlist (${realTracks.size} Tracks)", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.media_playlist_tracks_fmt, realTracks.size), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
 
             if (realTracks.isEmpty()) {
                 item {
-                    Text("No audio files detected in indexed storage.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.media_no_audio_detected), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 items(realTracks, key = { it.path }) { track ->
@@ -676,7 +678,7 @@ fun MusicPlayerPage(
                                 Text(track.formattedSize, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (isSelected) {
-                                Text(if (isPlaying) "Now Playing" else "Loaded", fontSize = 11.sp, color = primaryAccent, fontWeight = FontWeight.Bold)
+                                Text(stringResource(if (isPlaying) R.string.status_now_playing else R.string.status_loaded), fontSize = 11.sp, color = primaryAccent, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -726,9 +728,16 @@ fun GalleryPage(
         }
     }
 
+    val filterOptions = listOf(
+        "All" to R.string.common_all,
+        "Photos" to R.string.gallery_tab_photos,
+        "Screenshots" to R.string.media_filter_screenshots,
+        "Edited" to R.string.media_filter_edited
+    )
+
     ToolPageLayout(
-        title = "Media Gallery",
-        subtitle = "${filteredImages.size} Images indexed",
+        title = stringResource(R.string.media_gallery_title),
+        subtitle = stringResource(R.string.media_images_indexed_fmt, filteredImages.size),
         icon = Icons.Default.Image,
         iconBg = Color(0xFF10B981),
         onBack = onBack,
@@ -739,16 +748,16 @@ fun GalleryPage(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(listOf("All", "Photos", "Screenshots", "Edited")) { cat ->
+                items(filterOptions) { (catKey, labelRes) ->
                     GlassmorphicLabel(
-                        text = cat,
-                        isSelected = filterType == cat,
+                        text = stringResource(labelRes),
+                        isSelected = filterType == catKey,
                         accentColor = primaryAccent,
                         shape = RoundedCornerShape(8.dp),
                         fontSize = 11.sp,
                         horizontalPadding = 10.dp,
                         verticalPadding = 4.dp,
-                        onClick = { filterType = cat }
+                        onClick = { filterType = catKey }
                     )
                 }
             }
@@ -793,13 +802,13 @@ fun GalleryPage(
                         ) {
                             Row {
                                 IconButton(onClick = { rotation = (rotation + 90f) % 360f }) {
-                                    Icon(Icons.Default.RotateRight, contentDescription = "Rotate Preview")
+                                    Icon(Icons.Default.RotateRight, contentDescription = stringResource(R.string.media_rotate_preview_desc))
                                 }
                                 IconButton(onClick = {
                                     onShare(img)
                                     ShareHelper.shareFiles(context, listOf(img))
                                 }) {
-                                    Icon(Icons.Default.Share, contentDescription = "Share")
+                                    Icon(Icons.Default.Share, contentDescription = stringResource(R.string.file_action_share))
                                 }
                             }
 
@@ -807,18 +816,21 @@ fun GalleryPage(
                                 onDelete(img)
                                 selectedImage = filteredImages.firstOrNull { it.path != img.path }
                             }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFEF4444))
+                                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete), tint = Color(0xFFEF4444))
                             }
                         }
                     }
                 }
             }
 
-            Text("Gallery Items (${filteredImages.size})", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.media_gallery_items_fmt, filteredImages.size), fontSize = 13.sp, fontWeight = FontWeight.Bold)
 
             if (filteredImages.isEmpty()) {
+                val activeFilterLabel = stringResource(
+                    filterOptions.firstOrNull { it.first == filterType }?.second ?: R.string.common_all
+                )
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No images found for filter \"$filterType\".", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.media_no_images_for_filter_fmt, activeFilterLabel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 LazyVerticalGrid(
@@ -914,8 +926,8 @@ fun VideoLecturePage(
     }
 
     ToolPageLayout(
-        title = "Video Lecture",
-        subtitle = currentVideo?.name ?: "Select a video file for timestamped notes",
+        title = stringResource(R.string.media_video_lecture_title),
+        subtitle = currentVideo?.name ?: stringResource(R.string.media_video_lecture_subtitle),
         icon = Icons.Default.Bookmark,
         iconBg = Color(0xFF0284C7),
         onBack = onBack,
@@ -963,7 +975,7 @@ fun VideoLecturePage(
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        Text("No video files found in storage.", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+                        Text(stringResource(R.string.media_no_video_storage), color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
                     }
                 }
             }
@@ -974,10 +986,10 @@ fun VideoLecturePage(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Speed:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.common_speed_label), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     listOf(1.0f, 1.25f, 1.5f, 1.75f, 2.0f).forEach { s ->
                         GlassmorphicLabel(
-                            text = "${s}x",
+                            text = stringResource(R.string.common_speed_fmt, s.toString()),
                             isSelected = speed == s,
                             accentColor = primaryAccent,
                             shape = RoundedCornerShape(8.dp),
@@ -998,7 +1010,7 @@ fun VideoLecturePage(
                     OutlinedTextField(
                         value = noteText,
                         onValueChange = { noteText = it },
-                        placeholder = { Text("Note at ${formatDurationMs(currentPosMs)}...", fontSize = 12.sp) },
+                        placeholder = { Text(stringResource(R.string.media_note_at_hint_fmt, formatDurationMs(currentPosMs)), fontSize = 12.sp) },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp)
@@ -1021,7 +1033,7 @@ fun VideoLecturePage(
                         colors = ButtonDefaults.buttonColors(containerColor = primaryAccent),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(Icons.Default.NoteAdd, contentDescription = "Add Bookmark")
+                        Icon(Icons.Default.NoteAdd, contentDescription = stringResource(R.string.media_add_bookmark_desc))
                     }
                 }
             }
@@ -1032,13 +1044,14 @@ fun VideoLecturePage(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Study Bookmarks (${notesList.size})", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.media_study_bookmarks_fmt, notesList.size), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     if (notesList.isNotEmpty() && onExportNotes != null) {
                         OutlinedButton(onClick = {
                             scope.launch {
                                 val baseName = currentVideo?.let { File(it.path).nameWithoutExtension } ?: "Lecture"
+                                val sessionName = currentVideo?.name ?: context.getString(R.string.media_session_fallback)
                                 val body = buildString {
-                                    appendLine("Study Notes — ${currentVideo?.name ?: "Session"}")
+                                    appendLine(context.getString(R.string.media_study_notes_header_fmt, sessionName))
                                     appendLine()
                                     notesList.forEach { n -> appendLine("[${n.label}] ${n.text}") }
                                 }
@@ -1058,7 +1071,7 @@ fun VideoLecturePage(
                         }) {
                             Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Export TXT", fontSize = 11.sp)
+                            Text(stringResource(R.string.media_export_txt), fontSize = 11.sp)
                         }
                     }
                 }
@@ -1071,7 +1084,7 @@ fun VideoLecturePage(
             if (notesList.isEmpty()) {
                 item {
                     Text(
-                        "Tap the add button while watching to create clickable timestamp bookmarks.",
+                        stringResource(R.string.media_bookmarks_empty_hint),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

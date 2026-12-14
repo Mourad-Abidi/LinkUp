@@ -104,9 +104,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -180,8 +182,8 @@ fun ShareAnythingPage(
     }
 
     ToolPageLayout(
-        title = "Share Anything",
-        subtitle = "Android Share Sheet via FileProvider & Nearby P2P",
+        title = stringResource(R.string.sec_share_anything_title),
+        subtitle = stringResource(R.string.sec_share_anything_subtitle),
         icon = Icons.Default.Share,
         iconBg = Color(0xFF3B82F6),
         onBack = onBack,
@@ -189,9 +191,9 @@ fun ShareAnythingPage(
     ) {
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Select Files to Share (${selectedList.size}):", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.sec_select_share_fmt, selectedList.size), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 GlassmorphicLabel(
-                    text = if (showQrSummary) "Hide QR" else "Manifest QR",
+                    text = if (showQrSummary) stringResource(R.string.sec_hide_qr) else stringResource(R.string.sec_manifest_qr),
                     isSelected = showQrSummary,
                     accentColor = primaryAccent,
                     onClick = { showQrSummary = !showQrSummary }
@@ -205,9 +207,9 @@ fun ShareAnythingPage(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "Manifest QR", modifier = Modifier.size(130.dp))
+                        Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = stringResource(R.string.sec_manifest_qr), modifier = Modifier.size(130.dp))
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text("${selectedList.size} file(s) • ${StorageDevice.formatBytes(selectedList.sumOf { it.sizeBytes })}", fontSize = 11.sp)
+                        Text(stringResource(R.string.sec_qr_summary_fmt, selectedList.size, StorageDevice.formatBytes(selectedList.sumOf { it.sizeBytes })), fontSize = 11.sp)
                     }
                 }
             }
@@ -267,12 +269,12 @@ fun ShareAnythingPage(
                 OutlinedButton(onClick = onOpenNearbyShare, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp)) {
                     Icon(Icons.Default.Wifi, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Nearby Wi-Fi", fontSize = 11.sp)
+                    Text(stringResource(R.string.sec_nearby_wifi), fontSize = 11.sp)
                 }
                 OutlinedButton(onClick = onOpenProtectedShare, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp)) {
                     Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Encrypt & Share", fontSize = 11.sp)
+                    Text(stringResource(R.string.sec_encrypt_share), fontSize = 11.sp)
                 }
             }
 
@@ -292,7 +294,7 @@ fun ShareAnythingPage(
             ) {
                 Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Share ${selectedList.size} File(s) via System Sheet", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.sec_share_via_sheet_fmt, selectedList.size), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -337,7 +339,7 @@ fun NearbyDevicesPage(
         if (hasWifiPerm) {
             shareManager.nearbyEngine.startDiscovery()
         } else {
-            onShowMessage("Nearby Wi-Fi / Location permission denied. System Share Sheet remains available.")
+            onShowMessage(context.getString(R.string.sec_nearby_perm_denied))
         }
     }
 
@@ -363,8 +365,8 @@ fun NearbyDevicesPage(
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(
-        title = "Nearby Devices",
-        subtitle = "Real mDNS (_linkupshare._tcp) local network discovery",
+        title = stringResource(R.string.sec_nearby_title),
+        subtitle = stringResource(R.string.sec_nearby_subtitle),
         icon = Icons.Default.Devices,
         iconBg = Color(0xFF3B82F6),
         onBack = onBack,
@@ -394,9 +396,9 @@ fun NearbyDevicesPage(
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = when {
-                            !hasWifiPerm -> "Wi-Fi Discovery Permission Needed"
-                            isDiscovering -> "Scanning LAN via NSD (_linkupshare._tcp)..."
-                            else -> "Discovery Paused"
+                            !hasWifiPerm -> stringResource(R.string.sec_nearby_perm_needed)
+                            isDiscovering -> stringResource(R.string.sec_nearby_scanning_lan)
+                            else -> stringResource(R.string.sec_nearby_discovery_paused)
                         },
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
@@ -404,7 +406,7 @@ fun NearbyDevicesPage(
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "Device Name: ${shareManager.nearbyEngine.deviceName}",
+                        text = stringResource(R.string.sec_nearby_device_name_fmt, shareManager.nearbyEngine.deviceName),
                         fontSize = 10.sp,
                         color = Color.White.copy(alpha = 0.7f)
                     )
@@ -413,7 +415,7 @@ fun NearbyDevicesPage(
 
             if (regularFiles.isNotEmpty()) {
                 selectedFile?.let { sf ->
-                    Text("Ready to send: ${sf.name} (${sf.formattedSize})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.sec_nearby_ready_send_fmt, sf.name, sf.formattedSize), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 
@@ -424,7 +426,7 @@ fun NearbyDevicesPage(
                 )
             }
 
-            Text("Discovered Nearby Peers (${peers.size}):", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.sec_nearby_peers_fmt, peers.size), fontSize = 14.sp, fontWeight = FontWeight.Bold)
 
             LazyColumn(
                 modifier = Modifier
@@ -440,7 +442,7 @@ fun NearbyDevicesPage(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "No LinkUp peers found on the same Wi-Fi network yet. Open Receive Nearby on another device, or use Android System Share Sheet below.",
+                                text = stringResource(R.string.sec_nearby_no_peers),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(14.dp)
@@ -465,7 +467,7 @@ fun NearbyDevicesPage(
                                     onClick = {
                                         val target = selectedFile
                                         if (target == null || !File(target.path).exists()) {
-                                            onShowMessage("No readable local file selected to send.")
+                                            onShowMessage(context.getString(R.string.sec_nearby_no_readable_file))
                                         } else {
                                             val f = File(target.path)
                                             val manifest = listOf(
@@ -478,7 +480,7 @@ fun NearbyDevicesPage(
                                                 )
                                             )
                                             shareManager.nearbyEngine.sendFilesToPeer(peer, manifest)
-                                            onShowMessage("Sending ${f.name} to ${peer.deviceName}...")
+                                            onShowMessage(context.getString(R.string.sec_nearby_sending_fmt, f.name, peer.deviceName))
                                         }
                                     },
                                     enabled = selectedFile != null,
@@ -486,7 +488,7 @@ fun NearbyDevicesPage(
                                     shape = RoundedCornerShape(8.dp),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                                 ) {
-                                    Text("Send", fontSize = 11.sp)
+                                    Text(stringResource(R.string.sec_nearby_send_btn), fontSize = 11.sp)
                                 }
                             }
                         }
@@ -502,12 +504,12 @@ fun NearbyDevicesPage(
                                 is ShareActionResult.Launched -> onShowMessage(res.message)
                                 is ShareActionResult.Failure -> onShowMessage(res.error)
                             }
-                        } ?: onShowMessage("No file available to share.")
+                        } ?: onShowMessage(context.getString(R.string.sec_nearby_no_file_share))
                     },
                     modifier = Modifier.weight(1f).height(48.dp),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("System Share", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.sec_nearby_system_share), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
 
                 Button(
@@ -528,9 +530,9 @@ fun NearbyDevicesPage(
                 ) {
                     Text(
                         text = when {
-                            !hasWifiPerm -> "Grant Wi-Fi Perm"
-                            isDiscovering -> "Stop Scan"
-                            else -> "Scan LAN"
+                            !hasWifiPerm -> stringResource(R.string.sec_nearby_grant_wifi_perm)
+                            isDiscovering -> stringResource(R.string.sec_nearby_stop_scan)
+                            else -> stringResource(R.string.sec_nearby_scan_lan)
                         },
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp
@@ -577,8 +579,8 @@ fun PrivateVaultPage(
 
     if (showAuthPrompt && !isUnlocked) {
         LocalAuthPromptDialog(
-            title = "Hardware Vault Authentication",
-            subtitle = "Authenticate to decrypt sensitive files & notes in encrypted Room table",
+            title = stringResource(R.string.sec_vault_auth_title),
+            subtitle = stringResource(R.string.sec_vault_auth_sub),
             storedPinHash = vaultManager.getStoredPin(),
             isBiometricsEnabled = vaultManager.isAnyBiometricEnabled(),
             onPinCreated = { vaultManager.setPin(it) },
@@ -601,20 +603,20 @@ fun PrivateVaultPage(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Secure Confidential Note", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.sec_vault_note_dialog_title), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Stored in encrypted Room table secured_vault_items using AES-256-GCM.",
+                        stringResource(R.string.sec_vault_note_dialog_sub),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
                         value = newNoteTitle,
                         onValueChange = { newNoteTitle = it },
-                        label = { Text("Note Title") },
+                        label = { Text(stringResource(R.string.sec_vault_note_title_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp)
@@ -622,7 +624,7 @@ fun PrivateVaultPage(
                     OutlinedTextField(
                         value = newNoteContent,
                         onValueChange = { newNoteContent = it },
-                        label = { Text("Confidential Body / Credentials") },
+                        label = { Text(stringResource(R.string.sec_vault_note_body_label)) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(130.dp),
@@ -643,12 +645,12 @@ fun PrivateVaultPage(
                     colors = ButtonDefaults.buttonColors(containerColor = primaryAccent),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("Encrypt & Save")
+                    Text(stringResource(R.string.sec_vault_encrypt_save))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAddNoteDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -664,14 +666,14 @@ fun PrivateVaultPage(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.LockOpen, contentDescription = null, tint = Color(0xFF10B981), modifier = Modifier.size(22.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(viewingDecryptedItem?.title ?: "Decrypted Record", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(viewingDecryptedItem?.title ?: stringResource(R.string.sec_vault_decrypted_fallback), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        GlassmorphicBadge(text = "AES-256-GCM Verified", badgeColor = Color(0xFF10B981))
-                        GlassmorphicBadge(text = viewingDecryptedItem?.category ?: "SECURE", badgeColor = primaryAccent)
+                        GlassmorphicBadge(text = stringResource(R.string.sec_vault_verified_badge), badgeColor = Color(0xFF10B981))
+                        GlassmorphicBadge(text = viewingDecryptedItem?.category ?: stringResource(R.string.sec_vault_secure_fallback), badgeColor = primaryAccent)
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Surface(
@@ -684,10 +686,10 @@ fun PrivateVaultPage(
                     ) {
                         Box(modifier = Modifier.padding(12.dp)) {
                             if (isDecrypting) {
-                                Text("Decrypting payload with AES-256 key...", fontSize = 13.sp)
+                                Text(stringResource(R.string.sec_vault_decrypting), fontSize = 13.sp)
                             } else {
                                 Text(
-                                    text = decryptedContentText ?: "No payload content",
+                                    text = decryptedContentText ?: stringResource(R.string.sec_vault_no_payload),
                                     fontSize = 13.sp,
                                     lineHeight = 18.sp,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -702,15 +704,15 @@ fun PrivateVaultPage(
                     viewingDecryptedItem = null
                     decryptedContentText = null
                 }) {
-                    Text("Close")
+                    Text(stringResource(R.string.action_close))
                 }
             }
         )
     }
 
     ToolPageLayout(
-        title = "Private Vault",
-        subtitle = "Encrypted Room Table • AES-256-GCM",
+        title = stringResource(R.string.sec_vault_title),
+        subtitle = stringResource(R.string.sec_vault_subtitle),
         icon = Icons.Default.Lock,
         iconBg = Color(0xFFEF4444),
         onBack = onBack,
@@ -740,9 +742,9 @@ fun PrivateVaultPage(
                         }
 
                         Spacer(modifier = Modifier.height(14.dp))
-                        Text("Encrypted Room Database Table", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.sec_vault_locked_title), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            "Secured with AES-256-GCM encryption & local authentication prompt flow",
+                            stringResource(R.string.sec_vault_locked_sub),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -759,7 +761,7 @@ fun PrivateVaultPage(
                         ) {
                             Icon(Icons.Default.Fingerprint, contentDescription = null, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Authenticate to Unlock", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.sec_vault_auth_unlock), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -784,11 +786,11 @@ fun PrivateVaultPage(
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Database Decrypted & Active", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("Room Table: secured_vault_items (${securedItems.size} items)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.sec_vault_active_title), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(stringResource(R.string.sec_vault_active_sub_fmt, securedItems.size), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { isUnlocked = false }) {
-                            Icon(Icons.Default.Lock, contentDescription = "Lock Vault", tint = Color(0xFFEF4444))
+                            Icon(Icons.Default.Lock, contentDescription = stringResource(R.string.sec_vault_lock_desc), tint = Color(0xFFEF4444))
                         }
                     }
                 }
@@ -800,19 +802,19 @@ fun PrivateVaultPage(
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         GlassmorphicLabel(
-                            text = "All (${securedItems.size})",
+                            text = stringResource(R.string.sec_vault_filter_all_fmt, securedItems.size),
                             isSelected = selectedCategoryFilter == 0,
                             accentColor = primaryAccent,
                             onClick = { selectedCategoryFilter = 0 }
                         )
                         GlassmorphicLabel(
-                            text = "Notes (${securedItems.count { it.itemType == "NOTE" }})",
+                            text = stringResource(R.string.sec_vault_filter_notes_fmt, securedItems.count { it.itemType == "NOTE" }),
                             isSelected = selectedCategoryFilter == 1,
                             accentColor = primaryAccent,
                             onClick = { selectedCategoryFilter = 1 }
                         )
                         GlassmorphicLabel(
-                            text = "Files (${securedItems.count { it.itemType == "FILE" }})",
+                            text = stringResource(R.string.sec_vault_filter_files_fmt, securedItems.count { it.itemType == "FILE" }),
                             isSelected = selectedCategoryFilter == 2,
                             accentColor = primaryAccent,
                             onClick = { selectedCategoryFilter = 2 }
@@ -827,7 +829,7 @@ fun PrivateVaultPage(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Note", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.sec_vault_add_note), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
@@ -841,10 +843,10 @@ fun PrivateVaultPage(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(48.dp))
                             Spacer(modifier = Modifier.height(10.dp))
-                            Text("No encrypted records in this category", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.sec_vault_empty_cat), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(modifier = Modifier.height(10.dp))
                             Button(onClick = { showAddNoteDialog = true }, shape = RoundedCornerShape(10.dp)) {
-                                Text("Create Encrypted Note")
+                                Text(stringResource(R.string.sec_vault_create_note))
                             }
                         }
                     }
@@ -916,17 +918,17 @@ fun PrivateVaultPage(
                                             shape = RoundedCornerShape(8.dp),
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                                         ) {
-                                            Text("Decrypt", fontSize = 11.sp, color = primaryAccent, fontWeight = FontWeight.Bold)
+                                            Text(stringResource(R.string.sec_vault_decrypt_btn), fontSize = 11.sp, color = primaryAccent, fontWeight = FontWeight.Bold)
                                         }
 
                                         if (!isNote) {
                                             IconButton(onClick = { onRestore(item) }, modifier = Modifier.size(32.dp)) {
-                                                Icon(Icons.Default.Restore, contentDescription = "Restore", tint = primaryAccent, modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Default.Restore, contentDescription = stringResource(R.string.sec_vault_restore_desc), tint = primaryAccent, modifier = Modifier.size(18.dp))
                                             }
                                         }
 
                                         IconButton(onClick = { onDelete(item) }, modifier = Modifier.size(32.dp)) {
-                                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
+                                            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete), tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
                                         }
                                     }
                                 }
@@ -961,15 +963,15 @@ fun AppLockPage(
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val timeoutOptions = listOf(
-        0L to "Immediate",
-        60_000L to "1 min",
-        300_000L to "5 min",
-        900_000L to "15 min"
+        0L to R.string.timeout_immediate,
+        60_000L to R.string.timeout_1_min,
+        300_000L to R.string.timeout_5_min,
+        900_000L to R.string.timeout_15_min
     )
 
     ToolPageLayout(
-        title = "App Lock",
-        subtitle = "Fingerprint & Face ID Biometric Lock",
+        title = stringResource(R.string.sec_applock_title),
+        subtitle = stringResource(R.string.sec_applock_subtitle),
         icon = Icons.Default.Security,
         iconBg = Color(0xFF8B5CF6),
         onBack = onBack,
@@ -997,13 +999,13 @@ fun AppLockPage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text("Activate App Lock", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(stringResource(R.string.sec_applock_activate_title), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                 Text(
                                     text = when {
-                                        isAppLockEnabled -> "LinkUp is locked with Fingerprint or Face ID"
-                                        bioCapabilities.canUseAnyBiometric -> "Require Fingerprint or Face ID to open LinkUp"
-                                        bioCapabilities.hasAnyHardware -> "Enroll Fingerprint or Face ID in Android Settings first"
-                                        else -> "Requires a device with Fingerprint or Face ID hardware"
+                                        isAppLockEnabled -> stringResource(R.string.sec_applock_status_locked)
+                                        bioCapabilities.canUseAnyBiometric -> stringResource(R.string.sec_applock_status_ready)
+                                        bioCapabilities.hasAnyHardware -> stringResource(R.string.sec_applock_status_enroll)
+                                        else -> stringResource(R.string.sec_applock_status_no_hw)
                                     },
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1015,9 +1017,9 @@ fun AppLockPage(
                                     if (enable) {
                                         if (!bioCapabilities.canUseAnyBiometric) {
                                             val msg = if (bioCapabilities.hasAnyHardware) {
-                                                "Enroll Fingerprint or Face ID in Android Settings first."
+                                                context.getString(R.string.sec_applock_err_enroll)
                                             } else {
-                                                "Fingerprint or Face ID hardware is required to enable App Lock."
+                                                context.getString(R.string.sec_applock_err_hw)
                                             }
                                             onShowMessage(msg)
                                         } else {
@@ -1030,15 +1032,15 @@ fun AppLockPage(
                                     } else {
                                         com.example.util.BiometricAuthHelper.authenticate(
                                             context = context,
-                                            title = "Deactivate App Lock",
-                                            subtitle = "Confirm Fingerprint or Face ID to turn off App Lock",
-                                            negativeButtonText = "Cancel",
+                                            title = context.getString(R.string.sec_applock_deactivate_title),
+                                            subtitle = context.getString(R.string.sec_applock_deactivate_sub),
+                                            negativeButtonText = context.getString(R.string.action_cancel),
                                             onSuccess = {
                                                 onToggleAppLock(false)
-                                                onShowMessage("App Lock deactivated")
+                                                onShowMessage(context.getString(R.string.sec_applock_deactivated))
                                             },
                                             onError = { err -> onShowMessage(err) },
-                                            onCancel = { onShowMessage("Authentication cancelled. App Lock remains active.") }
+                                            onCancel = { onShowMessage(context.getString(R.string.sec_applock_cancelled_msg)) }
                                         )
                                     }
                                 },
@@ -1052,7 +1054,7 @@ fun AppLockPage(
                                     runCatching {
                                         context.startActivity(com.example.util.BiometricAuthHelper.createBiometricEnrollIntent())
                                     }.onFailure {
-                                        onShowMessage("Open Android Security Settings to enroll biometrics.")
+                                        onShowMessage(context.getString(R.string.sec_applock_open_sec_settings))
                                     }
                                 },
                                 shape = RoundedCornerShape(12.dp),
@@ -1063,7 +1065,7 @@ fun AppLockPage(
                             ) {
                                 Icon(Icons.Default.Fingerprint, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Enroll Fingerprint or Face ID", fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.sec_applock_enroll_btn), fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -1081,7 +1083,7 @@ fun AppLockPage(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Biometric Unlock", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = primaryAccent)
+                        Text(stringResource(R.string.sec_applock_biometric_unlock), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = primaryAccent)
 
                         if (bioCapabilities.hasFingerprintHardware) {
                             Row(
@@ -1098,10 +1100,10 @@ fun AppLockPage(
                                     Icon(Icons.Default.Fingerprint, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(22.dp))
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column {
-                                        Text("Fingerprint Authentication", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                        Text(stringResource(R.string.sec_applock_fp_title), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                         Text(
-                                            text = if (bioCapabilities.isBiometricEnrolled) "Unlock with device fingerprint"
-                                            else "Enroll a fingerprint in device settings first",
+                                            text = if (bioCapabilities.isBiometricEnrolled) stringResource(R.string.sec_applock_fp_ready)
+                                            else stringResource(R.string.sec_applock_fp_enroll),
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -1112,7 +1114,7 @@ fun AppLockPage(
                                         checked = isFingerprintEnabled,
                                         onCheckedChange = { enable ->
                                             if (isAppLockEnabled && !enable && !isFaceEnabled) {
-                                                onShowMessage("Keep Fingerprint or Face ID enabled while App Lock is active.")
+                                                onShowMessage(context.getString(R.string.sec_applock_fp_keep_active))
                                             } else {
                                                 onToggleFingerprint(enable)
                                             }
@@ -1125,12 +1127,12 @@ fun AppLockPage(
                                             runCatching {
                                                 context.startActivity(com.example.util.BiometricAuthHelper.createBiometricEnrollIntent())
                                             }.onFailure {
-                                                onShowMessage("Open Android Security Settings to enroll a fingerprint.")
+                                                onShowMessage(context.getString(R.string.sec_applock_fp_open_settings))
                                             }
                                         },
                                         modifier = Modifier.height(48.dp)
                                     ) {
-                                        Text("Enroll")
+                                        Text(stringResource(R.string.action_enroll))
                                     }
                                 }
                             }
@@ -1151,10 +1153,10 @@ fun AppLockPage(
                                     Icon(Icons.Default.Face, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(22.dp))
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column {
-                                        Text("Face ID Authentication", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                        Text(stringResource(R.string.sec_applock_face_title), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                         Text(
-                                            text = if (bioCapabilities.isBiometricEnrolled) "Unlock with device Face ID"
-                                            else "Enroll face unlock in device settings first",
+                                            text = if (bioCapabilities.isBiometricEnrolled) stringResource(R.string.sec_applock_face_ready)
+                                            else stringResource(R.string.sec_applock_face_enroll),
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -1165,7 +1167,7 @@ fun AppLockPage(
                                         checked = isFaceEnabled,
                                         onCheckedChange = { enable ->
                                             if (isAppLockEnabled && !enable && !isFingerprintEnabled) {
-                                                onShowMessage("Keep Fingerprint or Face ID enabled while App Lock is active.")
+                                                onShowMessage(context.getString(R.string.sec_applock_fp_keep_active))
                                             } else {
                                                 onToggleFace(enable)
                                             }
@@ -1178,12 +1180,12 @@ fun AppLockPage(
                                             runCatching {
                                                 context.startActivity(com.example.util.BiometricAuthHelper.createBiometricEnrollIntent())
                                             }.onFailure {
-                                                onShowMessage("Open Android Security Settings to enroll Face ID.")
+                                                onShowMessage(context.getString(R.string.sec_applock_face_open_settings))
                                             }
                                         },
                                         modifier = Modifier.height(48.dp)
                                     ) {
-                                        Text("Enroll")
+                                        Text(stringResource(R.string.action_enroll))
                                     }
                                 }
                             }
@@ -1191,7 +1193,7 @@ fun AppLockPage(
 
                         if (!bioCapabilities.hasFingerprintHardware && !bioCapabilities.hasFaceHardware) {
                             Text(
-                                text = "This device has no fingerprint or face biometric sensor available.",
+                                text = stringResource(R.string.sec_applock_no_sensors),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.testTag("app_lock_no_biometrics_notice")
@@ -1212,17 +1214,17 @@ fun AppLockPage(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Auto-Lock Delay", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = primaryAccent)
+                        Text(stringResource(R.string.sec_applock_autolock_delay), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = primaryAccent)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            timeoutOptions.forEach { (ms, label) ->
+                            timeoutOptions.forEach { (ms, labelRes) ->
                                 val selected = autoLockTimeoutMs == ms
                                 FilterChip(
                                     selected = selected,
                                     onClick = { onAutoLockTimeoutChange(ms) },
-                                    label = { Text(label, fontSize = 11.sp) }
+                                    label = { Text(stringResource(labelRes), fontSize = 11.sp) }
                                 )
                             }
                         }
@@ -1258,6 +1260,7 @@ fun SecureTransferPage(
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var outputFile by remember { mutableStateOf<File?>(null) }
 
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val utilityEngine = remember { FileUtilityEngine() }
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
@@ -1274,8 +1277,8 @@ fun SecureTransferPage(
     }
 
     ToolPageLayout(
-        title = "Secure Transfer",
-        subtitle = "AES-256 Encrypted ZIP + SHA-256 Verification",
+        title = stringResource(R.string.sec_transfer_title),
+        subtitle = stringResource(R.string.sec_transfer_subtitle),
         icon = Icons.Default.Key,
         iconBg = Color(0xFF10B981),
         onBack = onBack,
@@ -1285,7 +1288,7 @@ fun SecureTransferPage(
             OutlinedTextField(
                 value = passphrase,
                 onValueChange = { passphrase = it },
-                label = { Text("Encryption Passphrase (min 4 chars)") },
+                label = { Text(stringResource(R.string.sec_transfer_passphrase_label)) },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -1299,13 +1302,13 @@ fun SecureTransferPage(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text("Source SHA-256 Checksum:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.sec_transfer_sha_label), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(sha, fontFamily = FontFamily.Monospace, fontSize = 10.sp, maxLines = 2)
                     }
                 }
             }
 
-            Text("Select File to Encrypt & Package (${regularFiles.size}):", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.sec_transfer_select_fmt, regularFiles.size), fontSize = 13.sp, fontWeight = FontWeight.Bold)
 
             if (regularFiles.isEmpty() && (externalSearchQuery.isNotBlank() || externalTypeFilter != UnifiedSearchTypeFilter.ALL)) {
                 Box(
@@ -1345,7 +1348,7 @@ fun SecureTransferPage(
                                     Text(file.name, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(file.formattedSize, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                if (isSel) Text("Ready", color = primaryAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                if (isSel) Text(stringResource(R.string.status_ready), color = primaryAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1360,7 +1363,7 @@ fun SecureTransferPage(
                 onClick = {
                     val target = selectedFile ?: return@Button
                     if (passphrase.length < 4) {
-                        errorMsg = "Enter an encryption passphrase of at least 4 characters."
+                        errorMsg = context.getString(R.string.sec_transfer_passphrase_short)
                         return@Button
                     }
                     scope.launch {
@@ -1371,13 +1374,14 @@ fun SecureTransferPage(
                         val outName = "${File(target.path).nameWithoutExtension}_Encrypted.zip"
                         val handler = onCreateEncryptedArchive
                         if (handler == null) {
-                            errorMsg = "Encrypted packager is not configured."
+                            errorMsg = context.getString(R.string.sec_transfer_not_configured)
                         } else {
                             when (val res = handler(listOf(target), outName, passphrase)) {
                                 is ToolResult.Success -> {
-                                    successMsg = "Created AES-256 protected archive ${res.data.archiveFile.name}"
+                                    val msg = context.getString(R.string.sec_transfer_created_fmt, res.data.archiveFile.name)
+                                    successMsg = msg
                                     outputFile = res.outputFile ?: res.data.archiveFile
-                                    onShowMessage(successMsg!!)
+                                    onShowMessage(msg)
                                 }
                                 is ToolResult.Error -> errorMsg = res.message
                             }
@@ -1395,9 +1399,9 @@ fun SecureTransferPage(
                 if (isProcessing) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Encrypting...", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.sec_transfer_encrypting), fontWeight = FontWeight.Bold)
                 } else {
-                    Text("Encrypt & Ready to Share", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.sec_transfer_btn), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1405,13 +1409,13 @@ fun SecureTransferPage(
 }
 
 // 6. HIDDEN ITEMS PAGE
-private enum class HiddenItemsFilter(val label: String) {
-    ALL("All"),
-    FILES("Files"),
-    FOLDERS("Folders"),
-    IMAGES("Images"),
-    VIDEOS("Videos"),
-    DOCUMENTS("Documents")
+private enum class HiddenItemsFilter(@StringRes val labelRes: Int) {
+    ALL(R.string.common_all),
+    FILES(R.string.sec_hidden_filter_files),
+    FOLDERS(R.string.sec_hidden_filter_folders),
+    IMAGES(R.string.category_images),
+    VIDEOS(R.string.category_videos),
+    DOCUMENTS(R.string.category_documents)
 }
 
 @Composable
@@ -1505,12 +1509,12 @@ fun HiddenFilesPage(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Original path: ${folderRec.originalPath}",
+                        text = stringResource(R.string.sec_hidden_original_path_fmt, folderRec.originalPath),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (children.isEmpty()) {
-                        Text("This hidden folder is empty.", fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
+                        Text(stringResource(R.string.sec_hidden_folder_empty), fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
                     } else {
                         LazyColumn(
                             modifier = Modifier
@@ -1558,12 +1562,12 @@ fun HiddenFilesPage(
                     },
                     modifier = Modifier.height(48.dp)
                 ) {
-                    Text("Unhide")
+                    Text(stringResource(R.string.sec_hidden_unhide_btn))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { folderInspectRecord = null }, modifier = Modifier.height(48.dp)) {
-                    Text("Close")
+                    Text(stringResource(R.string.action_close))
                 }
             }
         )
@@ -1573,12 +1577,12 @@ fun HiddenFilesPage(
         AlertDialog(
             onDismissRequest = { renameRecord = null },
             shape = RoundedCornerShape(20.dp),
-            title = { Text("Rename Hidden Item", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.sec_hidden_rename_title), fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = renameText,
                     onValueChange = { renameText = it },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(R.string.common_name)) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1596,12 +1600,12 @@ fun HiddenFilesPage(
                     },
                     modifier = Modifier.height(48.dp)
                 ) {
-                    Text("Rename")
+                    Text(stringResource(R.string.file_action_rename))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { renameRecord = null }, modifier = Modifier.height(48.dp)) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -1610,7 +1614,7 @@ fun HiddenFilesPage(
     moveRecord?.let { rec ->
         if (showMovePicker) {
             com.example.ui.components.FolderPickerDialog(
-                title = "Choose Target Folder",
+                title = stringResource(R.string.sec_hidden_choose_target),
                 initialDir = File(rec.originalParentPath).takeIf { it.exists() && it.isDirectory }
                     ?: quickFolders.firstOrNull()?.second
                     ?: File("/"),
@@ -1631,11 +1635,11 @@ fun HiddenFilesPage(
             AlertDialog(
                 onDismissRequest = { moveRecord = null },
                 shape = RoundedCornerShape(20.dp),
-                title = { Text("Move '${rec.displayName}'", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.sec_hidden_move_title_fmt, rec.displayName), fontWeight = FontWeight.Bold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "Choose how to move this hidden item:",
+                            text = stringResource(R.string.sec_hidden_move_prompt),
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1651,7 +1655,7 @@ fun HiddenFilesPage(
                                 checked = keepHiddenAfterMove,
                                 onCheckedChange = { keepHiddenAfterMove = it }
                             )
-                            Text("Keep hidden & update restore location", fontSize = 13.sp)
+                            Text(stringResource(R.string.sec_hidden_keep_hidden), fontSize = 13.sp)
                         }
                     }
                 },
@@ -1660,12 +1664,12 @@ fun HiddenFilesPage(
                         onClick = { showMovePicker = true },
                         modifier = Modifier.height(48.dp)
                     ) {
-                        Text("Choose Folder")
+                        Text(stringResource(R.string.sec_hidden_choose_folder))
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { moveRecord = null }, modifier = Modifier.height(48.dp)) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                 }
             )
@@ -1676,9 +1680,9 @@ fun HiddenFilesPage(
         AlertDialog(
             onDismissRequest = { deleteRecord = null },
             shape = RoundedCornerShape(20.dp),
-            title = { Text("Delete Permanently?", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.sec_hidden_delete_perm_title), fontWeight = FontWeight.Bold) },
             text = {
-                Text("Permanently delete '${rec.displayName}'? This cannot be undone.")
+                Text(stringResource(R.string.sec_hidden_delete_perm_msg_fmt, rec.displayName))
             },
             confirmButton = {
                 Button(
@@ -1689,22 +1693,23 @@ fun HiddenFilesPage(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.height(48.dp)
                 ) {
-                    Text("Delete")
+                    Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleteRecord = null }, modifier = Modifier.height(48.dp)) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
     }
 
     ToolPageLayout(
-        title = "Hidden Items",
-        subtitle = if (!isPremiumActive) "LinkUp Pro required"
-        else if (isScanning) "Scanning hidden files & folders..."
-        else "${hiddenRecords.size} hidden item${if (hiddenRecords.size == 1) "" else "s"}",
+        title = stringResource(R.string.sec_hidden_title),
+        subtitle = if (!isPremiumActive) stringResource(R.string.sec_hidden_pro_required)
+        else if (isScanning) stringResource(R.string.sec_hidden_scanning)
+        else if (hiddenRecords.size == 1) stringResource(R.string.sec_hidden_count_one)
+        else stringResource(R.string.sec_hidden_count_many, hiddenRecords.size),
         icon = Icons.Default.VisibilityOff,
         iconBg = Color(0xFF64748B),
         onBack = onBack,
@@ -1733,7 +1738,7 @@ fun HiddenFilesPage(
                 } else {
                     Icon(
                         imageVector = Icons.Default.Refresh,
-                        contentDescription = "Scan Hidden Items",
+                        contentDescription = stringResource(R.string.sec_hidden_scan_desc),
                         tint = if (isPremiumActive) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -1764,18 +1769,18 @@ fun HiddenFilesPage(
                     ) {
                         Icon(
                             painter = painterResource(id = R.drawable.ic_crown),
-                            contentDescription = "Premium",
+                            contentDescription = stringResource(R.string.explore_action_premium),
                             tint = Color(0xFFD97706),
                             modifier = Modifier.size(22.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "LinkUp Pro Required",
+                                text = stringResource(R.string.sec_hidden_pro_card_title),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Subscription inactive. Upgrade or renew to scan and manage hidden files and folders.",
+                                text = stringResource(R.string.sec_hidden_pro_card_desc),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1786,7 +1791,7 @@ fun HiddenFilesPage(
                                 .heightIn(min = 48.dp)
                                 .testTag("hidden_files_upgrade_button")
                         ) {
-                            Text("Upgrade")
+                            Text(stringResource(R.string.explore_action_upgrade))
                         }
                     }
                 }
@@ -1809,18 +1814,18 @@ fun HiddenFilesPage(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Lock,
-                            contentDescription = "Storage Permission Required",
+                            contentDescription = stringResource(R.string.sec_hidden_perm_title),
                             tint = primaryAccent,
                             modifier = Modifier.size(22.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Storage Permission Required",
+                                text = stringResource(R.string.sec_hidden_perm_title),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Grant Android storage access to scan hidden files and folders on your device.",
+                                text = stringResource(R.string.sec_hidden_perm_desc),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1831,7 +1836,7 @@ fun HiddenFilesPage(
                                 .heightIn(min = 48.dp)
                                 .testTag("hidden_files_grant_permission_button")
                         ) {
-                            Text("Grant")
+                            Text(stringResource(R.string.action_grant))
                         }
                     }
                 }
@@ -1856,7 +1861,7 @@ fun HiddenFilesPage(
                     FilterChip(
                         selected = activeFilter == filter,
                         onClick = { activeFilter = filter },
-                        label = { Text(filter.label, fontSize = 11.sp) }
+                        label = { Text(stringResource(filter.labelRes), fontSize = 11.sp) }
                     )
                 }
             }
@@ -1886,7 +1891,7 @@ fun HiddenFilesPage(
                                 modifier = Modifier.size(44.dp)
                             )
                             Text(
-                                text = if (hiddenRecords.isEmpty()) "No hidden items" else "No matching hidden items",
+                                text = if (hiddenRecords.isEmpty()) stringResource(R.string.sec_hidden_empty_title) else stringResource(R.string.sec_hidden_empty_filtered),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -1899,7 +1904,7 @@ fun HiddenFilesPage(
                                 ) {
                                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Scan Device Storage")
+                                    Text(stringResource(R.string.sec_hidden_scan_device_btn))
                                 }
                             }
                         }
@@ -1988,7 +1993,7 @@ fun HiddenFilesPage(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Visibility,
-                                        contentDescription = "Unhide ${rec.displayName}",
+                                        contentDescription = stringResource(R.string.sec_hidden_unhide_named_desc, rec.displayName),
                                         tint = if (isPremiumActive) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -2002,14 +2007,14 @@ fun HiddenFilesPage(
                                         },
                                         modifier = Modifier.size(48.dp)
                                     ) {
-                                        Icon(Icons.Default.MoreVert, contentDescription = "More actions")
+                                        Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.action_more_actions))
                                     }
                                     DropdownMenu(
                                         expanded = menuExpanded,
                                         onDismissRequest = { menuExpanded = false }
                                     ) {
                                         DropdownMenuItem(
-                                            text = { Text("Open") },
+                                            text = { Text(stringResource(R.string.file_action_open)) },
                                             leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null) },
                                             onClick = {
                                                 menuExpanded = false
@@ -2019,7 +2024,7 @@ fun HiddenFilesPage(
                                             }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Reveal / Unhide") },
+                                            text = { Text(stringResource(R.string.sec_hidden_reveal_unhide)) },
                                             leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null) },
                                             onClick = {
                                                 menuExpanded = false
@@ -2028,7 +2033,7 @@ fun HiddenFilesPage(
                                             }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Rename") },
+                                            text = { Text(stringResource(R.string.file_action_rename)) },
                                             leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
                                             onClick = {
                                                 menuExpanded = false
@@ -2037,7 +2042,7 @@ fun HiddenFilesPage(
                                             }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Move") },
+                                            text = { Text(stringResource(R.string.file_action_move)) },
                                             leadingIcon = { Icon(Icons.Default.DriveFileMove, contentDescription = null) },
                                             onClick = {
                                                 menuExpanded = false
@@ -2046,7 +2051,7 @@ fun HiddenFilesPage(
                                             }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Share") },
+                                            text = { Text(stringResource(R.string.file_action_share)) },
                                             leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
                                             onClick = {
                                                 menuExpanded = false
@@ -2054,7 +2059,7 @@ fun HiddenFilesPage(
                                             }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Delete Permanently", color = MaterialTheme.colorScheme.error) },
+                                            text = { Text(stringResource(R.string.sec_hidden_delete_perm_action), color = MaterialTheme.colorScheme.error) },
                                             leadingIcon = {
                                                 Icon(
                                                     Icons.Default.Delete,
@@ -2094,28 +2099,28 @@ fun StorageAnalyzerPage(
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val orderedCategories = listOf(
-        Triple(FileCategory.IMAGES, "Images", Color(0xFF10B981)),
-        Triple(FileCategory.VIDEOS, "Videos", Color(0xFF8B5CF6)),
-        Triple(FileCategory.AUDIO, "Audio", Color(0xFFF59E0B)),
-        Triple(FileCategory.DOCUMENTS, "Documents", Color(0xFF0284C7)),
-        Triple(FileCategory.PDF, "PDF", Color(0xFFEF4444)),
-        Triple(FileCategory.APK, "APK", Color(0xFF84CC16)),
-        Triple(FileCategory.ARCHIVES, "Archives", Color(0xFFEC4899)),
-        Triple(FileCategory.APPLICATIONS, "Applications", Color(0xFF6366F1)),
-        Triple(FileCategory.DOWNLOADS, "Downloads", Color(0xFF14B8A6)),
-        Triple(FileCategory.OTHER, "Other Files", Color(0xFF64748B))
+        Triple(FileCategory.IMAGES, stringResource(R.string.category_images), Color(0xFF10B981)),
+        Triple(FileCategory.VIDEOS, stringResource(R.string.category_videos), Color(0xFF8B5CF6)),
+        Triple(FileCategory.AUDIO, stringResource(R.string.category_audio), Color(0xFFF59E0B)),
+        Triple(FileCategory.DOCUMENTS, stringResource(R.string.category_documents), Color(0xFF0284C7)),
+        Triple(FileCategory.PDF, stringResource(R.string.category_pdf), Color(0xFFEF4444)),
+        Triple(FileCategory.APK, stringResource(R.string.category_apk), Color(0xFF84CC16)),
+        Triple(FileCategory.ARCHIVES, stringResource(R.string.category_archives), Color(0xFFEC4899)),
+        Triple(FileCategory.APPLICATIONS, stringResource(R.string.category_applications), Color(0xFF6366F1)),
+        Triple(FileCategory.DOWNLOADS, stringResource(R.string.category_downloads), Color(0xFF14B8A6)),
+        Triple(FileCategory.OTHER, stringResource(R.string.category_other_files), Color(0xFF64748B))
     )
     val totalIndexed = dashboardStats.totalIndexedBytes.coerceAtLeast(breakdown.values.sum()).coerceAtLeast(1L)
 
     ToolPageLayout(
-        title = "Storage Dashboard",
-        subtitle = "Capacity, Indexed Files & Category Usage",
+        title = stringResource(R.string.sec_storage_dashboard_title),
+        subtitle = stringResource(R.string.sec_storage_dashboard_sub),
         icon = Icons.Default.PieChart,
         iconBg = Color(0xFF3B82F6),
         onBack = onBack,
         actions = {
             IconButton(onClick = onRescan) {
-                Icon(Icons.Default.Refresh, contentDescription = "Rescan Storage", tint = primaryAccent)
+                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.sec_storage_rescan_desc), tint = primaryAccent)
             }
         },
         modifier = modifier
@@ -2135,7 +2140,7 @@ fun StorageAnalyzerPage(
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(scanState.statusMessage, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = primaryAccent)
-                                Text("${scanState.discoveredFilesCount} files • ${scanState.discoveredFoldersCount} folders", fontSize = 11.sp)
+                                Text(stringResource(R.string.storage_files_folders_count, scanState.discoveredFilesCount, scanState.discoveredFoldersCount), fontSize = 11.sp)
                             }
                             LinearProgressIndicator(
                                 progress = { scanState.progressFraction.coerceIn(0f, 1f) },
@@ -2167,9 +2172,9 @@ fun StorageAnalyzerPage(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Storage Usage by Category", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.sec_storage_usage_cat), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             Text(
-                                "${dashboardStats.totalFilesCount} files • ${dashboardStats.totalFoldersCount} folders",
+                                stringResource(R.string.storage_files_folders_count, dashboardStats.totalFilesCount, dashboardStats.totalFoldersCount),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2188,7 +2193,7 @@ fun StorageAnalyzerPage(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(color))
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        Text("$label ($count)", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                        Text(stringResource(R.string.sec_storage_count_fmt, label, count), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                     }
                                     Text(
                                         StorageDevice.formatBytes(bytes),
@@ -2218,7 +2223,7 @@ fun StorageAnalyzerPage(
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Rescan", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.action_rescan), fontWeight = FontWeight.Bold)
                     }
                     Button(
                         onClick = onCleanCache,
@@ -2228,7 +2233,7 @@ fun StorageAnalyzerPage(
                     ) {
                         Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Clean Cache", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.sec_storage_clean_cache), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -2247,19 +2252,19 @@ fun LargeFilesPage(
     var filesList by remember(largeFiles) { mutableStateOf(largeFiles) }
 
     ToolPageLayout(
-        title = "Large Files Cleaner",
-        subtitle = "Free space by removing large items",
+        title = stringResource(R.string.sec_large_cleaner_title),
+        subtitle = stringResource(R.string.sec_large_cleaner_sub),
         icon = Icons.Default.DriveFileMove,
         iconBg = Color(0xFFF59E0B),
         onBack = onBack,
         modifier = modifier
     ) {
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Large files (${filesList.size} found):", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.sec_large_cleaner_count_fmt, filesList.size), fontSize = 14.sp, fontWeight = FontWeight.Bold)
 
             if (filesList.isEmpty()) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("No large files consuming extra space.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.sec_large_cleaner_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 LazyColumn(
@@ -2285,7 +2290,7 @@ fun LargeFilesPage(
                                     onDelete(file)
                                     filesList = filesList - file
                                 }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFEF4444))
+                                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete), tint = Color(0xFFEF4444))
                                 }
                             }
                         }
@@ -2310,8 +2315,8 @@ fun AllToolsHubPage(
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(
-        title = "All Files Tools",
-        subtitle = "System utilities & file maintenance",
+        title = stringResource(R.string.sec_all_tools_title),
+        subtitle = stringResource(R.string.sec_all_tools_sub),
         icon = Icons.Default.CleaningServices,
         iconBg = Color(0xFF3B82F6),
         onBack = onBack,
@@ -2319,10 +2324,10 @@ fun AllToolsHubPage(
     ) {
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val tools = listOf(
-                Triple("Duplicate File Finder", "Scan SHA-256 hashes across storage to locate exact duplicates", onCleanDuplicates),
-                Triple("Clean Empty Folders", "Remove empty directories in accessible storage", onCleanEmptyFolders),
-                Triple("Batch File Studio", "Preview & apply bulk renames, moves, and category organization", onBatchRename),
-                Triple("File Checksum & Integrity Inspector", "Compute SHA-256, SHA-1 & MD5 cryptographic digests", onCalculateChecksum)
+                Triple(stringResource(R.string.sec_tool_dup_finder_title), stringResource(R.string.sec_tool_dup_finder_desc), onCleanDuplicates),
+                Triple(stringResource(R.string.sec_tool_empty_folders_title), stringResource(R.string.sec_tool_empty_folders_desc), onCleanEmptyFolders),
+                Triple(stringResource(R.string.sec_tool_batch_studio_title), stringResource(R.string.sec_tool_batch_studio_desc), onBatchRename),
+                Triple(stringResource(R.string.sec_tool_checksum_title), stringResource(R.string.sec_tool_checksum_desc), onCalculateChecksum)
             )
 
             tools.forEach { (tTitle, tDesc, tAction) ->
@@ -2361,8 +2366,8 @@ fun AdvancedTransferPage(
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(
-        title = "Advanced Transfer",
-        subtitle = "Launch functional local P2P, encrypted packaging & share tools",
+        title = stringResource(R.string.sec_adv_transfer_title),
+        subtitle = stringResource(R.string.sec_adv_transfer_sub),
         icon = Icons.Default.Speed,
         iconBg = Color(0xFF3B82F6),
         onBack = onBack,
@@ -2370,10 +2375,10 @@ fun AdvancedTransferPage(
     ) {
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf(
-                Triple("LinkUp Wi-Fi / LAN Transfer", "Send & receive files over local TCP sockets + mDNS peer discovery", onOpenWifiTransfer),
-                Triple("Nearby LAN Device Radar", "Scan _linkupshare._tcp peers on your current Wi-Fi network", onOpenNearbyDiscovery),
-                Triple("Encrypted ZIP Share & QR", "Bundle files with AES-256 encryption and share via Android Share Sheet", onOpenProtectedShare),
-                Triple("Android System Share Sheet", "Share individual or multiple files via FileProvider URIs", onOpenSystemShare)
+                Triple(stringResource(R.string.sec_adv_wifi_title), stringResource(R.string.sec_adv_wifi_desc), onOpenWifiTransfer),
+                Triple(stringResource(R.string.sec_adv_radar_title), stringResource(R.string.sec_adv_radar_desc), onOpenNearbyDiscovery),
+                Triple(stringResource(R.string.sec_adv_enc_zip_title), stringResource(R.string.sec_adv_enc_zip_desc), onOpenProtectedShare),
+                Triple(stringResource(R.string.sec_adv_sys_share_title), stringResource(R.string.sec_adv_sys_share_desc), onOpenSystemShare)
             ).forEach { (name, desc, action) ->
                 Card(
                     shape = RoundedCornerShape(14.dp),
@@ -2408,8 +2413,8 @@ fun BatchOperationsPage(
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(
-        title = "Batch Operations",
-        subtitle = "Execute real multi-file rename, move, ZIP & cleanup tasks",
+        title = stringResource(R.string.sec_batch_ops_title),
+        subtitle = stringResource(R.string.sec_batch_ops_sub),
         icon = Icons.Default.SwapHoriz,
         iconBg = Color(0xFF8B5CF6),
         onBack = onBack,
@@ -2417,10 +2422,10 @@ fun BatchOperationsPage(
     ) {
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf(
-                Triple("Batch Rename, Move & Organize", "Pattern rename, sequential numbering, batch copy/move, and category sort", onOpenBatchStudio),
-                Triple("Batch Archive Bundler", "Compress multiple files or folders into a DEFLATE / AES-256 ZIP archive", onOpenZipCompress),
-                Triple("Batch Exact Duplicate Cleaner", "Identify SHA-256 duplicate groups and delete selected copies safely", onOpenDuplicateCleaner),
-                Triple("Clean Empty Directories", "Scan and remove empty directories across accessible shared storage", onCleanEmptyFolders)
+                Triple(stringResource(R.string.sec_batch_rename_title), stringResource(R.string.sec_batch_rename_desc), onOpenBatchStudio),
+                Triple(stringResource(R.string.sec_batch_archive_title), stringResource(R.string.sec_batch_archive_desc), onOpenZipCompress),
+                Triple(stringResource(R.string.sec_batch_dup_title), stringResource(R.string.sec_batch_dup_desc), onOpenDuplicateCleaner),
+                Triple(stringResource(R.string.sec_batch_empty_title), stringResource(R.string.sec_batch_empty_desc), onCleanEmptyFolders)
             ).forEach { (name, desc, action) ->
                 Card(
                     shape = RoundedCornerShape(14.dp),

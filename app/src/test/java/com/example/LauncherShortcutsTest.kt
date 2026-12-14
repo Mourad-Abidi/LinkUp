@@ -142,7 +142,7 @@ class LauncherShortcutsTest {
             "quick_videos" to { composeRule.onNodeWithTag("videos_hub_screen").assertIsDisplayed() },
             "quick_photos" to { composeRule.onNodeWithTag("gallery_screen").assertIsDisplayed() },
             "quick_documents" to { composeRule.onNodeWithTag("documents_screen").assertIsDisplayed() },
-            "quick_downloads" to { composeRule.onNodeWithText("Downloads Center").assertIsDisplayed() },
+            "quick_downloads" to { composeRule.onNodeWithTag("downloads_screen").assertIsDisplayed() },
             "quick_favorite" to { composeRule.onNodeWithTag("favorites_screen").assertIsDisplayed() },
             "quick_cloud_storage" to { composeRule.onNodeWithTag("cloud_storage_accounts_list").assertExists() }
         )

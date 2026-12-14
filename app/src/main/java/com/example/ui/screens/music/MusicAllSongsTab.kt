@@ -61,10 +61,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.search.UnifiedSearchEmptyState
 import com.example.ui.search.UnifiedSearchMatcher
 import com.example.data.model.StorageDevice
@@ -200,7 +202,7 @@ fun MusicAllSongsTab(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = tab.label,
+                        text = stringResource(tab.labelRes),
                         color = if (selected) MusicPalette.OnAccent else MusicPalette.TextSecondary,
                         fontSize = 12.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
@@ -220,10 +222,22 @@ fun MusicAllSongsTab(
         ) {
             Text(
                 text = when (selectedSubTab) {
-                    AllSongsSubTab.SONGS -> "${displayedTracks.size} songs"
-                    AllSongsSubTab.ARTISTS -> "${filteredArtists.size} artists"
-                    AllSongsSubTab.ALBUMS -> "${filteredAlbums.size} albums"
-                    AllSongsSubTab.FOLDERS -> "${filteredFolders.size} folders"
+                    AllSongsSubTab.SONGS -> stringResource(
+                        if (displayedTracks.size == 1) R.string.music_song_count_one else R.string.music_song_count_many,
+                        displayedTracks.size
+                    )
+                    AllSongsSubTab.ARTISTS -> stringResource(
+                        if (filteredArtists.size == 1) R.string.music_artist_count_one else R.string.music_artist_count_many,
+                        filteredArtists.size
+                    )
+                    AllSongsSubTab.ALBUMS -> stringResource(
+                        if (filteredAlbums.size == 1) R.string.music_album_count_one else R.string.music_album_count_many,
+                        filteredAlbums.size
+                    )
+                    AllSongsSubTab.FOLDERS -> stringResource(
+                        if (filteredFolders.size == 1) R.string.music_folder_count_one else R.string.music_folder_count_many,
+                        filteredFolders.size
+                    )
                 },
                 color = MusicPalette.TextSecondary,
                 fontSize = 12.sp,
@@ -241,7 +255,7 @@ fun MusicAllSongsTab(
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.Sort,
-                        contentDescription = "Sort Music",
+                        contentDescription = stringResource(R.string.music_sort_desc),
                         tint = MusicPalette.TextPrimary,
                         modifier = Modifier.size(20.dp)
                     )
@@ -257,7 +271,7 @@ fun MusicAllSongsTab(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = option.label,
+                                    text = stringResource(option.labelRes),
                                     color = if (active) MusicPalette.RedAccent else MusicPalette.TextPrimary,
                                     fontSize = 14.sp,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
@@ -280,7 +294,7 @@ fun MusicAllSongsTab(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (sortAscending) "Ascending" else "Descending",
+                                    text = stringResource(if (sortAscending) R.string.music_sort_ascending else R.string.music_sort_descending),
                                     color = MusicPalette.TextPrimary,
                                     fontSize = 14.sp
                                 )
@@ -311,7 +325,7 @@ fun MusicAllSongsTab(
             ) {
                 Icon(
                     Icons.Default.FilterList,
-                    contentDescription = "Filter Music",
+                    contentDescription = stringResource(R.string.music_filter_desc),
                     tint = if (filterActive || showFiltersBar) MusicPalette.RedAccent else MusicPalette.TextPrimary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -327,22 +341,22 @@ fun MusicAllSongsTab(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 MusicFilterChip(
-                    label = "Favorites",
+                    label = stringResource(R.string.favorites_title),
                     selected = onlyFavoritesFilter,
                     onClick = { onlyFavoritesFilter = !onlyFavoritesFilter }
                 )
                 MusicFilterChip(
-                    label = "< 30s",
+                    label = stringResource(R.string.music_filter_lt_30s),
                     selected = state.settings.hideShortClipsUnder30s,
                     onClick = { onToggleHideShortClips(!state.settings.hideShortClipsUnder30s) }
                 )
                 MusicFilterChip(
-                    label = "< 100KB",
+                    label = stringResource(R.string.music_filter_lt_100kb),
                     selected = state.settings.hideSmallFilesUnder100Kb,
                     onClick = { onToggleHideSmallFiles(!state.settings.hideSmallFilesUnder100Kb) }
                 )
                 MusicFilterChip(
-                    label = "No Voice",
+                    label = stringResource(R.string.music_filter_no_voice),
                     selected = state.settings.excludeVoiceRecordings,
                     onClick = { onToggleExcludeVoice(!state.settings.excludeVoiceRecordings) }
                 )
@@ -368,8 +382,8 @@ fun MusicAllSongsTab(
                         } else {
                             MusicEmptyState(
                                 icon = Icons.Default.MusicNote,
-                                title = "No Songs",
-                                subtitle = "Device audio tracks will appear here."
+                                title = stringResource(R.string.music_no_songs_title),
+                                subtitle = stringResource(R.string.music_no_songs_sub)
                             )
                         }
                     } else {
@@ -400,7 +414,7 @@ fun MusicAllSongsTab(
                                     ) {
                                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Play All (${displayedTracks.size})", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.music_play_all_count_fmt, displayedTracks.size), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     }
                                     OutlinedButton(
                                         onClick = { onPlayAll(displayedTracks, true) },
@@ -417,7 +431,7 @@ fun MusicAllSongsTab(
                                     ) {
                                         Icon(Icons.Default.Shuffle, contentDescription = null, tint = MusicPalette.RedAccent, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Shuffle", color = MusicPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.music_shuffle), color = MusicPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -446,8 +460,8 @@ fun MusicAllSongsTab(
                         } else {
                             MusicEmptyState(
                                 icon = Icons.Default.Person,
-                                title = "No Artists",
-                                subtitle = "Indexed tracks will group by artist here."
+                                title = stringResource(R.string.music_no_artists_title),
+                                subtitle = stringResource(R.string.music_no_artists_sub)
                             )
                         }
                     } else {
@@ -482,7 +496,10 @@ fun MusicAllSongsTab(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "${artist.trackCount} ${if (artist.trackCount == 1) "song" else "songs"}",
+                                            text = stringResource(
+                                                if (artist.trackCount == 1) R.string.music_song_count_one else R.string.music_song_count_many,
+                                                artist.trackCount
+                                            ),
                                             color = MusicPalette.TextSecondary,
                                             fontSize = 12.sp
                                         )
@@ -491,7 +508,7 @@ fun MusicAllSongsTab(
                                         onClick = { onPlayAll(artist.tracks, false) },
                                         modifier = Modifier.size(48.dp)
                                     ) {
-                                        Icon(Icons.Default.PlayArrow, contentDescription = "Play ${artist.name}", tint = MusicPalette.RedAccent, modifier = Modifier.size(22.dp))
+                                        Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.music_play_item_desc, artist.name), tint = MusicPalette.RedAccent, modifier = Modifier.size(22.dp))
                                     }
                                 }
                             }
@@ -511,8 +528,8 @@ fun MusicAllSongsTab(
                         } else {
                             MusicEmptyState(
                                 icon = Icons.Default.Album,
-                                title = "No Albums",
-                                subtitle = "Albums from audio tags appear here."
+                                title = stringResource(R.string.music_no_albums_title),
+                                subtitle = stringResource(R.string.music_no_albums_sub)
                             )
                         }
                     } else {
@@ -551,7 +568,7 @@ fun MusicAllSongsTab(
                                                 .clickable { onPlayAll(album.tracks, false) },
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(Icons.Default.PlayArrow, contentDescription = "Play Album", tint = MusicPalette.OnAccent, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.music_play_album_desc), tint = MusicPalette.OnAccent, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
@@ -563,8 +580,12 @@ fun MusicAllSongsTab(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    val tracksCountLabel = stringResource(
+                                        if (album.trackCount == 1) R.string.music_track_count_one else R.string.music_track_count_many,
+                                        album.trackCount
+                                    )
                                     Text(
-                                        text = "${album.artist} • ${album.trackCount} tracks",
+                                        text = "${album.artist} • $tracksCountLabel",
                                         color = MusicPalette.TextSecondary,
                                         fontSize = 12.sp,
                                         maxLines = 1,
@@ -588,8 +609,8 @@ fun MusicAllSongsTab(
                         } else {
                             MusicEmptyState(
                                 icon = Icons.Default.Folder,
-                                title = "No Folders",
-                                subtitle = "Folders with audio tracks appear here."
+                                title = stringResource(R.string.music_no_folders_title),
+                                subtitle = stringResource(R.string.music_no_folders_sub)
                             )
                         }
                     } else {
@@ -626,8 +647,12 @@ fun MusicAllSongsTab(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                        val folderSongsLabel = stringResource(
+                                            if (folder.trackCount == 1) R.string.music_song_count_one else R.string.music_song_count_many,
+                                            folder.trackCount
+                                        )
                                         Text(
-                                            text = "${folder.trackCount} songs • ${StorageDevice.formatBytes(folder.totalBytes)}",
+                                            text = "$folderSongsLabel • ${StorageDevice.formatBytes(folder.totalBytes)}",
                                             color = MusicPalette.TextSecondary,
                                             fontSize = 12.sp
                                         )
@@ -643,7 +668,7 @@ fun MusicAllSongsTab(
                                         onClick = { onPlayAll(folder.tracks, false) },
                                         modifier = Modifier.size(48.dp)
                                     ) {
-                                        Icon(Icons.Default.PlayArrow, contentDescription = "Play Folder", tint = MusicPalette.RedAccent, modifier = Modifier.size(22.dp))
+                                        Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.music_play_folder_desc), tint = MusicPalette.RedAccent, modifier = Modifier.size(22.dp))
                                     }
                                 }
                             }
@@ -668,18 +693,30 @@ private fun AllSongsDetailView(
     onMoreTrackClick: (MusicTrack) -> Unit
 ) {
     val (title, subtitle, artwork, rawTracks) = when (detail) {
-        is AllSongsDrillDown.Artist -> Quadruple(
-            detail.artist.name,
-            "Artist • ${detail.artist.trackCount} songs",
-            detail.artist.artworkCachePath,
-            detail.artist.tracks
-        )
-        is AllSongsDrillDown.Album -> Quadruple(
-            detail.album.name,
-            "${detail.album.artist} • ${detail.album.trackCount} songs",
-            detail.album.artworkCachePath,
-            detail.album.tracks
-        )
+        is AllSongsDrillDown.Artist -> {
+            val countLabel = stringResource(
+                if (detail.artist.trackCount == 1) R.string.music_song_count_one else R.string.music_song_count_many,
+                detail.artist.trackCount
+            )
+            Quadruple(
+                detail.artist.name,
+                stringResource(R.string.music_artist_subtitle_fmt, countLabel),
+                detail.artist.artworkCachePath,
+                detail.artist.tracks
+            )
+        }
+        is AllSongsDrillDown.Album -> {
+            val countLabel = stringResource(
+                if (detail.album.trackCount == 1) R.string.music_song_count_one else R.string.music_song_count_many,
+                detail.album.trackCount
+            )
+            Quadruple(
+                detail.album.name,
+                "${detail.album.artist} • $countLabel",
+                detail.album.artworkCachePath,
+                detail.album.tracks
+            )
+        }
         is AllSongsDrillDown.Folder -> Quadruple(
             detail.folder.name,
             detail.folder.path,
@@ -708,7 +745,7 @@ private fun AllSongsDetailView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MusicPalette.TextPrimary, modifier = Modifier.size(22.dp))
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back), tint = MusicPalette.TextPrimary, modifier = Modifier.size(22.dp))
             }
             MusicArtworkImage(artworkPath = artwork, contentDescription = title, size = 44.dp, cornerRadius = 8.dp)
             Spacer(modifier = Modifier.width(10.dp))
@@ -739,7 +776,7 @@ private fun AllSongsDetailView(
             ) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Play All", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.music_play_all), fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
                 onClick = { onPlayAll(tracks, true) },
@@ -757,7 +794,7 @@ private fun AllSongsDetailView(
             ) {
                 Icon(Icons.Default.Shuffle, contentDescription = null, tint = MusicPalette.RedAccent, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Shuffle", color = MusicPalette.TextPrimary, fontSize = 13.sp)
+                Text(stringResource(R.string.music_shuffle), color = MusicPalette.TextPrimary, fontSize = 13.sp)
             }
         }
 

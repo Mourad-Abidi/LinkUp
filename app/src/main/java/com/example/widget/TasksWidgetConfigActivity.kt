@@ -41,9 +41,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.local.AppSettings
 import com.example.data.local.SettingsRepository
 import com.example.data.local.VaultManager
@@ -130,14 +132,14 @@ private fun TasksWidgetConfigContent(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Tasks Widget Settings",
+                        text = stringResource(R.string.tasks_widget_config_title),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
 
                 Text(
-                    text = "Number of tasks displayed",
+                    text = stringResource(R.string.tasks_widget_config_count_label),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -146,7 +148,7 @@ private fun TasksWidgetConfigContent(
                         FilterChip(
                             selected = selectedCount == count,
                             onClick = { selectedCount = count },
-                            label = { Text("$count tasks") },
+                            label = { Text(stringResource(R.string.tasks_widget_config_count_chip, count)) },
                             modifier = Modifier.testTag("widget_config_count_$count")
                         )
                     }
@@ -158,7 +160,7 @@ private fun TasksWidgetConfigContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Show progress bar",
+                        text = stringResource(R.string.tasks_widget_config_show_progress),
                         fontSize = 13.5.sp
                     )
                     Switch(
@@ -173,7 +175,7 @@ private fun TasksWidgetConfigContent(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onCancel) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -181,7 +183,7 @@ private fun TasksWidgetConfigContent(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
                         modifier = Modifier.testTag("widget_config_save_button")
                     ) {
-                        Text("Apply")
+                        Text(stringResource(R.string.action_apply))
                     }
                 }
             }

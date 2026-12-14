@@ -17,6 +17,7 @@ import com.example.MainActivity
 import com.example.R
 import com.example.data.music.MusicPlaybackHolder
 import com.example.data.music.MusicUiState
+import com.example.util.LocaleHelper
 import com.example.widget.MusicWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -100,9 +101,10 @@ class MusicPlaybackService : Service() {
     }
 
     private fun buildNotification(state: MusicUiState): Notification {
+        val locCtx = LocaleHelper.withPersistedLocale(this)
         val track = state.currentTrack
-        val title = track?.title ?: getString(R.string.music_widget_name)
-        val artist = track?.artist ?: getString(R.string.music_widget_default_artist)
+        val title = track?.title ?: locCtx.getString(R.string.music_widget_name)
+        val artist = track?.artist ?: locCtx.getString(R.string.music_widget_default_artist)
         val largeIcon = MusicWidgetUpdater.decodeRoundedArtworkBitmap(track?.artworkCachePath, targetPx = 128)
 
         val openAppIntent = Intent(this, MainActivity::class.java).apply {
@@ -132,14 +134,14 @@ class MusicPlaybackService : Service() {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setVisibility(lockVisibility)
-            .addAction(R.drawable.ic_widget_skip_previous, "Previous", prevPi)
+            .addAction(R.drawable.ic_widget_skip_previous, locCtx.getString(R.string.media_action_previous), prevPi)
             .addAction(
                 if (state.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
-                if (state.isPlaying) "Pause" else "Play",
+                if (state.isPlaying) locCtx.getString(R.string.media_action_pause) else locCtx.getString(R.string.media_action_play),
                 playPausePi
             )
-            .addAction(R.drawable.ic_widget_skip_next, "Next", nextPi)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPi)
+            .addAction(R.drawable.ic_widget_skip_next, locCtx.getString(R.string.media_action_next), nextPi)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, locCtx.getString(R.string.media_action_stop), stopPi)
 
         if (largeIcon != null) {
             builder.setLargeIcon(largeIcon)
@@ -171,14 +173,15 @@ class MusicPlaybackService : Service() {
 
         fun ensureNotificationChannel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val locCtx = LocaleHelper.withPersistedLocale(context.applicationContext)
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             if (nm.getNotificationChannel(CHANNEL_ID) != null) return
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                context.getString(R.string.music_notif_channel_name),
+                locCtx.getString(R.string.music_notif_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = context.getString(R.string.music_notif_channel_desc)
+                description = locCtx.getString(R.string.music_notif_channel_desc)
                 setShowBadge(false)
             }
             nm.createNotificationChannel(channel)

@@ -87,7 +87,7 @@ class MainActivityLaunchTest {
         // Open Language & Region
         composeRule.onNodeWithTag("setting_row_language").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Español (España)").performScrollTo().performClick()
+        composeRule.onNodeWithText("Español").performScrollTo().performClick()
         composeRule.waitForIdle()
     }
 
@@ -107,6 +107,7 @@ class MainActivityLaunchTest {
             "quick_access_quick_photos" to "gallery_screen",
             "quick_access_quick_documents" to "documents_screen",
             "quick_access_quick_downloads" to "downloads_screen",
+            "quick_access_quick_applications" to "applications_manager_screen",
             "quick_access_quick_favorite" to "favorites_screen",
             "quick_access_quick_cloud_storage" to "cloud_empty_accounts_card"
         )

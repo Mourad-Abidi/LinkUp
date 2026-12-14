@@ -78,6 +78,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -85,6 +86,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.R
 import com.example.data.model.FileItem
 import com.example.data.model.StorageDevice
 import com.example.data.processing.ArchiveExtractResult
@@ -187,8 +189,8 @@ fun PdfReaderPage(
     }
 
     ToolPageLayout(
-        title = "PDF Reader",
-        subtitle = currentPdf?.name ?: "Select a real PDF file",
+        title = stringResource(R.string.pdf_reader_title),
+        subtitle = currentPdf?.name ?: stringResource(R.string.pdf_reader_subtitle_fallback),
         icon = Icons.Default.PictureAsPdf,
         iconBg = Color(0xFFEF4444),
         onBack = onBack,
@@ -200,7 +202,7 @@ fun PdfReaderPage(
                         is ShareActionResult.Failure -> onShowMessage(res.error)
                     }
                 }) {
-                    Icon(Icons.Default.Share, contentDescription = "Share PDF", tint = primaryAccent)
+                    Icon(Icons.Default.Share, contentDescription = stringResource(R.string.pdf_share_desc), tint = primaryAccent)
                 }
             }
         },
@@ -216,13 +218,13 @@ fun PdfReaderPage(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 GlassmorphicLabel(
-                    text = "Page View",
+                    text = stringResource(R.string.pdf_page_view),
                     isSelected = !showTextMode,
                     accentColor = primaryAccent,
                     onClick = { showTextMode = false }
                 )
                 GlassmorphicLabel(
-                    text = "Extracted Text",
+                    text = stringResource(R.string.pdf_extracted_text),
                     isSelected = showTextMode,
                     accentColor = primaryAccent,
                     onClick = { showTextMode = true }
@@ -230,7 +232,7 @@ fun PdfReaderPage(
                 Spacer(modifier = Modifier.weight(1f))
                 if (totalPages > 0) {
                     Text(
-                        text = "Page $currentPage / $totalPages",
+                        text = stringResource(R.string.qa_page_of_short_fmt, currentPage, totalPages),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -263,7 +265,7 @@ fun PdfReaderPage(
                         when {
                             currentPdf == null -> {
                                 Text(
-                                    text = "No PDF documents found in indexed storage.",
+                                    text = stringResource(R.string.pdf_none_indexed),
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(16.dp)
@@ -274,7 +276,7 @@ fun PdfReaderPage(
                             }
                             errorMsg != null -> {
                                 Text(
-                                    text = errorMsg ?: "Unable to render PDF",
+                                    text = errorMsg ?: stringResource(R.string.pdf_unable_render),
                                     fontSize = 12.sp,
                                     color = Color(0xFFEF4444),
                                     modifier = Modifier.padding(16.dp)
@@ -288,7 +290,7 @@ fun PdfReaderPage(
                                         .padding(14.dp)
                                 ) {
                                     Text(
-                                        text = extractedPageText.ifBlank { "No embedded text found on page $currentPage (image-based or scanned PDF)." },
+                                        text = extractedPageText.ifBlank { stringResource(R.string.pdf_no_embedded_text_fmt, currentPage) },
                                         fontSize = 13.sp,
                                         lineHeight = 19.sp,
                                         color = MaterialTheme.colorScheme.onSurface
@@ -298,13 +300,13 @@ fun PdfReaderPage(
                             renderedBitmap != null -> {
                                 Image(
                                     bitmap = renderedBitmap!!.asImageBitmap(),
-                                    contentDescription = "PDF Page $currentPage",
+                                    contentDescription = stringResource(R.string.pdf_page_alt_fmt, currentPage),
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier.fillMaxSize().padding(4.dp)
                                 )
                             }
                             else -> {
-                                Text("Select a PDF file below to view.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.pdf_select_below), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -321,14 +323,14 @@ fun PdfReaderPage(
                                 onClick = { zoomLevel = (zoomLevel - 0.25f).coerceAtLeast(0.75f) },
                                 enabled = !showTextMode
                             ) {
-                                Icon(Icons.Default.ZoomOut, contentDescription = "Zoom Out")
+                                Icon(Icons.Default.ZoomOut, contentDescription = stringResource(R.string.pdf_zoom_out_desc))
                             }
                             Text("${(zoomLevel * 100).toInt()}%", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             IconButton(
                                 onClick = { zoomLevel = (zoomLevel + 0.25f).coerceAtMost(2.0f) },
                                 enabled = !showTextMode
                             ) {
-                                Icon(Icons.Default.ZoomIn, contentDescription = "Zoom In")
+                                Icon(Icons.Default.ZoomIn, contentDescription = stringResource(R.string.pdf_zoom_in_desc))
                             }
                         }
 
@@ -339,7 +341,7 @@ fun PdfReaderPage(
                                 colors = ButtonDefaults.buttonColors(containerColor = primaryAccent),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text("Prev")
+                                Text(stringResource(R.string.pdf_prev_btn))
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Button(
@@ -348,7 +350,7 @@ fun PdfReaderPage(
                                 colors = ButtonDefaults.buttonColors(containerColor = primaryAccent),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text("Next")
+                                Text(stringResource(R.string.action_next))
                             }
                         }
                     }
@@ -356,7 +358,7 @@ fun PdfReaderPage(
             }
 
             if (realPdfs.isNotEmpty()) {
-                Text("PDF Files (${realPdfs.size})", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.pdf_files_count_fmt, realPdfs.size), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -414,13 +416,14 @@ fun PdfToolsPage(
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var outputFile by remember { mutableStateOf<File?>(null) }
 
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(
-        title = "PDF Tools",
-        subtitle = "Merge, Split & Compress real PDFs",
+        title = stringResource(R.string.pdf_tools_title),
+        subtitle = stringResource(R.string.pdf_tools_subtitle),
         icon = Icons.Default.AutoFixHigh,
         iconBg = Color(0xFFEF4444),
         onBack = onBack,
@@ -432,16 +435,16 @@ fun PdfToolsPage(
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = primaryAccent
             ) {
-                Tab(selected = activeTab == 0, onClick = { activeTab = 0 }, text = { Text("Merge") })
-                Tab(selected = activeTab == 1, onClick = { activeTab = 1 }, text = { Text("Split") })
-                Tab(selected = activeTab == 2, onClick = { activeTab = 2 }, text = { Text("Compress") })
+                Tab(selected = activeTab == 0, onClick = { activeTab = 0 }, text = { Text(stringResource(R.string.pdf_tab_merge)) })
+                Tab(selected = activeTab == 1, onClick = { activeTab = 1 }, text = { Text(stringResource(R.string.pdf_tab_split)) })
+                Tab(selected = activeTab == 2, onClick = { activeTab = 2 }, text = { Text(stringResource(R.string.pdf_tab_compress)) })
             }
 
             if (activeTab != 2) {
                 OutlinedTextField(
                     value = outputName,
                     onValueChange = { outputName = it },
-                    label = { Text(if (activeTab == 0) "Merged Output File Name" else "Split Output Prefix / Name") },
+                    label = { Text(stringResource(if (activeTab == 0) R.string.pdf_merged_output_label else R.string.pdf_split_output_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
@@ -452,18 +455,18 @@ fun PdfToolsPage(
                 OutlinedTextField(
                     value = splitRange,
                     onValueChange = { splitRange = it },
-                    label = { Text("Page range (e.g. 1-3,5 — blank splits every page)") },
+                    label = { Text(stringResource(R.string.pdf_split_range_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 )
             }
 
-            Text("Select PDF Documents (${realPdfs.size} available):", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.pdf_select_docs_fmt, realPdfs.size), fontSize = 13.sp, fontWeight = FontWeight.Bold)
 
             if (realPdfs.isEmpty()) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("No PDF files indexed in storage.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    Text(stringResource(R.string.pdf_none_indexed), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 }
             } else {
                 LazyColumn(
@@ -518,11 +521,11 @@ fun PdfToolsPage(
                 onClick = {
                     val sel = realPdfs.filter { selectedPdfPaths.contains(it.path) }
                     if (sel.isEmpty()) {
-                        errorMsg = "Select at least one PDF document."
+                        errorMsg = context.getString(R.string.pdf_err_select_one)
                         return@Button
                     }
                     if (activeTab == 0 && sel.size < 2) {
-                        errorMsg = "Select at least 2 PDF files to merge."
+                        errorMsg = context.getString(R.string.pdf_err_select_two)
                         return@Button
                     }
                     scope.launch {
@@ -569,14 +572,16 @@ fun PdfToolsPage(
                 if (isProcessing) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Processing PDF...", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.pdf_processing), fontWeight = FontWeight.Bold)
                 } else {
                     Text(
-                        when (activeTab) {
-                            0 -> "Merge Selected PDFs"
-                            1 -> "Split / Extract Pages"
-                            else -> "Compress PDF"
-                        },
+                        stringResource(
+                            when (activeTab) {
+                                0 -> R.string.pdf_merge_action
+                                1 -> R.string.pdf_split_action
+                                else -> R.string.pdf_compress_btn
+                            }
+                        ),
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -604,13 +609,14 @@ fun ZipCompressPage(
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var outputFile by remember { mutableStateOf<File?>(null) }
 
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(
-        title = "Compress to ZIP",
-        subtitle = "Real DEFLATE + optional AES-256 encryption",
+        title = stringResource(R.string.zip_compress_title),
+        subtitle = stringResource(R.string.zip_compress_subtitle),
         icon = Icons.Default.FolderZip,
         iconBg = Color(0xFFF59E0B),
         onBack = onBack,
@@ -620,7 +626,7 @@ fun ZipCompressPage(
             OutlinedTextField(
                 value = archiveName,
                 onValueChange = { archiveName = it },
-                label = { Text("Archive Name (.zip)") },
+                label = { Text(stringResource(R.string.zip_archive_name_zip_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
@@ -632,14 +638,14 @@ fun ZipCompressPage(
                     onCheckedChange = { enablePassword = it },
                     colors = CheckboxDefaults.colors(checkedColor = primaryAccent)
                 )
-                Text("Protect with Password (AES-256)", fontSize = 13.sp)
+                Text(stringResource(R.string.zip_protect_aes_label), fontSize = 13.sp)
             }
 
             if (enablePassword) {
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("ZIP Password") },
+                    label = { Text(stringResource(R.string.zip_password_label)) },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -647,7 +653,7 @@ fun ZipCompressPage(
                 )
             }
 
-            Text("Select Files to Include (${selectedPaths.size} selected):", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.zip_select_files_count_fmt, selectedPaths.size), fontSize = 13.sp, fontWeight = FontWeight.Bold)
 
             LazyColumn(
                 modifier = Modifier
@@ -692,7 +698,7 @@ fun ZipCompressPage(
                 onClick = {
                     val sel = regularFiles.filter { selectedPaths.contains(it.path) }
                     if (enablePassword && password.isBlank()) {
-                        errorMsg = "Enter a ZIP password or disable password protection."
+                        errorMsg = context.getString(R.string.zip_err_enter_password_or_disable)
                         return@Button
                     }
                     scope.launch {
@@ -721,9 +727,9 @@ fun ZipCompressPage(
                 if (isProcessing) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Compressing...", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.zip_compressing), fontWeight = FontWeight.Bold)
                 } else {
-                    Text("Create ZIP Archive", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.zip_create_btn), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -768,19 +774,19 @@ fun ZipExtractPage(
     }
 
     ToolPageLayout(
-        title = "Extract ZIP Archive",
-        subtitle = "Inspect entries & extract ZIP archives safely",
+        title = stringResource(R.string.zip_extract_title),
+        subtitle = stringResource(R.string.zip_extract_subtitle),
         icon = Icons.Default.FolderOpen,
         iconBg = Color(0xFFF59E0B),
         onBack = onBack,
         modifier = modifier
     ) {
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Select a ZIP Archive to Extract (${zipArchives.size}):", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.zip_select_extract_fmt, zipArchives.size), fontSize = 14.sp, fontWeight = FontWeight.Bold)
 
             if (zipArchives.isEmpty()) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("No .zip archives found in indexed storage.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.zip_none_indexed), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 LazyColumn(
@@ -823,10 +829,15 @@ fun ZipExtractPage(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Target folder: ${File(arch.path).nameWithoutExtension}/", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.zip_target_folder_fmt, File(arch.path).nameWithoutExtension), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         inspection?.let { info ->
+                            val sizeStr = StorageDevice.formatBytes(info.totalUncompressedBytes)
                             Text(
-                                "${info.entryCount} entries • Uncompressed: ${StorageDevice.formatBytes(info.totalUncompressedBytes)}${if (info.isEncrypted) " • Password Protected" else ""}",
+                                if (info.isEncrypted) {
+                                    stringResource(R.string.zip_entries_info_protected_fmt, info.entryCount, sizeStr)
+                                } else {
+                                    stringResource(R.string.zip_entries_info_fmt, info.entryCount, sizeStr)
+                                },
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -835,7 +846,7 @@ fun ZipExtractPage(
                             OutlinedTextField(
                                 value = passwordInput,
                                 onValueChange = { passwordInput = it },
-                                label = { Text("Archive Password") },
+                                label = { Text(stringResource(R.string.zip_archive_password_label)) },
                                 visualTransformation = PasswordVisualTransformation(),
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
@@ -878,9 +889,9 @@ fun ZipExtractPage(
                 if (isProcessing) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Extracting...", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.zip_extracting), fontWeight = FontWeight.Bold)
                 } else {
-                    Text("Extract Files Now", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.zip_extract_now), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -909,15 +920,15 @@ fun FileConverterPage(
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(
-        title = "File Converter",
-        subtitle = "Images (PNG/JPG/WEBP), PDF, TXT & ZIP conversion",
+        title = stringResource(R.string.converter_title),
+        subtitle = stringResource(R.string.converter_subtitle),
         icon = Icons.Default.Sync,
         iconBg = Color(0xFF06B6D4),
         onBack = onBack,
         modifier = modifier
     ) {
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("1. Select Source File (${regularFiles.size}):", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.converter_step1_fmt, regularFiles.size), fontSize = 13.sp, fontWeight = FontWeight.Bold)
 
             LazyColumn(
                 modifier = Modifier
@@ -949,7 +960,7 @@ fun FileConverterPage(
                 }
             }
 
-            Text("2. Supported Target Format:", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.converter_step2), fontSize = 13.sp, fontWeight = FontWeight.Bold)
 
             val formats = listOf("pdf", "txt", "png", "jpg", "webp", "zip")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -974,7 +985,7 @@ fun FileConverterPage(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text("Conversion Task:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.converter_task_label), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("${sf.name}  ➔  ${sf.name.substringBeforeLast(".")}.$targetFormat", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -1013,9 +1024,9 @@ fun FileConverterPage(
                 if (isProcessing) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Converting...", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.converter_converting), fontWeight = FontWeight.Bold)
                 } else {
-                    Text("Start Real Conversion", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.converter_start_btn), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1072,8 +1083,8 @@ fun ImageEditorPage(
     }
 
     ToolPageLayout(
-        title = "Image Editor",
-        subtitle = "Real Bitmap rotate, ColorMatrix filter, brightness & contrast",
+        title = stringResource(R.string.img_editor_title),
+        subtitle = stringResource(R.string.img_editor_subtitle),
         icon = Icons.Default.Edit,
         iconBg = Color(0xFF10B981),
         onBack = onBack,
@@ -1124,7 +1135,7 @@ fun ImageEditorPage(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Default.Image, contentDescription = null, tint = Color(0xFF10B981), modifier = Modifier.size(48.dp))
                             Spacer(modifier = Modifier.height(6.dp))
-                            Text("No images found in indexed storage", fontSize = 13.sp, color = Color.White)
+                            Text(stringResource(R.string.img_editor_none_indexed), fontSize = 13.sp, color = Color.White)
                         }
                     }
                 }
@@ -1143,7 +1154,7 @@ fun ImageEditorPage(
                     ) {
                         Icon(Icons.Default.RotateRight, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Rotate (${rotation.toInt()}°)", fontSize = 12.sp)
+                        Text(stringResource(R.string.img_editor_rotate_fmt, rotation.toInt()), fontSize = 12.sp)
                     }
 
                     Button(
@@ -1156,25 +1167,31 @@ fun ImageEditorPage(
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Text("Reset", fontSize = 12.sp)
+                        Text(stringResource(R.string.action_reset), fontSize = 12.sp)
                     }
                 }
             }
 
             item {
-                Text("Filters:", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.img_editor_filters_label), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("None", "Vivid", "Mono", "Warm", "Cyber").forEach { filter ->
+                    listOf(
+                        "None" to R.string.img_filter_none,
+                        "Vivid" to R.string.img_filter_vivid,
+                        "Mono" to R.string.img_filter_mono,
+                        "Warm" to R.string.img_filter_warm,
+                        "Cyber" to R.string.img_filter_cyber
+                    ).forEach { (filterKey, labelRes) ->
                         GlassmorphicLabel(
-                            text = filter,
-                            isSelected = activeFilter == filter,
+                            text = stringResource(labelRes),
+                            isSelected = activeFilter == filterKey,
                             accentColor = primaryAccent,
                             shape = RoundedCornerShape(8.dp),
                             fontSize = 11.sp,
                             horizontalPadding = 10.dp,
                             verticalPadding = 4.dp,
-                            onClick = { activeFilter = filter }
+                            onClick = { activeFilter = filterKey }
                         )
                     }
                 }
@@ -1182,7 +1199,7 @@ fun ImageEditorPage(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Output:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.img_editor_output_label), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     ImageOutputFormat.entries.forEach { fmt ->
                         GlassmorphicLabel(
                             text = fmt.label,
@@ -1201,7 +1218,7 @@ fun ImageEditorPage(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        Text("Brightness: ${(brightness * 100).toInt()}%", fontSize = 12.sp)
+                        Text(stringResource(R.string.img_editor_brightness_fmt, (brightness * 100).toInt()), fontSize = 12.sp)
                         Slider(
                             value = brightness,
                             onValueChange = { brightness = it },
@@ -1211,7 +1228,7 @@ fun ImageEditorPage(
 
                         Spacer(modifier = Modifier.height(4.dp))
 
-                        Text("Contrast: ${(contrast * 100).toInt()}%", fontSize = 12.sp)
+                        Text(stringResource(R.string.img_editor_contrast_fmt, (contrast * 100).toInt()), fontSize = 12.sp)
                         Slider(
                             value = contrast,
                             onValueChange = { contrast = it },
@@ -1259,11 +1276,11 @@ fun ImageEditorPage(
                     if (isProcessing) {
                         CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Processing Image...", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.img_editor_processing), fontWeight = FontWeight.Bold)
                     } else {
                         Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Save Edited Image", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.img_editor_save_btn), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1329,7 +1346,7 @@ fun TextEditorPage(
     fun executeSave() {
         val trimmed = fileName.trim()
         if (trimmed.isBlank()) {
-            errorMsg = "Enter a valid file name."
+            errorMsg = context.getString(R.string.text_editor_err_valid_name)
             return
         }
         val finalName = LinkupStorageManager.sanitizeFileName(
@@ -1347,7 +1364,7 @@ fun TextEditorPage(
     }
 
     ToolPageLayout(
-        title = "Text Editor",
+        title = stringResource(R.string.text_editor_title),
         subtitle = fileName,
         icon = Icons.Default.Edit,
         iconBg = Color(0xFF3B82F6),
@@ -1355,7 +1372,7 @@ fun TextEditorPage(
         modifier = modifier,
         actions = {
             IconButton(onClick = { executeSave() }, enabled = !isSaving) {
-                Icon(Icons.Default.Save, contentDescription = "Save File", tint = primaryAccent)
+                Icon(Icons.Default.Save, contentDescription = stringResource(R.string.text_editor_save_desc), tint = primaryAccent)
             }
         }
     ) {
@@ -1363,7 +1380,7 @@ fun TextEditorPage(
             OutlinedTextField(
                 value = fileName,
                 onValueChange = { fileName = it },
-                label = { Text("File Name") },
+                label = { Text(stringResource(R.string.text_editor_filename_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
@@ -1399,11 +1416,11 @@ fun TextEditorPage(
                 if (isSaving) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Saving...", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.text_editor_saving), fontWeight = FontWeight.Bold)
                 } else {
                     Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Save Document", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.text_editor_save_doc_btn), fontWeight = FontWeight.Bold)
                 }
             }
         }

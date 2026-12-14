@@ -49,9 +49,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.FileItem
 import com.example.ui.theme.DarkPrimaryBackground
 import com.example.util.AppFormatting
@@ -148,14 +150,14 @@ fun FileActionSheet(
 
             // Action Items
             SheetActionItem(
-                label = "Open",
+                label = stringResource(R.string.documents_menu_open),
                 icon = Icons.Default.OpenInNew,
                 onClick = { onDismiss(); onOpen(fileItem) }
             )
 
             if (!fileItem.isDirectory && com.example.util.ImageIntentHelper.isImageFileItem(fileItem)) {
                 SheetActionItem(
-                    label = "Open with",
+                    label = stringResource(R.string.action_open_with),
                     icon = Icons.Default.OpenInNew,
                     iconTint = primaryAccent,
                     modifier = Modifier.testTag("file_action_sheet_open_with"),
@@ -164,31 +166,31 @@ fun FileActionSheet(
             }
 
             SheetActionItem(
-                label = "Share",
+                label = stringResource(R.string.documents_menu_share),
                 icon = Icons.Default.Share,
                 onClick = { onDismiss(); onShare(fileItem) }
             )
 
             SheetActionItem(
-                label = "Copy",
+                label = stringResource(R.string.files_copy),
                 icon = Icons.Default.ContentCopy,
                 onClick = { onDismiss(); onCopy(fileItem) }
             )
 
             SheetActionItem(
-                label = "Move",
+                label = stringResource(R.string.documents_menu_move),
                 icon = Icons.Default.DriveFileMove,
                 onClick = { onDismiss(); onCut(fileItem) }
             )
 
             SheetActionItem(
-                label = "Rename",
+                label = stringResource(R.string.documents_menu_rename),
                 icon = Icons.Default.Edit,
                 onClick = { showRenameDialog = true }
             )
 
             SheetActionItem(
-                label = if (fileItem.isFavorite) "Remove from Favorites" else "Add to Favorites",
+                label = stringResource(if (fileItem.isFavorite) R.string.favorites_remove else R.string.documents_reader_menu_add_favorite),
                 icon = if (fileItem.isFavorite) Icons.Default.Star else Icons.Outlined.StarBorder,
                 iconTint = if (fileItem.isFavorite) Color(0xFFFFB300) else null,
                 onClick = { onDismiss(); onFavoriteToggle(fileItem) }
@@ -196,7 +198,7 @@ fun FileActionSheet(
 
             if (!fileItem.isDirectory && showUploadToCloud) {
                 SheetActionItem(
-                    label = "Upload to Cloud",
+                    label = stringResource(R.string.comp_action_upload_cloud),
                     icon = Icons.Default.CloudUpload,
                     iconTint = Color(0xFF06B6D4),
                     onClick = { onDismiss(); onUploadToCloud(fileItem) }
@@ -205,7 +207,7 @@ fun FileActionSheet(
 
             if (!fileItem.isDirectory) {
                 SheetActionItem(
-                    label = "Move to Private Vault",
+                    label = stringResource(R.string.comp_action_move_vault),
                     icon = Icons.Default.Lock,
                     iconTint = Color(0xFF7857FF),
                     onClick = { onDismiss(); onMoveToVault(fileItem) }
@@ -213,7 +215,7 @@ fun FileActionSheet(
             }
 
             SheetActionItem(
-                label = "Compress to ZIP",
+                label = stringResource(R.string.files_compress_zip),
                 icon = Icons.Default.FolderZip,
                 iconTint = Color(0xFF10B981),
                 onClick = { onDismiss(); onCompressToZip(fileItem) }
@@ -221,7 +223,7 @@ fun FileActionSheet(
 
             if (fileItem.extension.lowercase() in listOf("zip", "rar", "7z", "tar", "gz")) {
                 SheetActionItem(
-                    label = "Extract ZIP",
+                    label = stringResource(R.string.files_extract_zip),
                     icon = Icons.Default.FolderZip,
                     iconTint = Color(0xFF00A8FF),
                     onClick = { onDismiss(); onExtract(fileItem) }
@@ -229,20 +231,20 @@ fun FileActionSheet(
             }
 
             SheetActionItem(
-                label = "Hide",
+                label = stringResource(R.string.files_hide),
                 icon = Icons.Default.VisibilityOff,
                 iconTint = Color(0xFF64748B),
                 onClick = { onDismiss(); onHide(fileItem) }
             )
 
             SheetActionItem(
-                label = "File Properties",
+                label = stringResource(R.string.comp_action_file_properties),
                 icon = Icons.Default.Info,
                 onClick = { showDetailsDialog = true }
             )
 
             SheetActionItem(
-                label = "Move to Trash",
+                label = stringResource(R.string.files_move_to_trash),
                 icon = Icons.Default.DeleteOutline,
                 iconTint = MaterialTheme.colorScheme.error,
                 onClick = {
@@ -263,7 +265,7 @@ fun FileActionSheet(
     if (showRenameDialog) {
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            title = { Text("Rename", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.documents_menu_rename), fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = renameText,
@@ -280,12 +282,12 @@ fun FileActionSheet(
                         onRename(fileItem, renameText)
                     }
                 ) {
-                    Text("Rename", color = primaryAccent, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.documents_menu_rename), color = primaryAccent, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRenameDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -301,34 +303,45 @@ fun FileActionSheet(
         )
         AlertDialog(
             onDismissRequest = { showDetailsDialog = false },
-            title = { Text("File Properties", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.comp_action_file_properties), fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    DetailRow(label = "Name", value = fileItem.name)
-                    DetailRow(label = "Category", value = fileItem.category.displayName)
-                    DetailRow(label = "Full Path", value = fileItem.path)
+                    DetailRow(label = stringResource(R.string.detail_name), value = fileItem.name)
+                    DetailRow(label = stringResource(R.string.comp_prop_category), value = stringResource(fileItem.category.displayNameRes))
+                    DetailRow(label = stringResource(R.string.comp_prop_full_path), value = fileItem.path)
                     if (fileItem.parentDirectory.isNotBlank()) {
-                        DetailRow(label = "Parent Directory", value = fileItem.parentDirectory)
+                        DetailRow(label = stringResource(R.string.comp_prop_parent_dir), value = fileItem.parentDirectory)
                     }
                     if (!fileItem.contentUriString.isNullOrBlank()) {
-                        DetailRow(label = "Content URI", value = fileItem.contentUriString)
+                        DetailRow(label = stringResource(R.string.comp_prop_content_uri), value = fileItem.contentUriString)
                     }
                     DetailRow(
-                        label = "Size",
-                        value = if (fileItem.isDirectory) "Folder" else "${fileItem.formattedSize} (${fileItem.sizeBytes} bytes)"
+                        label = stringResource(R.string.comp_prop_size),
+                        value = if (fileItem.isDirectory) {
+                            stringResource(R.string.files_folder_badge)
+                        } else {
+                            stringResource(R.string.documents_size_bytes_fmt, fileItem.formattedSize, fileItem.sizeBytes)
+                        }
                     )
-                    DetailRow(label = "MIME Type", value = fileItem.mimeType)
+                    DetailRow(label = stringResource(R.string.comp_prop_mime_type), value = fileItem.mimeType)
                     DetailRow(
-                        label = "Extension",
-                        value = if (fileItem.isDirectory) "Directory" else fileItem.extension.ifBlank { "None" }
+                        label = stringResource(R.string.comp_prop_extension),
+                        value = if (fileItem.isDirectory) {
+                            stringResource(R.string.comp_prop_directory)
+                        } else {
+                            fileItem.extension.ifBlank { stringResource(R.string.comp_prop_none) }
+                        }
                     )
-                    DetailRow(label = "Modified", value = dateFormatted)
-                    DetailRow(label = "Hidden", value = if (fileItem.isHidden) "Yes" else "No")
+                    DetailRow(label = stringResource(R.string.comp_prop_modified), value = dateFormatted)
+                    DetailRow(
+                        label = stringResource(R.string.comp_prop_hidden),
+                        value = stringResource(if (fileItem.isHidden) R.string.comp_yes else R.string.comp_no)
+                    )
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showDetailsDialog = false; onDismiss() }) {
-                    Text("OK", color = primaryAccent, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.action_ok), color = primaryAccent, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -338,9 +351,9 @@ fun FileActionSheet(
     if (showDeleteConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = false },
-            title = { Text("Move to Trash?", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.files_move_trash_title), fontWeight = FontWeight.Bold) },
             text = {
-                Text("\"${fileItem.name}\" will be moved to Trash. You can restore it or permanently delete it later from Trash.")
+                Text(stringResource(R.string.comp_move_trash_single_msg, fileItem.name))
             },
             confirmButton = {
                 TextButton(
@@ -350,12 +363,12 @@ fun FileActionSheet(
                         onMoveToTrash(fileItem)
                     }
                 ) {
-                    Text("Move to Trash", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.files_move_to_trash), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirmDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )

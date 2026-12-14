@@ -165,7 +165,7 @@ class SettingsRepository(
             animatedWavesEnabled = prefs[Keys.ANIMATED_WAVES] ?: true,
             fontScale = prefs[Keys.FONT_SCALE] ?: 1.0f,
 
-            languageTag = prefs[Keys.LANGUAGE_TAG] ?: "en",
+            languageTag = com.example.util.LocaleHelper.normalizeLanguageTag(prefs[Keys.LANGUAGE_TAG] ?: "en"),
             is24HourTime = prefs[Keys.IS_24_HOUR] ?: true,
             dateFormatPattern = prefs[Keys.DATE_FORMAT] ?: "YYYY-MM-DD",
 
@@ -246,7 +246,9 @@ class SettingsRepository(
 
     // --- Language & Formatting Updates ---
     suspend fun setLanguageTag(tag: String) {
-        dataStore.edit { it[Keys.LANGUAGE_TAG] = tag }
+        val normalized = com.example.util.LocaleHelper.normalizeLanguageTag(tag)
+        com.example.util.LocaleHelper.persistLanguageTagSync(context, normalized)
+        dataStore.edit { it[Keys.LANGUAGE_TAG] = normalized }
     }
 
     suspend fun setIs24HourTime(is24Hour: Boolean) {
@@ -470,6 +472,7 @@ class SettingsRepository(
 
     suspend fun resetAllPreferences() {
         legacyHiddenPrefs.edit().putBoolean("show_hidden_files", false).apply()
+        com.example.util.LocaleHelper.persistLanguageTagSync(context, "en")
         vaultManager.setBiometricsEnabled(false)
         vaultManager.setFingerprintEnabled(false)
         vaultManager.setFaceEnabled(false)

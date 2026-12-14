@@ -66,11 +66,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.local.LinkupFolderCategory
 import com.example.data.local.LinkupStorageManager
 import com.example.data.model.FileItem
@@ -209,7 +211,7 @@ fun ZipToolScreen(
 
     if (showDestPicker) {
         FolderPickerDialog(
-            title = "ZIP Destination Folder",
+            title = stringResource(R.string.zip_dest_folder_title),
             initialDir = destinationDir,
             quickFolders = quickFolders,
             listSubdirectories = listSubdirectories,
@@ -291,7 +293,7 @@ fun ZipToolScreen(
                             OutlinedTextField(
                                 value = inspectPassword,
                                 onValueChange = { inspectPassword = it },
-                                label = { Text("Password (if encrypted)") },
+                                label = { Text(stringResource(R.string.zip_inspect_password_label)) },
                                 visualTransformation = PasswordVisualTransformation(),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
@@ -308,13 +310,25 @@ fun ZipToolScreen(
                                 },
                                 modifier = Modifier.height(48.dp)
                             ) {
-                                Text("Open")
+                                Text(stringResource(R.string.file_action_open))
                             }
                         }
                     }
                     inspectedInfo?.let { info ->
                         Text(
-                            text = "${info.entryCount} entries • ${StorageDevice.formatBytes(info.totalUncompressedBytes)} uncompressed${if (info.isEncrypted) " • Encrypted" else ""}",
+                            text = if (info.isEncrypted) {
+                                stringResource(
+                                    R.string.zip_inspect_summary_encrypted_fmt,
+                                    info.entryCount,
+                                    StorageDevice.formatBytes(info.totalUncompressedBytes)
+                                )
+                            } else {
+                                stringResource(
+                                    R.string.zip_inspect_summary_fmt,
+                                    info.entryCount,
+                                    StorageDevice.formatBytes(info.totalUncompressedBytes)
+                                )
+                            },
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = primaryAccent
@@ -381,7 +395,7 @@ fun ZipToolScreen(
                     },
                     modifier = Modifier.height(48.dp)
                 ) {
-                    Text("Extract")
+                    Text(stringResource(R.string.zip_action_extract))
                 }
             },
             dismissButton = {
@@ -393,7 +407,7 @@ fun ZipToolScreen(
                     },
                     modifier = Modifier.height(48.dp)
                 ) {
-                    Text("Close")
+                    Text(stringResource(R.string.action_close))
                 }
             }
         )
@@ -403,12 +417,12 @@ fun ZipToolScreen(
         AlertDialog(
             onDismissRequest = { renameTargetZip = null },
             shape = RoundedCornerShape(20.dp),
-            title = { Text("Rename ZIP Archive", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.zip_rename_dialog_title), fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = renameInputText,
                     onValueChange = { renameInputText = it },
-                    label = { Text("Archive Name") },
+                    label = { Text(stringResource(R.string.zip_archive_name_label)) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -428,12 +442,12 @@ fun ZipToolScreen(
                     },
                     modifier = Modifier.height(48.dp)
                 ) {
-                    Text("Rename")
+                    Text(stringResource(R.string.file_action_rename))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { renameTargetZip = null }, modifier = Modifier.height(48.dp)) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -443,8 +457,8 @@ fun ZipToolScreen(
         AlertDialog(
             onDismissRequest = { deleteTargetZip = null },
             shape = RoundedCornerShape(20.dp),
-            title = { Text("Delete ZIP Archive?", fontWeight = FontWeight.Bold) },
-            text = { Text("Delete '${archive.name}' from ${archive.parentDirectory}?") },
+            title = { Text(stringResource(R.string.zip_delete_dialog_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.zip_delete_dialog_body_fmt, archive.name, archive.parentDirectory)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -456,20 +470,20 @@ fun ZipToolScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.height(48.dp)
                 ) {
-                    Text("Delete")
+                    Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleteTargetZip = null }, modifier = Modifier.height(48.dp)) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
     }
 
     ToolPageLayout(
-        title = "ZIP Tool",
-        subtitle = "Create, browse & extract ZIP archives",
+        title = stringResource(R.string.zip_tool_title),
+        subtitle = stringResource(R.string.zip_tool_subtitle),
         icon = Icons.Default.FolderZip,
         iconBg = Color(0xFF10B981),
         onBack = onBack,
@@ -491,8 +505,8 @@ fun ZipToolScreen(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 listOf(
-                    0 to "Create ZIP",
-                    1 to "ZIP Files (${zipFiles.size})"
+                    0 to stringResource(R.string.zip_tab_create),
+                    1 to stringResource(R.string.zip_tab_files_fmt, zipFiles.size)
                 ).forEach { (idx, label) ->
                     val selected = activeTab == idx
                     Surface(
@@ -560,12 +574,12 @@ fun ZipToolScreen(
                             enabled = parentDir != null && parentDir.canRead(),
                             modifier = Modifier.size(40.dp)
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Parent folder")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.zip_parent_folder_desc))
                         }
                         Spacer(modifier = Modifier.width(4.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = File(browsePath).name.ifBlank { "Storage" },
+                                text = File(browsePath).name.ifBlank { stringResource(R.string.files_storage_breadcrumb) },
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -581,7 +595,7 @@ fun ZipToolScreen(
                         }
                         if (selectedSources.isNotEmpty()) {
                             TextButton(onClick = { selectedSources.clear() }) {
-                                Text("Clear (${selectedSources.size})", fontSize = 11.sp)
+                                Text(stringResource(R.string.zip_clear_n_fmt, selectedSources.size), fontSize = 11.sp)
                             }
                         }
                     }
@@ -608,7 +622,7 @@ fun ZipToolScreen(
                         } else {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text(
-                                    text = "This folder is empty",
+                                    text = stringResource(R.string.zip_empty_folder),
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -667,7 +681,7 @@ fun ZipToolScreen(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
-                                                text = if (item.isDirectory) "Folder • Tap to open" else item.formattedSize,
+                                                text = if (item.isDirectory) stringResource(R.string.zip_folder_tap_open) else item.formattedSize,
                                                 fontSize = 11.sp,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -707,7 +721,7 @@ fun ZipToolScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Destination Folder", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.zip_dest_folder_label), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
                                     text = destinationDir.absolutePath,
                                     fontSize = 12.sp,
@@ -716,7 +730,7 @@ fun ZipToolScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            Text("Choose", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = primaryAccent)
+                            Text(stringResource(R.string.action_choose), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = primaryAccent)
                         }
 
                         OutlinedTextField(
@@ -726,7 +740,7 @@ fun ZipToolScreen(
                                 userEditedName = true
                                 createStatusError = null
                             },
-                            label = { Text("ZIP Filename") },
+                            label = { Text(stringResource(R.string.zip_filename_label)) },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
@@ -740,9 +754,9 @@ fun ZipToolScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             listOf(
-                                ArchiveDuplicatePolicy.RENAME to "Rename",
-                                ArchiveDuplicatePolicy.OVERWRITE to "Overwrite",
-                                ArchiveDuplicatePolicy.FAIL to "Error"
+                                ArchiveDuplicatePolicy.RENAME to stringResource(R.string.zip_policy_rename),
+                                ArchiveDuplicatePolicy.OVERWRITE to stringResource(R.string.zip_policy_overwrite),
+                                ArchiveDuplicatePolicy.FAIL to stringResource(R.string.zip_policy_error)
                             ).forEach { (policy, label) ->
                                 FilterChip(
                                     selected = duplicatePolicy == policy,
@@ -757,7 +771,7 @@ fun ZipToolScreen(
                                 leadingIcon = {
                                     Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(14.dp))
                                 },
-                                label = { Text("AES", fontSize = 10.sp) }
+                                label = { Text(stringResource(R.string.zip_aes_chip), fontSize = 10.sp) }
                             )
                         }
 
@@ -765,7 +779,7 @@ fun ZipToolScreen(
                             OutlinedTextField(
                                 value = passwordInput,
                                 onValueChange = { passwordInput = it },
-                                label = { Text("Optional AES-256 Password") },
+                                label = { Text(stringResource(R.string.zip_optional_aes_password)) },
                                 visualTransformation = PasswordVisualTransformation(),
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
@@ -784,11 +798,11 @@ fun ZipToolScreen(
                             onClick = {
                                 val trimmedName = archiveNameInput.trim()
                                 if (trimmedName.isEmpty() || trimmedName.contains('/')) {
-                                    createStatusError = "Enter a valid ZIP filename."
+                                    createStatusError = context.getString(R.string.zip_error_invalid_name)
                                     return@Button
                                 }
                                 if (usePassword && passwordInput.isBlank()) {
-                                    createStatusError = "Enter a password or disable AES encryption."
+                                    createStatusError = context.getString(R.string.zip_error_empty_aes)
                                     return@Button
                                 }
                                 val sourcesList = selectedSources.values.toList()
@@ -829,7 +843,7 @@ fun ZipToolScreen(
                             Icon(Icons.Default.Archive, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "ZIP (${selectedSources.size} selected)",
+                                text = stringResource(R.string.zip_btn_n_selected_fmt, selectedSources.size),
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
@@ -871,7 +885,7 @@ fun ZipToolScreen(
                                     tint = Color.Gray,
                                     modifier = Modifier.size(44.dp)
                                 )
-                                Text("No ZIP files found", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                Text(stringResource(R.string.zip_no_files_found), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                             }
                         }
                     }
@@ -962,7 +976,7 @@ fun ZipToolScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Unarchive,
-                                            contentDescription = "Extract ${zipItem.name}",
+                                            contentDescription = stringResource(R.string.zip_extract_named_desc, zipItem.name),
                                             tint = Color(0xFF00A8FF)
                                         )
                                     }
@@ -972,14 +986,14 @@ fun ZipToolScreen(
                                             onClick = { menuExpanded = true },
                                             modifier = Modifier.size(48.dp)
                                         ) {
-                                            Icon(Icons.Default.MoreVert, contentDescription = "More actions")
+                                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.action_more_actions))
                                         }
                                         DropdownMenu(
                                             expanded = menuExpanded,
                                             onDismissRequest = { menuExpanded = false }
                                         ) {
                                             DropdownMenuItem(
-                                                text = { Text("Open") },
+                                                text = { Text(stringResource(R.string.file_action_open)) },
                                                 leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null) },
                                                 onClick = {
                                                     menuExpanded = false
@@ -996,7 +1010,7 @@ fun ZipToolScreen(
                                                 }
                                             )
                                             DropdownMenuItem(
-                                                text = { Text("Extract") },
+                                                text = { Text(stringResource(R.string.zip_action_extract)) },
                                                 leadingIcon = { Icon(Icons.Default.Unarchive, contentDescription = null) },
                                                 onClick = {
                                                     menuExpanded = false
@@ -1008,7 +1022,7 @@ fun ZipToolScreen(
                                                 }
                                             )
                                             DropdownMenuItem(
-                                                text = { Text("Rename") },
+                                                text = { Text(stringResource(R.string.file_action_rename)) },
                                                 leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
                                                 onClick = {
                                                     menuExpanded = false
@@ -1017,7 +1031,7 @@ fun ZipToolScreen(
                                                 }
                                             )
                                             DropdownMenuItem(
-                                                text = { Text("Share") },
+                                                text = { Text(stringResource(R.string.file_action_share)) },
                                                 leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
                                                 onClick = {
                                                     menuExpanded = false
@@ -1025,7 +1039,7 @@ fun ZipToolScreen(
                                                 }
                                             )
                                             DropdownMenuItem(
-                                                text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                                                text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
                                                 leadingIcon = {
                                                     Icon(
                                                         Icons.Default.Delete,

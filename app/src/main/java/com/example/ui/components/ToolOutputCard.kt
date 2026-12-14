@@ -33,10 +33,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.StorageDevice
 import com.example.util.ShareActionResult
 import com.example.util.ShareHelper
@@ -61,7 +63,7 @@ fun ToolOutputBanner(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.Error, contentDescription = "Error", tint = Color(0xFFEF4444), modifier = Modifier.size(20.dp))
+            Icon(Icons.Default.Error, contentDescription = stringResource(R.string.comp_error_desc), tint = Color(0xFFEF4444), modifier = Modifier.size(20.dp))
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = errorMessage,
@@ -81,7 +83,7 @@ fun ToolOutputBanner(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.CheckCircle, contentDescription = "Success", tint = Color(0xFF10B981), modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.CheckCircle, contentDescription = stringResource(R.string.comp_success_desc), tint = Color(0xFF10B981), modifier = Modifier.size(20.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -92,13 +94,13 @@ fun ToolOutputBanner(
                     )
                     if (outputFile != null && outputFile.exists()) {
                         val sizeText = if (outputFile.isDirectory) {
-                            "${outputFile.listFiles()?.size ?: 0} items"
+                            stringResource(R.string.comp_items_count_fmt, outputFile.listFiles()?.size ?: 0)
                         } else {
                             StorageDevice.formatBytes(outputFile.length())
                         }
                         val readableLocation = com.example.data.local.LinkupStorageManager.formatReadableLocation(context, outputFile)
                         Text(
-                            text = "Saved to: $readableLocation ($sizeText)",
+                            text = stringResource(R.string.comp_saved_to_fmt, readableLocation, sizeText),
                             fontSize = 10.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
@@ -128,7 +130,7 @@ fun ToolOutputBanner(
                         ) {
                             Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Open", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.documents_menu_open), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
 
                         OutlinedButton(
@@ -144,22 +146,22 @@ fun ToolOutputBanner(
                         ) {
                             Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Share", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.documents_menu_share), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
 
                     OutlinedButton(
                         onClick = {
                             val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cb.setPrimaryClip(ClipData.newPlainText("Path", outputFile.absolutePath))
-                            onShowMessage("Output path copied")
+                            cb.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.comp_path_label), outputFile.absolutePath))
+                            onShowMessage(context.getString(R.string.comp_path_copied_msg))
                         },
                         shape = RoundedCornerShape(8.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = "Copy path", modifier = Modifier.size(14.dp))
+                        Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.comp_copy_path_desc), modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Path", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.comp_path_label), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

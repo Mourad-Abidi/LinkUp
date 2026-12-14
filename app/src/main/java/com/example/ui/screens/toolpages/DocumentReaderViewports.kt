@@ -54,12 +54,14 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.processing.DocumentContentEngine
 import com.example.data.processing.DocumentLoadResult
 import com.example.data.processing.DocumentPageDimensions
@@ -637,7 +639,7 @@ internal fun PdfLazyPageCard(
                             strokeWidth = 2.5.dp
                         )
                         Text(
-                            text = "Page ${pageIndex + 1} / $totalPages",
+                            text = stringResource(R.string.doc_reader_page_slash_fmt, pageIndex + 1, totalPages),
                             fontSize = 11.sp,
                             color = ReaderTextPaperMuted
                         )
@@ -648,7 +650,7 @@ internal fun PdfLazyPageCard(
                     if (!res.data.isRecycled) {
                         Image(
                             bitmap = res.data.asImageBitmap(),
-                            contentDescription = "Page ${pageIndex + 1} of $totalPages",
+                            contentDescription = stringResource(R.string.doc_reader_page_of_fmt, pageIndex + 1, totalPages),
                             contentScale = ContentScale.FillWidth,
                             modifier = Modifier.fillMaxSize()
                         )

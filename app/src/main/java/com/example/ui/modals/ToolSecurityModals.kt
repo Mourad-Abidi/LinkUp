@@ -73,12 +73,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.local.VaultManager
 import com.example.data.model.FileItem
 import com.example.ui.theme.DarkElectricBlue
@@ -104,7 +106,7 @@ fun AppLockModal(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Security, contentDescription = null, tint = Color(0xFF0284C7))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("App Lock & Privacy", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(R.string.modal_app_lock_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         },
         text = {
@@ -115,8 +117,8 @@ fun AppLockModal(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Enable App Lock", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("Require PIN or Fingerprint when launching LinkUp", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.modal_app_lock_enable), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(stringResource(R.string.modal_app_lock_enable_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = isAppLockOn, onCheckedChange = { isAppLockOn = it })
                 }
@@ -127,19 +129,19 @@ fun AppLockModal(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Biometric Authentication", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("Use fingerprint or face recognition", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.modal_app_lock_bio), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(stringResource(R.string.modal_app_lock_bio_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = isBiometricsOn, onCheckedChange = { isBiometricsOn = it })
                 }
 
                 Column {
-                    Text("Change 4-Digit Security PIN", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(stringResource(R.string.modal_app_lock_change_pin), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Spacer(modifier = Modifier.height(4.dp))
                     OutlinedTextField(
                         value = newPin,
                         onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) newPin = it },
-                        placeholder = { Text("Enter 4 digits (optional)") },
+                        placeholder = { Text(stringResource(R.string.modal_app_lock_pin_hint)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -147,14 +149,18 @@ fun AppLockModal(
                 }
 
                 Column {
-                    Text("Auto-Lock Timeout", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(stringResource(R.string.modal_app_lock_timeout), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Immediately", "1 min", "5 min").forEach { t ->
+                        listOf(
+                            "Immediately" to stringResource(R.string.modal_timeout_immediately),
+                            "1 min" to stringResource(R.string.modal_timeout_1min),
+                            "5 min" to stringResource(R.string.modal_timeout_5min)
+                        ).forEach { (key, label) ->
                             FilterChip(
-                                selected = lockTimeout == t,
-                                onClick = { lockTimeout = t },
-                                label = { Text(t, fontSize = 10.sp) }
+                                selected = lockTimeout == key,
+                                onClick = { lockTimeout = key },
+                                label = { Text(label, fontSize = 10.sp) }
                             )
                         }
                     }
@@ -171,11 +177,11 @@ fun AppLockModal(
                     onDismiss()
                 }
             ) {
-                Text("Save Settings")
+                Text(stringResource(R.string.modal_save_settings))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }
@@ -199,7 +205,7 @@ fun SecureTransferModal(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Security, contentDescription = null, tint = Color(0xFF10B981))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Secure Encrypted Transfer", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(R.string.modal_secure_transfer_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         },
         text = {
@@ -213,14 +219,14 @@ fun SecureTransferModal(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Key, contentDescription = null, tint = Color(0xFF10B981), modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("End-to-End Encryption Active", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF10B981))
+                            Text(stringResource(R.string.modal_e2e_active), fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF10B981))
                         }
-                        Text("Session Key: $aesKey", fontSize = 10.sp, fontFamily = FontFamily.Monospace)
-                        Text("Pairing Code: $oneTimePin", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text(stringResource(R.string.modal_session_key_fmt, aesKey), fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                        Text(stringResource(R.string.modal_pairing_code_fmt, oneTimePin), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
 
-                Text("Select file to beam securely:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.modal_select_file_beam), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(allFiles.filter { !it.isDirectory }) { f ->
                         val isSel = f.id == selectedFile?.id
@@ -240,7 +246,7 @@ fun SecureTransferModal(
                 if (isTransferring) {
                     Column {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Transmitting to Peer...", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.modal_transmitting_peer), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Text("${(transferProgress * 100).toInt()}% • 24.8 MB/s", fontSize = 11.sp, color = Color(0xFF10B981))
                         }
                         Spacer(modifier = Modifier.height(4.dp))
@@ -262,11 +268,11 @@ fun SecureTransferModal(
                 enabled = selectedFile != null,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
             ) {
-                Text(if (isTransferring) "Transfer Complete" else "Beam Encrypted File")
+                Text(stringResource(if (isTransferring) R.string.modal_transfer_complete else R.string.modal_beam_encrypted_file))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
         }
     )
 }
@@ -293,7 +299,7 @@ fun HiddenFilesModal(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (showHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff, contentDescription = null, tint = Color(0xFF8B5CF6))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Hidden Files Manager", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(R.string.modal_hidden_files_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         },
         text = {
@@ -304,8 +310,8 @@ fun HiddenFilesModal(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Show Dotfiles & Hidden Files", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("Show files starting with '.' in file browser", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.modal_show_dotfiles), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(stringResource(R.string.modal_show_dotfiles_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = showHidden, onCheckedChange = {
                         showHidden = it
@@ -313,7 +319,7 @@ fun HiddenFilesModal(
                     })
                 }
 
-                Text("Discovered Hidden Files (${hiddenSamples.size}):", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.modal_discovered_hidden_fmt, hiddenSamples.size), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 LazyColumn(modifier = Modifier.height(180.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(hiddenSamples) { hFile ->
                         Surface(
@@ -332,7 +338,7 @@ fun HiddenFilesModal(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
         }
     )
 }
@@ -352,12 +358,12 @@ fun ShareAnythingModal(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = Color(0xFF0284C7))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Share Anything", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(R.string.modal_share_anything_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Choose sharing protocol:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.modal_choose_protocol), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                 // Option 1: Local Web Share
                 Surface(
@@ -369,8 +375,8 @@ fun ShareAnythingModal(
                         Icon(Icons.Default.Wifi, contentDescription = null, tint = Color(0xFF0284C7), modifier = Modifier.size(24.dp))
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("LinkUp Web Share (Hotspot)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text("Open in any browser: http://192.168.1.105:8080", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.modal_share_web_title), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(stringResource(R.string.modal_share_web_desc_fmt, "http://192.168.1.105:8080"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -385,8 +391,8 @@ fun ShareAnythingModal(
                         Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = Color(0xFF0284C7), modifier = Modifier.size(24.dp))
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("LinkUp Direct Beam", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text("High-speed WiFi Direct transfer to nearby devices", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.modal_share_beam_title), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(stringResource(R.string.modal_share_beam_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -398,10 +404,10 @@ fun ShareAnythingModal(
                     modifier = Modifier.fillMaxWidth().clickable {
                         val sendIntent = Intent().apply {
                             action = Intent.ACTION_SEND
-                            putExtra(Intent.EXTRA_TEXT, "Shared from LinkUp - Modern File Hub")
+                            putExtra(Intent.EXTRA_TEXT, context.getString(R.string.modal_share_text_body))
                             type = "text/plain"
                         }
-                        context.startActivity(Intent.createChooser(sendIntent, "Share with LinkUp"))
+                        context.startActivity(Intent.createChooser(sendIntent, context.getString(R.string.modal_share_chooser_title)))
                         onDismiss()
                     }
                 ) {
@@ -409,15 +415,15 @@ fun ShareAnythingModal(
                         Icon(Icons.Default.Share, contentDescription = null, tint = Color(0xFF0284C7), modifier = Modifier.size(24.dp))
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Standard Android Share", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text("Send through WhatsApp, Drive, Bluetooth, etc.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.modal_share_system_title), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(stringResource(R.string.modal_share_system_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss) { Text("Done") }
+            Button(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
         }
     )
 }
@@ -439,12 +445,12 @@ fun LargeFilesModal(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.DriveFileMove, contentDescription = null, tint = Color(0xFF0284C7))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Large Files Cleaner (${largeFiles.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(R.string.modal_large_cleaner_title_fmt, largeFiles.size), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         },
         text = {
             Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Files consuming significant device storage space:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.modal_large_cleaner_desc), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(largeFiles) { file ->
                         val isChecked = selectedFiles.contains(file)
@@ -481,7 +487,7 @@ fun LargeFilesModal(
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7857FF))
                         ) {
-                            Text("Move to Vault", fontSize = 11.sp)
+                            Text(stringResource(R.string.comp_action_move_vault), fontSize = 11.sp)
                         }
 
                         Button(
@@ -493,14 +499,14 @@ fun LargeFilesModal(
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                         ) {
-                            Text("Delete (${selectedFiles.size})", fontSize = 11.sp)
+                            Text(stringResource(R.string.modal_delete_count_fmt, selectedFiles.size), fontSize = 11.sp)
                         }
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
         }
     )
 }
@@ -528,22 +534,22 @@ fun AllToolsHubModal(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.CleaningServices, contentDescription = null, tint = Color(0xFF0284C7))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("All Files Utilities Hub", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(R.string.modal_all_tools_hub_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         },
         text = {
             Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TabRow(selectedTabIndex = selectedTool) {
-                    Tab(selected = selectedTool == 0, onClick = { selectedTool = 0 }, text = { Text("Duplicates", fontSize = 11.sp) })
-                    Tab(selected = selectedTool == 1, onClick = { selectedTool = 1 }, text = { Text("Folders", fontSize = 11.sp) })
-                    Tab(selected = selectedTool == 2, onClick = { selectedTool = 2 }, text = { Text("Rename", fontSize = 11.sp) })
-                    Tab(selected = selectedTool == 3, onClick = { selectedTool = 3 }, text = { Text("Checksum", fontSize = 11.sp) })
+                    Tab(selected = selectedTool == 0, onClick = { selectedTool = 0 }, text = { Text(stringResource(R.string.modal_hub_tab_duplicates), fontSize = 11.sp) })
+                    Tab(selected = selectedTool == 1, onClick = { selectedTool = 1 }, text = { Text(stringResource(R.string.modal_hub_tab_folders), fontSize = 11.sp) })
+                    Tab(selected = selectedTool == 2, onClick = { selectedTool = 2 }, text = { Text(stringResource(R.string.modal_hub_tab_rename), fontSize = 11.sp) })
+                    Tab(selected = selectedTool == 3, onClick = { selectedTool = 3 }, text = { Text(stringResource(R.string.modal_hub_tab_checksum), fontSize = 11.sp) })
                 }
 
                 when (selectedTool) {
                     0 -> { // DUPLICATES
-                        Text("Duplicate File Scanner", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("Scans files across internal storage to identify byte-for-byte matching clones.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.modal_hub_dup_title), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(stringResource(R.string.modal_hub_dup_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(10.dp))
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -551,9 +557,9 @@ fun AllToolsHubModal(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Text("Scan Results:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("• 2 matching duplicate items identified (e.g. Project_Aerodynamics.pdf)", fontSize = 11.sp)
-                                Text("• 4.0 MB reclaimable storage space", fontSize = 11.sp, color = Color(0xFF10B981), fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.modal_hub_scan_results), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(stringResource(R.string.modal_hub_dup_sample), fontSize = 11.sp)
+                                Text(stringResource(R.string.modal_hub_dup_reclaim), fontSize = 11.sp, color = Color(0xFF10B981), fontWeight = FontWeight.Bold)
                             }
                         }
                         Spacer(modifier = Modifier.weight(1f))
@@ -565,13 +571,13 @@ fun AllToolsHubModal(
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7))
                         ) {
-                            Text("Clean Duplicates (Reclaim 4 MB)")
+                            Text(stringResource(R.string.modal_hub_dup_clean_btn))
                         }
                     }
 
                     1 -> { // EMPTY FOLDERS
-                        Text("Empty Directory Sweeper", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("Removes leftover empty directories created by uninstalled apps or file operations.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.modal_hub_empty_title), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(stringResource(R.string.modal_hub_empty_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(10.dp))
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -579,8 +585,8 @@ fun AllToolsHubModal(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Text("Scan Status: Ready", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("• Scans: Downloads, DCIM, Documents, Android cache", fontSize = 11.sp)
+                                Text(stringResource(R.string.modal_hub_scan_ready), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(stringResource(R.string.modal_hub_scan_dirs), fontSize = 11.sp)
                             }
                         }
                         Spacer(modifier = Modifier.weight(1f))
@@ -591,25 +597,25 @@ fun AllToolsHubModal(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Remove Empty Folders Now")
+                            Text(stringResource(R.string.modal_hub_empty_clean_btn))
                         }
                     }
 
                     2 -> { // BATCH RENAME
-                        Text("Batch File Renamer", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("Find and replace text across all filenames in current directory.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.modal_hub_rename_title), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(stringResource(R.string.modal_hub_rename_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(6.dp))
                         OutlinedTextField(
                             value = renameFind,
                             onValueChange = { renameFind = it },
-                            label = { Text("Find Text") },
+                            label = { Text(stringResource(R.string.modal_hub_find_label)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = renameReplace,
                             onValueChange = { renameReplace = it },
-                            label = { Text("Replace With") },
+                            label = { Text(stringResource(R.string.modal_hub_replace_label)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -622,13 +628,13 @@ fun AllToolsHubModal(
                             modifier = Modifier.fillMaxWidth(),
                             enabled = renameFind.isNotBlank()
                         ) {
-                            Text("Batch Rename Matching Files")
+                            Text(stringResource(R.string.modal_hub_rename_btn))
                         }
                     }
 
                     3 -> { // CHECKSUM
-                        Text("Cryptographic File Checksum", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("Verify file integrity via SHA-256 and MD5 hashes.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.modal_hub_checksum_title), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(stringResource(R.string.modal_hub_checksum_desc), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(6.dp))
                         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(allFiles.filter { !it.isDirectory }) { f ->
@@ -665,7 +671,7 @@ fun AllToolsHubModal(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
         }
     )
 }

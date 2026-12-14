@@ -58,6 +58,7 @@ class AuthSystemTest {
         context = ApplicationProvider.getApplicationContext()
         AuthManager.testTransportFactory = null
         AuthSessionStorage(context).clearSession()
+        AuthSessionStorage(context).setIntroCompleted(true)
     }
 
     @After

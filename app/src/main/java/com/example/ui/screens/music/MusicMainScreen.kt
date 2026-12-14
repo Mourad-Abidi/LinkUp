@@ -54,9 +54,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.music.MusicPlaylist
 import com.example.data.music.MusicSection
 import com.example.data.music.MusicSettingsState
@@ -169,24 +171,32 @@ fun MusicMainScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.action_back),
                             tint = MusicPalette.TextPrimary,
                             modifier = Modifier.size(22.dp)
                         )
                     }
 
+                    val songsLabel = stringResource(
+                        if (state.allTracks.size == 1) R.string.music_song_count_one else R.string.music_song_count_many,
+                        state.allTracks.size
+                    )
+                    val playlistsLabel = stringResource(
+                        if (state.playlists.size == 1) R.string.music_playlist_count_one else R.string.music_playlist_count_many,
+                        state.playlists.size
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Music",
+                            text = stringResource(R.string.shortcut_music_short),
                             color = MusicPalette.TextPrimary,
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = if (state.isLoadingLibrary && state.allTracks.isEmpty()) {
-                                "Scanning audio..."
+                                stringResource(R.string.music_scanning_audio)
                             } else {
-                                "${state.allTracks.size} songs • ${state.playlists.size} playlists"
+                                "$songsLabel • $playlistsLabel"
                             },
                             color = MusicPalette.TextSecondary,
                             fontSize = 12.sp
@@ -197,8 +207,10 @@ fun MusicMainScreen(
                         onClick = {
                             val launched = MusicWidgetUpdater.requestPinMusicWidget(context)
                             onShowMessage(
-                                if (launched) "Pin widget prompt opened"
-                                else "Long-press home screen > Widgets > LinkUp Music to add."
+                                context.getString(
+                                    if (launched) R.string.music_pin_widget_prompt_opened
+                                    else R.string.music_pin_widget_manual_hint
+                                )
                             )
                         },
                         modifier = Modifier
@@ -207,7 +219,7 @@ fun MusicMainScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Widgets,
-                            contentDescription = "Pin Music Widget to Home Screen",
+                            contentDescription = stringResource(R.string.music_pin_widget_desc),
                             tint = MusicPalette.TextSecondary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -226,7 +238,7 @@ fun MusicMainScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.GraphicEq,
-                                contentDescription = "Open Full Player",
+                                contentDescription = stringResource(R.string.music_open_full_player_desc),
                                 tint = MusicPalette.RedAccent,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -280,7 +292,7 @@ fun MusicMainScreen(
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = section.label,
+                            text = stringResource(section.labelRes),
                             color = if (selected) MusicPalette.OnAccent else MusicPalette.TextPrimary,
                             fontSize = 12.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
@@ -325,7 +337,7 @@ fun MusicMainScreen(
             if (!state.permissionState.hasPermission) {
                 MusicPermissionBanner(
                     message = state.permissionState.statusMessage
-                        ?: "Allow audio media access to detect and play music files stored on your device.",
+                        ?: stringResource(R.string.music_permission_message),
                     onGrantClick = onRequestPermissions,
                     onSettingsClick = onOpenAppSettings
                 )
@@ -367,15 +379,15 @@ fun MusicMainScreen(
                         resolvePlaylistTracks = resolvePlaylistTracks,
                         onCreatePlaylist = { name ->
                             onCreatePlaylist(name, emptyList())
-                            onShowMessage("Created playlist '$name'")
+                            onShowMessage(context.getString(R.string.music_playlist_created_fmt, name))
                         },
                         onRenamePlaylist = { id, newName ->
                             onRenamePlaylist(id, newName)
-                            onShowMessage("Playlist renamed")
+                            onShowMessage(context.getString(R.string.music_playlist_renamed))
                         },
                         onDeletePlaylist = { id ->
                             onDeletePlaylist(id)
-                            onShowMessage("Playlist deleted")
+                            onShowMessage(context.getString(R.string.music_playlist_deleted))
                         },
                         onAddTrackToPlaylist = { pid, path ->
                             onAddTrackToPlaylist(pid, path)
@@ -414,7 +426,7 @@ fun MusicMainScreen(
                         onPlayTrack = onPlayTrack,
                         onClearHistory = {
                             onClearRecentlyPlayed()
-                            onShowMessage("Recently Played history cleared")
+                            onShowMessage(context.getString(R.string.music_recent_cleared))
                         },
                         onMoreTrackClick = { trk ->
                             menuSourcePlaylist = null
@@ -443,7 +455,7 @@ fun MusicMainScreen(
         val srcPl = menuSourcePlaylist
         MusicTrackMenuSheet(
             track = trk,
-            extraActionLabel = if (srcPl != null) "Remove from ${srcPl.name}" else null,
+            extraActionLabel = if (srcPl != null) stringResource(R.string.music_remove_from_playlist_fmt, srcPl.name) else null,
             onExtraAction = if (srcPl != null) {
                 { onRemoveTrackFromPlaylist(srcPl.id, trk.path) }
             } else {
@@ -456,11 +468,11 @@ fun MusicMainScreen(
             onPlayNow = { onPlayTrack(trk, state.allTracks) },
             onPlayNext = {
                 onPlayNext(trk)
-                onShowMessage("Queued '${trk.title}' to play next")
+                onShowMessage(context.getString(R.string.music_queued_next_fmt, trk.title))
             },
             onAddToQueue = {
                 onAddToQueue(trk)
-                onShowMessage("Added '${trk.title}' to queue")
+                onShowMessage(context.getString(R.string.music_added_to_queue_fmt, trk.title))
             },
             onToggleFavorite = { onToggleFavorite(trk) },
             onAddToPlaylist = { addToPlaylistTrack = trk },
@@ -490,11 +502,11 @@ fun MusicMainScreen(
             playlists = state.playlists,
             onAddTrackToExisting = { pl ->
                 onAddTrackToPlaylist(pl.id, trk.path)
-                onShowMessage("Added '${trk.title}' to ${pl.name}")
+                onShowMessage(context.getString(R.string.music_added_to_playlist_fmt, trk.title, pl.name))
             },
             onCreatePlaylistAndAdd = { name ->
                 onCreatePlaylist(name, listOf(trk.path))
-                onShowMessage("Created '$name' with '${trk.title}'")
+                onShowMessage(context.getString(R.string.music_created_playlist_with_track_fmt, name, trk.title))
             },
             onDismiss = { addToPlaylistTrack = null }
         )
@@ -511,7 +523,7 @@ fun MusicMainScreen(
         FileRenameDialog(
             file = trk.toFileItem(),
             primaryAccent = MusicPalette.RedAccent,
-            titleText = "Rename Audio",
+            titleText = stringResource(R.string.music_rename_audio_title),
             onDismiss = { renameTrack = null },
             onConfirmRename = { newName ->
                 onRenameTrack(trk, newName)
@@ -575,7 +587,7 @@ private fun MusicPermissionBanner(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            text = "Audio Permission Needed",
+            text = stringResource(R.string.music_permission_needed_title),
             color = MusicPalette.TextPrimary,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold
@@ -601,7 +613,7 @@ private fun MusicPermissionBanner(
                     .height(42.dp)
                     .testTag("music_grant_permission_button")
             ) {
-                Text("Grant Access", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.music_grant_access), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
                 onClick = onSettingsClick,
@@ -616,7 +628,7 @@ private fun MusicPermissionBanner(
                     .height(42.dp)
                     .testTag("music_open_settings_button")
             ) {
-                Text("Open Settings", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.music_open_settings), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }

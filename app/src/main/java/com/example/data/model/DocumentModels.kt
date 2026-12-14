@@ -1,18 +1,21 @@
 package com.example.data.model
 
+import android.content.Context
 import android.os.Build
+import androidx.annotation.StringRes
+import com.example.R
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
 import java.util.Locale
 
-enum class DocumentFilter(val label: String) {
-    ALL("All"),
-    PDF("PDF"),
-    WORD("Word"),
-    EXCEL("Excel"),
-    POWERPOINT("PowerPoint"),
-    TEXT("Text")
+enum class DocumentFilter(val label: String, @param:StringRes val labelRes: Int) {
+    ALL("All", R.string.search_filter_all),
+    PDF("PDF", R.string.category_pdf),
+    WORD("Word", R.string.doc_filter_word),
+    EXCEL("Excel", R.string.doc_filter_excel),
+    POWERPOINT("PowerPoint", R.string.doc_filter_powerpoint),
+    TEXT("Text", R.string.doc_filter_text)
 }
 
 object DocumentClassifier {
@@ -92,6 +95,34 @@ object DocumentClassifier {
     fun matchesFilter(item: FileItem, filter: DocumentFilter): Boolean {
         val docType = classify(item) ?: return false
         return filter == DocumentFilter.ALL || docType == filter
+    }
+
+    fun getTypeLabel(context: Context, item: FileItem): String {
+        val ext = item.extension.ifBlank {
+            item.name.substringAfterLast('.', "")
+        }.lowercase(Locale.ROOT)
+        val extLabel = ext.uppercase(Locale.ROOT).takeIf { it.isNotBlank() }
+        val baseRes = when (classify(item)) {
+            DocumentFilter.PDF -> R.string.doc_type_pdf
+            DocumentFilter.WORD -> R.string.doc_type_word
+            DocumentFilter.EXCEL -> if (ext == "csv") R.string.doc_type_csv else R.string.doc_type_excel
+            DocumentFilter.POWERPOINT -> R.string.doc_type_powerpoint
+            DocumentFilter.TEXT -> when (ext) {
+                "md", "markdown" -> R.string.doc_type_markdown
+                "json" -> R.string.doc_type_json
+                "xml" -> R.string.doc_type_xml
+                "html", "htm" -> R.string.doc_type_html
+                "log" -> R.string.doc_type_log
+                else -> R.string.doc_type_text
+            }
+            else -> R.string.doc_type_generic
+        }
+        val base = context.getString(baseRes)
+        return if (extLabel != null) {
+            context.getString(R.string.doc_type_with_ext_fmt, base, extLabel)
+        } else {
+            base
+        }
     }
 
     fun getTypeLabel(item: FileItem): String {

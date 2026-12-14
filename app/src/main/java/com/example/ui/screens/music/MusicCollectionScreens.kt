@@ -56,11 +56,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.music.MusicPlaylist
 import com.example.data.music.MusicTrack
 import com.example.data.music.MusicUiState
@@ -134,8 +137,15 @@ fun MusicPlaylistsTab(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text("Playlists", color = MusicPalette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("${state.playlists.size} playlists", color = MusicPalette.TextSecondary, fontSize = 12.sp)
+                    Text(stringResource(R.string.music_tab_playlists), color = MusicPalette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = stringResource(
+                            if (state.playlists.size == 1) R.string.music_playlist_count_one else R.string.music_playlist_count_many,
+                            state.playlists.size
+                        ),
+                        color = MusicPalette.TextSecondary,
+                        fontSize = 12.sp
+                    )
                 }
                 Button(
                     onClick = { showCreateDialog = true },
@@ -151,7 +161,7 @@ fun MusicPlaylistsTab(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Create Playlist", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(stringResource(R.string.music_create_playlist), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
 
@@ -166,9 +176,9 @@ fun MusicPlaylistsTab(
                 } else {
                     MusicEmptyState(
                         icon = Icons.AutoMirrored.Filled.QueueMusic,
-                        title = "No Playlists",
-                        subtitle = "Create a playlist to group your tracks.",
-                        actionLabel = "Create Playlist",
+                        title = stringResource(R.string.music_no_playlists_title),
+                        subtitle = stringResource(R.string.music_no_playlists_sub),
+                        actionLabel = stringResource(R.string.music_create_playlist),
                         onAction = { showCreateDialog = true }
                     )
                 }
@@ -210,7 +220,10 @@ fun MusicPlaylistsTab(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "${resolved.size} ${if (resolved.size == 1) "song" else "songs"}",
+                                    text = stringResource(
+                                        if (resolved.size == 1) R.string.music_song_count_one else R.string.music_song_count_many,
+                                        resolved.size
+                                    ),
                                     color = MusicPalette.TextSecondary,
                                     fontSize = 12.sp
                                 )
@@ -221,7 +234,7 @@ fun MusicPlaylistsTab(
                                     onClick = { menuOpen = true },
                                     modifier = Modifier.size(48.dp)
                                 ) {
-                                    Icon(Icons.Default.MoreVert, contentDescription = "Playlist Options", tint = MusicPalette.TextSecondary, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.music_playlist_options_desc), tint = MusicPalette.TextSecondary, modifier = Modifier.size(20.dp))
                                 }
                                 DropdownMenu(
                                     expanded = menuOpen,
@@ -229,21 +242,21 @@ fun MusicPlaylistsTab(
                                     modifier = Modifier.background(MusicPalette.SurfaceOpaque)
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text("Play All", color = MusicPalette.TextPrimary, fontSize = 14.sp) },
+                                        text = { Text(stringResource(R.string.music_play_all), color = MusicPalette.TextPrimary, fontSize = 14.sp) },
                                         onClick = {
                                             menuOpen = false
                                             onPlayAll(resolved, false)
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Rename", color = MusicPalette.TextPrimary, fontSize = 14.sp) },
+                                        text = { Text(stringResource(R.string.file_action_rename), color = MusicPalette.TextPrimary, fontSize = 14.sp) },
                                         onClick = {
                                             menuOpen = false
                                             renameTarget = playlist
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Delete", color = MusicPalette.RedAccent, fontSize = 14.sp) },
+                                        text = { Text(stringResource(R.string.action_delete), color = MusicPalette.RedAccent, fontSize = 14.sp) },
                                         onClick = {
                                             menuOpen = false
                                             deleteTarget = playlist
@@ -260,9 +273,9 @@ fun MusicPlaylistsTab(
 
     if (showCreateDialog) {
         PlaylistNameDialog(
-            title = "Create Playlist",
+            title = stringResource(R.string.music_create_playlist),
             initialName = "",
-            confirmLabel = "Create",
+            confirmLabel = stringResource(R.string.folder_picker_create),
             onConfirm = { name ->
                 onCreatePlaylist(name)
                 showCreateDialog = false
@@ -273,9 +286,9 @@ fun MusicPlaylistsTab(
 
     renameTarget?.let { pl ->
         PlaylistNameDialog(
-            title = "Rename Playlist",
+            title = stringResource(R.string.music_rename_playlist_title),
             initialName = pl.name,
-            confirmLabel = "Save",
+            confirmLabel = stringResource(R.string.action_save),
             onConfirm = { newName ->
                 onRenamePlaylist(pl.id, newName)
                 renameTarget = null
@@ -290,8 +303,8 @@ fun MusicPlaylistsTab(
             containerColor = MusicPalette.SurfaceOpaque,
             titleContentColor = MusicPalette.TextPrimary,
             textContentColor = MusicPalette.TextSecondary,
-            title = { Text("Delete Playlist?", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
-            text = { Text("Delete '${pl.name}'? Audio files stay safe.", fontSize = 14.sp) },
+            title = { Text(stringResource(R.string.music_delete_playlist_title), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.music_delete_playlist_msg_fmt, pl.name), fontSize = 14.sp) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -305,12 +318,12 @@ fun MusicPlaylistsTab(
                     ),
                     modifier = Modifier.height(36.dp)
                 ) {
-                    Text("Delete", fontSize = 13.sp)
+                    Text(stringResource(R.string.action_delete), fontSize = 13.sp)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleteTarget = null }) {
-                    Text("Cancel", color = MusicPalette.TextSecondary, fontSize = 13.sp)
+                    Text(stringResource(R.string.action_cancel), color = MusicPalette.TextSecondary, fontSize = 13.sp)
                 }
             }
         )
@@ -356,7 +369,7 @@ private fun PlaylistDetailScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MusicPalette.TextPrimary, modifier = Modifier.size(22.dp))
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back), tint = MusicPalette.TextPrimary, modifier = Modifier.size(22.dp))
             }
             MusicArtworkImage(
                 artworkPath = tracks.firstOrNull { it.artworkCachePath != null }?.artworkCachePath,
@@ -367,10 +380,17 @@ private fun PlaylistDetailScreen(
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(playlist.name, color = MusicPalette.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${tracks.size} ${if (tracks.size == 1) "song" else "songs"}", color = MusicPalette.TextSecondary, fontSize = 12.sp)
+                Text(
+                    text = stringResource(
+                        if (tracks.size == 1) R.string.music_song_count_one else R.string.music_song_count_many,
+                        tracks.size
+                    ),
+                    color = MusicPalette.TextSecondary,
+                    fontSize = 12.sp
+                )
             }
             IconButton(onClick = { showAddTracksDialog = true }, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = "Add Songs", tint = MusicPalette.RedAccent, modifier = Modifier.size(22.dp))
+                Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = stringResource(R.string.music_add_songs), tint = MusicPalette.RedAccent, modifier = Modifier.size(22.dp))
             }
         }
 
@@ -395,7 +415,7 @@ private fun PlaylistDetailScreen(
             ) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Play All", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.music_play_all), fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
                 onClick = { onPlayAll(true) },
@@ -413,7 +433,7 @@ private fun PlaylistDetailScreen(
             ) {
                 Icon(Icons.Default.Shuffle, contentDescription = null, tint = MusicPalette.RedAccent, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Shuffle", color = MusicPalette.TextPrimary, fontSize = 13.sp)
+                Text(stringResource(R.string.music_shuffle), color = MusicPalette.TextPrimary, fontSize = 13.sp)
             }
         }
 
@@ -428,9 +448,9 @@ private fun PlaylistDetailScreen(
             } else {
                 MusicEmptyState(
                     icon = Icons.AutoMirrored.Filled.PlaylistAdd,
-                    title = "Empty Playlist",
-                    subtitle = "Add songs from your library.",
-                    actionLabel = "Add Songs",
+                    title = stringResource(R.string.music_empty_playlist_title),
+                    subtitle = stringResource(R.string.music_empty_playlist_sub),
+                    actionLabel = stringResource(R.string.music_add_songs),
                     onAction = { showAddTracksDialog = true }
                 )
             }
@@ -465,22 +485,22 @@ private fun PlaylistDetailScreen(
                         ) {
                             if (index > 0) {
                                 TextButton(onClick = { onMoveTrack(index, index - 1) }) {
-                                    Icon(Icons.Default.ArrowUpward, contentDescription = "Move Up", tint = MusicPalette.TextSecondary, modifier = Modifier.size(15.dp))
+                                    Icon(Icons.Default.ArrowUpward, contentDescription = stringResource(R.string.music_move_up), tint = MusicPalette.TextSecondary, modifier = Modifier.size(15.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Up", color = MusicPalette.TextSecondary, fontSize = 12.sp)
+                                    Text(stringResource(R.string.action_up), color = MusicPalette.TextSecondary, fontSize = 12.sp)
                                 }
                             }
                             if (index < tracks.lastIndex) {
                                 TextButton(onClick = { onMoveTrack(index, index + 1) }) {
-                                    Icon(Icons.Default.ArrowDownward, contentDescription = "Move Down", tint = MusicPalette.TextSecondary, modifier = Modifier.size(15.dp))
+                                    Icon(Icons.Default.ArrowDownward, contentDescription = stringResource(R.string.music_move_down), tint = MusicPalette.TextSecondary, modifier = Modifier.size(15.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Down", color = MusicPalette.TextSecondary, fontSize = 12.sp)
+                                    Text(stringResource(R.string.music_action_down), color = MusicPalette.TextSecondary, fontSize = 12.sp)
                                 }
                             }
                             TextButton(onClick = { onRemoveTrack(track.path) }) {
-                                Icon(Icons.Default.DeleteOutline, contentDescription = "Remove from Playlist", tint = MusicPalette.RedAccent, modifier = Modifier.size(15.dp))
+                                Icon(Icons.Default.DeleteOutline, contentDescription = stringResource(R.string.music_remove_from_playlist_desc), tint = MusicPalette.RedAccent, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Remove", color = MusicPalette.RedAccent, fontSize = 12.sp)
+                                Text(stringResource(R.string.action_remove), color = MusicPalette.RedAccent, fontSize = 12.sp)
                             }
                         }
                     }
@@ -494,10 +514,10 @@ private fun PlaylistDetailScreen(
             onDismissRequest = { showAddTracksDialog = false },
             containerColor = MusicPalette.SurfaceOpaque,
             titleContentColor = MusicPalette.TextPrimary,
-            title = { Text("Add to ${playlist.name}", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            title = { Text(stringResource(R.string.music_add_to_named_playlist_fmt, playlist.name), fontWeight = FontWeight.Bold, fontSize = 17.sp) },
             text = {
                 if (allAvailableTracks.isEmpty()) {
-                    Text("No songs available.", color = MusicPalette.TextSecondary, fontSize = 14.sp)
+                    Text(stringResource(R.string.music_no_songs_available), color = MusicPalette.TextSecondary, fontSize = 14.sp)
                 } else {
                     LazyColumn(
                         modifier = Modifier.height(260.dp),
@@ -522,7 +542,7 @@ private fun PlaylistDetailScreen(
                                 }
                                 Icon(
                                     imageVector = if (added) Icons.Default.Check else Icons.Default.Add,
-                                    contentDescription = if (added) "In Playlist" else "Add",
+                                    contentDescription = stringResource(if (added) R.string.music_in_playlist_desc else R.string.action_add),
                                     tint = if (added) MusicPalette.RedAccent else MusicPalette.TextSecondary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -533,7 +553,7 @@ private fun PlaylistDetailScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showAddTracksDialog = false }) {
-                    Text("Done", color = MusicPalette.RedAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.action_done), color = MusicPalette.RedAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -559,7 +579,7 @@ private fun PlaylistNameDialog(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Name", fontSize = 12.sp) },
+                label = { Text(stringResource(R.string.common_name), fontSize = 12.sp) },
                 textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
@@ -591,7 +611,7 @@ private fun PlaylistNameDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = MusicPalette.TextSecondary, fontSize = 13.sp)
+                Text(stringResource(R.string.action_cancel), color = MusicPalette.TextSecondary, fontSize = 13.sp)
             }
         }
     )
@@ -639,8 +659,15 @@ fun MusicFavoritesTab(
             }
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("Favorites", color = MusicPalette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("${favorites.size} ${if (favorites.size == 1) "song" else "songs"}", color = MusicPalette.TextSecondary, fontSize = 12.sp)
+                Text(stringResource(R.string.favorites_title), color = MusicPalette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = stringResource(
+                        if (favorites.size == 1) R.string.music_song_count_one else R.string.music_song_count_many,
+                        favorites.size
+                    ),
+                    color = MusicPalette.TextSecondary,
+                    fontSize = 12.sp
+                )
             }
         }
 
@@ -666,7 +693,7 @@ fun MusicFavoritesTab(
             ) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Play All", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.music_play_all), fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
                 onClick = { onPlayAll(favorites, true) },
@@ -685,7 +712,7 @@ fun MusicFavoritesTab(
             ) {
                 Icon(Icons.Default.Shuffle, contentDescription = null, tint = MusicPalette.RedAccent, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Shuffle", color = MusicPalette.TextPrimary, fontSize = 13.sp)
+                Text(stringResource(R.string.music_shuffle), color = MusicPalette.TextPrimary, fontSize = 13.sp)
             }
         }
 
@@ -700,8 +727,8 @@ fun MusicFavoritesTab(
             } else {
                 MusicEmptyState(
                     icon = Icons.Default.Favorite,
-                    title = "No Favorites",
-                    subtitle = "Tap the heart on any song to save it here."
+                    title = stringResource(R.string.music_no_favorites_title),
+                    subtitle = stringResource(R.string.music_no_favorites_sub)
                 )
             }
         } else {
@@ -736,6 +763,7 @@ fun MusicRecentlyPlayedTab(
     externalSearchQuery: String = "",
     onClearExternalSearch: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     var showClearConfirm by remember { mutableStateOf(false) }
     val filteredRecent = remember(state.recentlyPlayed, externalSearchQuery) {
         if (externalSearchQuery.isBlank()) state.recentlyPlayed
@@ -771,8 +799,15 @@ fun MusicRecentlyPlayedTab(
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
-                    Text("Recently Played", color = MusicPalette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("${filteredRecent.size} tracks", color = MusicPalette.TextSecondary, fontSize = 12.sp)
+                    Text(stringResource(R.string.music_tab_recently_played), color = MusicPalette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = stringResource(
+                            if (filteredRecent.size == 1) R.string.music_track_count_one else R.string.music_track_count_many,
+                            filteredRecent.size
+                        ),
+                        color = MusicPalette.TextSecondary,
+                        fontSize = 12.sp
+                    )
                 }
             }
 
@@ -781,7 +816,7 @@ fun MusicRecentlyPlayedTab(
                     onClick = { showClearConfirm = true },
                     modifier = Modifier.testTag("music_clear_recent_button")
                 ) {
-                    Text("Clear", color = MusicPalette.RedAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.action_clear), color = MusicPalette.RedAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -797,8 +832,8 @@ fun MusicRecentlyPlayedTab(
             } else {
                 MusicEmptyState(
                     icon = Icons.Default.History,
-                    title = "No History",
-                    subtitle = "Played songs appear here."
+                    title = stringResource(R.string.music_no_history_title),
+                    subtitle = stringResource(R.string.music_no_history_sub)
                 )
             }
         } else {
@@ -808,7 +843,7 @@ fun MusicRecentlyPlayedTab(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(filteredRecent, key = { "${it.track.path}_${it.playedAtMs}" }) { item ->
-                    val relTime = formatMusicRelativeTime(item.playedAtMs)
+                    val relTime = formatMusicRelativeTime(context, item.playedAtMs)
                     MusicTrackRow(
                         track = item.track,
                         isCurrentTrack = item.track.path == state.currentTrack?.path,
@@ -828,8 +863,8 @@ fun MusicRecentlyPlayedTab(
             containerColor = MusicPalette.SurfaceOpaque,
             titleContentColor = MusicPalette.TextPrimary,
             textContentColor = MusicPalette.TextSecondary,
-            title = { Text("Clear History?", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
-            text = { Text("Clears Recently Played without deleting files.", fontSize = 14.sp) },
+            title = { Text(stringResource(R.string.music_clear_history_title), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.music_clear_history_msg), fontSize = 14.sp) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -843,12 +878,12 @@ fun MusicRecentlyPlayedTab(
                     ),
                     modifier = Modifier.height(36.dp)
                 ) {
-                    Text("Clear", fontSize = 13.sp)
+                    Text(stringResource(R.string.action_clear), fontSize = 13.sp)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearConfirm = false }) {
-                    Text("Cancel", color = MusicPalette.TextSecondary, fontSize = 13.sp)
+                    Text(stringResource(R.string.action_cancel), color = MusicPalette.TextSecondary, fontSize = 13.sp)
                 }
             }
         )

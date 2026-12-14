@@ -21,6 +21,7 @@ import com.example.data.model.TaskItem
 import com.example.data.model.TaskPriority
 import com.example.data.model.TasksWidgetSizeClass
 import com.example.tasks.TaskQuickAddActivity
+import com.example.util.LocaleHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -167,6 +168,8 @@ object TasksWidgetUpdater {
         isPremiumActive: Boolean = VaultManager(context.applicationContext).isPremiumActive()
     ): RemoteViews {
         val appContext = context.applicationContext
+        val locCtx = LocaleHelper.withPersistedLocale(appContext)
+        val locale = LocaleHelper.toLocale(LocaleHelper.getPersistedLanguageTag(appContext))
         val views = RemoteViews(appContext.packageName, R.layout.widget_linkup_tasks)
 
         val sizeClass = TasksWidgetPrefs.classifySize(options)
@@ -179,16 +182,20 @@ object TasksWidgetUpdater {
             nowMillis = nowMillis
         )
 
-        views.setTextViewText(R.id.tasks_widget_date, TaskDateTimeHelper.formatTodayHeader(nowMillis))
+        views.setTextViewText(R.id.tasks_widget_title, locCtx.getString(R.string.tasks_title))
+        views.setTextViewText(
+            R.id.tasks_widget_date,
+            TaskDateTimeHelper.formatTodayHeader(nowMillis, locale)
+        )
         views.setViewVisibility(
             R.id.tasks_widget_date,
             if (sizeClass == TasksWidgetSizeClass.SMALL) View.GONE else View.VISIBLE
         )
 
         val badgeText = when {
-            summary.pendingCount > 0 -> "${summary.pendingCount} pending"
-            summary.totalCount > 0 -> "All done"
-            else -> appContext.getString(R.string.tasks_widget_zero_pending)
+            summary.pendingCount > 0 -> locCtx.getString(R.string.explore_tasks_pending, summary.pendingCount)
+            summary.totalCount > 0 -> locCtx.getString(R.string.tasks_widget_all_done)
+            else -> locCtx.getString(R.string.tasks_widget_zero_pending)
         }
         views.setTextViewText(R.id.tasks_widget_pending_badge, badgeText)
 
@@ -211,7 +218,11 @@ object TasksWidgetUpdater {
                 views.setViewVisibility(R.id.tasks_widget_progress_counts, View.VISIBLE)
                 views.setTextViewText(
                     R.id.tasks_widget_progress_counts,
-                    "${summary.todayCompletedCount} done • ${summary.todayRemainingCount} left"
+                    locCtx.getString(
+                        R.string.tasks_widget_done_left,
+                        summary.todayCompletedCount,
+                        summary.todayRemainingCount
+                    )
                 )
             }
         } else {
@@ -241,7 +252,7 @@ object TasksWidgetUpdater {
             views.setViewVisibility(R.id.tasks_widget_locked_banner, View.VISIBLE)
             views.setTextViewText(
                 R.id.tasks_widget_locked_text,
-                appContext.getString(R.string.tasks_widget_locked_banner)
+                locCtx.getString(R.string.tasks_widget_locked_banner)
             )
             views.setOnClickPendingIntent(R.id.tasks_widget_locked_banner, openSubPi)
         }
@@ -288,6 +299,8 @@ object TasksWidgetUpdater {
         if (displayTasks.isEmpty()) {
             views.setViewVisibility(R.id.tasks_widget_list_container, View.GONE)
             views.setViewVisibility(R.id.tasks_widget_empty_state, View.VISIBLE)
+            views.setTextViewText(R.id.tasks_widget_empty_title, locCtx.getString(R.string.tasks_widget_empty_title))
+            views.setTextViewText(R.id.tasks_widget_empty_subtitle, locCtx.getString(R.string.tasks_widget_empty_subtitle))
             views.setOnClickPendingIntent(R.id.tasks_widget_empty_state, actionAddPi)
             views.setViewVisibility(
                 R.id.tasks_widget_footer_hint,
@@ -296,9 +309,9 @@ object TasksWidgetUpdater {
             views.setTextViewText(
                 R.id.tasks_widget_footer_hint,
                 if (isPremiumActive) {
-                    appContext.getString(R.string.tasks_widget_open_tasks_hint)
+                    locCtx.getString(R.string.tasks_widget_open_tasks_hint)
                 } else {
-                    appContext.getString(R.string.tasks_widget_locked_banner)
+                    locCtx.getString(R.string.tasks_widget_locked_banner)
                 }
             )
         } else {
@@ -313,9 +326,9 @@ object TasksWidgetUpdater {
                     views.setTextViewText(
                         timeIds[i],
                         if (TaskDateTimeHelper.isToday(task, nowMillis)) {
-                            TaskDateTimeHelper.formatTimeOnly(task)
+                            TaskDateTimeHelper.formatTimeOnly(locCtx, task, locale)
                         } else {
-                            TaskDateTimeHelper.formatDueSummary(task, nowMillis)
+                            TaskDateTimeHelper.formatDueSummary(locCtx, task, nowMillis, locale)
                         }
                     )
                     views.setTextColor(
@@ -372,11 +385,11 @@ object TasksWidgetUpdater {
                 views.setViewVisibility(R.id.tasks_widget_footer_hint, View.VISIBLE)
                 val remainingTasks = (tasks.size - displayTasks.size).coerceAtLeast(0)
                 val footerText = when {
-                    !isPremiumActive -> appContext.getString(R.string.tasks_widget_locked_banner)
-                    remainingTasks > 0 -> "+$remainingTasks more • Open Tasks"
+                    !isPremiumActive -> locCtx.getString(R.string.tasks_widget_locked_banner)
+                    remainingTasks > 0 -> locCtx.getString(R.string.tasks_widget_more_open, remainingTasks)
                     sizeClass == TasksWidgetSizeClass.LARGE && summary.upcomingCount > 0 ->
-                        "Upcoming: ${summary.upcomingCount} • Open Tasks"
-                    else -> appContext.getString(R.string.tasks_widget_open_tasks_hint)
+                        locCtx.getString(R.string.tasks_widget_upcoming_open, summary.upcomingCount)
+                    else -> locCtx.getString(R.string.tasks_widget_open_tasks_hint)
                 }
                 views.setTextViewText(R.id.tasks_widget_footer_hint, footerText)
             }

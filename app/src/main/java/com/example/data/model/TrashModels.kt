@@ -1,21 +1,23 @@
 package com.example.data.model
 
 import android.content.IntentSender
+import androidx.annotation.StringRes
+import com.example.R
 
-enum class TrashFilter(val label: String) {
-    ALL("All"),
-    IMAGES("Images"),
-    VIDEOS("Videos"),
-    AUDIO("Audio"),
-    DOCUMENTS("Documents"),
-    OTHER("Other files")
+enum class TrashFilter(val label: String, @param:StringRes val labelRes: Int) {
+    ALL("All", R.string.search_filter_all),
+    IMAGES("Images", R.string.search_filter_images),
+    VIDEOS("Videos", R.string.search_filter_videos),
+    AUDIO("Audio", R.string.category_audio),
+    DOCUMENTS("Documents", R.string.search_filter_documents),
+    OTHER("Other files", R.string.fav_filter_other)
 }
 
-enum class TrashSortBy(val label: String) {
-    NAME("Name"),
-    DATE_DELETED("Date deleted"),
-    FILE_SIZE("File size"),
-    FILE_TYPE("File type")
+enum class TrashSortBy(val label: String, @param:StringRes val labelRes: Int) {
+    NAME("Name", R.string.sort_name),
+    DATE_DELETED("Date deleted", R.string.sort_date_deleted),
+    FILE_SIZE("File size", R.string.sort_file_size),
+    FILE_TYPE("File type", R.string.sort_file_type)
 }
 
 data class TrashItem(

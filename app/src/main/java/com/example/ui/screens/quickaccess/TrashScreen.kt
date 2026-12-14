@@ -157,8 +157,8 @@ fun TrashScreen(
         BiometricAuthHelper.authenticate(
             context = context,
             title = actionLabel,
-            subtitle = "Confirm with Fingerprint or Face ID to permanently delete from Trash",
-            negativeButtonText = "Cancel",
+            subtitle = context.getString(R.string.trash_biometric_subtitle),
+            negativeButtonText = context.getString(R.string.action_cancel),
             onSuccess = {
                 biometricAuthFeedback = null
                 onAuthorized()
@@ -168,7 +168,7 @@ fun TrashScreen(
                 onShowMessage(err)
             },
             onCancel = {
-                val msg = "Fingerprint or Face ID authentication is required to permanently delete items from Trash."
+                val msg = context.getString(R.string.trash_biometric_required_msg)
                 biometricAuthFeedback = msg
                 onShowMessage(msg)
             }
@@ -226,11 +226,12 @@ fun TrashScreen(
         null
     } else {
         val totalBytes = StorageDevice.formatBytes(trashItems.sumOf { it.sizeBytes })
-        "${trashItems.size} item(s) • $totalBytes"
+        stringResource(R.string.trash_items_total_fmt, trashItems.size, totalBytes)
     }
 
     ToolPageLayout(
         title = stringResource(R.string.trash_title),
+        pageTagKey = "Trash",
         icon = Icons.Default.Delete,
         iconBg = Color(0xFF64748B),
         subtitle = subtitleText,
@@ -254,7 +255,7 @@ fun TrashScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.CheckBox,
-                            contentDescription = "Select items",
+                            contentDescription = stringResource(R.string.trash_select_desc),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
@@ -270,7 +271,7 @@ fun TrashScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Sort,
-                            contentDescription = "Sort deleted items",
+                            contentDescription = stringResource(R.string.trash_sort_desc),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
@@ -284,7 +285,7 @@ fun TrashScreen(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        text = option.label,
+                                        text = stringResource(option.labelRes),
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                         color = if (isSelected) primaryAccent else MaterialTheme.colorScheme.onSurface
                                     )
@@ -293,7 +294,9 @@ fun TrashScreen(
                                     if (isSelected) {
                                         Icon(
                                             imageVector = if (sortAscending) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
-                                            contentDescription = if (sortAscending) "Ascending" else "Descending",
+                                            contentDescription = stringResource(
+                                                if (sortAscending) R.string.sort_ascending_desc else R.string.sort_descending_desc
+                                            ),
                                             tint = primaryAccent,
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -351,7 +354,7 @@ fun TrashScreen(
                         onClick = { selectedFilter = filter },
                         label = {
                             Text(
-                                text = filter.label,
+                                text = stringResource(filter.labelRes),
                                 fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )
@@ -392,11 +395,11 @@ fun TrashScreen(
                                     runCatching {
                                         context.startActivity(BiometricAuthHelper.createBiometricEnrollIntent())
                                     }.onFailure {
-                                        onShowMessage("Open Android Security Settings to enroll Fingerprint or Face ID.")
+                                        onShowMessage(context.getString(R.string.trash_enroll_prompt_msg))
                                     }
                                 }
                             ) {
-                                Text("Enroll", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.privacy_enroll_btn), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                         IconButton(
@@ -519,13 +522,16 @@ fun TrashScreen(
                                 modifier = Modifier.size(48.dp)
                             )
                             Text(
-                                text = "No ${selectedFilter.label.lowercase()} in Trash",
+                                text = stringResource(
+                                    R.string.trash_filtered_empty_title,
+                                    stringResource(selectedFilter.labelRes)
+                                ),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Try selecting another filter to view deleted items.",
+                                text = stringResource(R.string.trash_filtered_empty_msg),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -593,7 +599,7 @@ fun TrashScreen(
             onDismissRequest = { itemForDetails = null },
             title = {
                 Text(
-                    text = "Deleted Item Details",
+                    text = stringResource(R.string.trash_details_title),
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.testTag("trash_details_dialog_title")
                 )
@@ -603,9 +609,9 @@ fun TrashScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.verticalScroll(rememberScrollState())
                 ) {
-                    TrashDetailField(label = "Name", value = detailItem.name)
+                    TrashDetailField(label = stringResource(R.string.detail_name), value = detailItem.name)
                     TrashDetailField(
-                        label = "File type",
+                        label = stringResource(R.string.documents_detail_file_type),
                         value = if (detailItem.isDirectory) {
                             detailItem.fileTypeLabel
                         } else {
@@ -613,15 +619,15 @@ fun TrashScreen(
                         }
                     )
                     TrashDetailField(
-                        label = "File size",
-                        value = "${detailItem.formattedSize} (${detailItem.sizeBytes} bytes)"
+                        label = stringResource(R.string.documents_detail_file_size),
+                        value = stringResource(R.string.documents_size_bytes_fmt, detailItem.formattedSize, detailItem.sizeBytes)
                     )
                     TrashDetailField(
-                        label = "Original location",
+                        label = stringResource(R.string.trash_detail_original_location),
                         value = detailItem.originalPath
                     )
                     TrashDetailField(
-                        label = "Date deleted",
+                        label = stringResource(R.string.trash_detail_date_deleted),
                         value = deletedDateFormatted
                     )
                 }
@@ -653,14 +659,14 @@ fun TrashScreen(
     itemPendingPermanentDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { itemPendingPermanentDelete = null },
-            title = { Text("Delete Permanently?", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.trash_perm_delete_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "\"${target.name}\" (${target.formattedSize}) will be permanently deleted and cannot be recovered."
+                        stringResource(R.string.trash_perm_delete_msg, target.name, target.formattedSize)
                     )
                     Text(
-                        text = "Authentication with Fingerprint or Face ID is required.",
+                        text = stringResource(R.string.trash_biometric_required_inline),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = primaryAccent
@@ -671,7 +677,7 @@ fun TrashScreen(
                 Button(
                     onClick = {
                         itemPendingPermanentDelete = null
-                        authenticateTrashDeletion("Delete \"${target.name}\"") {
+                        authenticateTrashDeletion(context.getString(R.string.trash_auth_delete_single_title, target.name)) {
                             onPermanentDeleteItem(target)
                         }
                     },
@@ -694,14 +700,14 @@ fun TrashScreen(
         val selectedBytes = StorageDevice.formatBytes(selectedItems.sumOf { it.sizeBytes })
         AlertDialog(
             onDismissRequest = { showBatchPermanentDeleteConfirm = false },
-            title = { Text("Delete Selected Permanently?", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.trash_batch_delete_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "${selectedItems.size} selected item(s) ($selectedBytes) will be permanently deleted. This action cannot be undone."
+                        stringResource(R.string.trash_batch_delete_msg, selectedItems.size, selectedBytes)
                     )
                     Text(
-                        text = "Authentication with Fingerprint or Face ID is required.",
+                        text = stringResource(R.string.trash_biometric_required_inline),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = primaryAccent
@@ -713,7 +719,7 @@ fun TrashScreen(
                     onClick = {
                         val toDelete = selectedItems.toList()
                         showBatchPermanentDeleteConfirm = false
-                        authenticateTrashDeletion("Delete ${toDelete.size} Item(s) Permanently") {
+                        authenticateTrashDeletion(context.getString(R.string.trash_auth_delete_batch_title, toDelete.size)) {
                             isSelectionMode = false
                             selectedIds = emptySet()
                             onPermanentDeleteSelected(toDelete)
@@ -738,14 +744,14 @@ fun TrashScreen(
         val totalBytes = StorageDevice.formatBytes(trashItems.sumOf { it.sizeBytes })
         AlertDialog(
             onDismissRequest = { showEmptyTrashConfirm = false },
-            title = { Text("Empty Trash?", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.trash_empty_confirm_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "All ${trashItems.size} item(s) in Trash ($totalBytes) will be permanently deleted. This cannot be undone."
+                        stringResource(R.string.trash_empty_confirm_msg, trashItems.size, totalBytes)
                     )
                     Text(
-                        text = "Authentication with Fingerprint or Face ID is required.",
+                        text = stringResource(R.string.trash_biometric_required_inline),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = primaryAccent
@@ -756,7 +762,7 @@ fun TrashScreen(
                 Button(
                     onClick = {
                         showEmptyTrashConfirm = false
-                        authenticateTrashDeletion("Empty Trash") {
+                        authenticateTrashDeletion(context.getString(R.string.trash_empty_action)) {
                             isSelectionMode = false
                             selectedIds = emptySet()
                             onEmptyTrash()
@@ -807,7 +813,7 @@ fun TrashMissingLocationDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Original Location Unavailable",
+                text = stringResource(R.string.trash_missing_loc_title),
                 fontWeight = FontWeight.Bold
             )
         },
@@ -819,15 +825,15 @@ fun TrashMissingLocationDialog(
                 val itemLabel = if (missingLocationItems.size == 1) {
                     "\"${firstMissing.name}\""
                 } else {
-                    "${missingLocationItems.size} items"
+                    stringResource(R.string.trash_missing_loc_items_fmt, missingLocationItems.size)
                 }
                 Text(
-                    text = "The original folder for $itemLabel no longer exists or is not writable:\n${firstMissing.originalParentPath}",
+                    text = stringResource(R.string.trash_missing_loc_desc, itemLabel, firstMissing.originalParentPath),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Choose another destination folder or restore to the safe default location:",
+                    text = stringResource(R.string.trash_missing_loc_choose),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -891,12 +897,12 @@ fun TrashMissingLocationDialog(
                 ) {
                     Icon(Icons.Default.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Choose Custom Folder", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.trash_choose_custom_folder), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
 
                 if (safeDefaultRestorePath.isNotBlank()) {
                     Text(
-                        text = "Safe default: $safeDefaultRestorePath",
+                        text = stringResource(R.string.trash_safe_default_path_fmt, safeDefaultRestorePath),
                         fontSize = 10.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -909,7 +915,7 @@ fun TrashMissingLocationDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = primaryAccent),
                 modifier = Modifier.testTag("restore_safe_default_button")
             ) {
-                Text("Restore to Safe Default", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(stringResource(R.string.trash_restore_safe_default_btn), fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
         },
         dismissButton = {
@@ -964,7 +970,7 @@ private fun TrashSelectionActionBar(
                         )
                     }
                     Text(
-                        text = "$selectedCount selected",
+                        text = stringResource(R.string.files_selected_count, selectedCount),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -1163,7 +1169,10 @@ private fun TrashItemRow(
                 )
 
                 Text(
-                    text = "Original: ${item.originalParentPath.ifBlank { item.originalPath }}",
+                    text = stringResource(
+                        R.string.trash_original_prefix_fmt,
+                        item.originalParentPath.ifBlank { item.originalPath }
+                    ),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                     maxLines = 1,
@@ -1171,7 +1180,7 @@ private fun TrashItemRow(
                 )
 
                 Text(
-                    text = "Deleted: $deletedTimeStr",
+                    text = stringResource(R.string.trash_deleted_prefix_fmt, deletedTimeStr),
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                     maxLines = 1,
@@ -1188,7 +1197,7 @@ private fun TrashItemRow(
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
-                        contentDescription = "More options for ${item.name}",
+                        contentDescription = stringResource(R.string.downloads_more_options_desc, item.name),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )

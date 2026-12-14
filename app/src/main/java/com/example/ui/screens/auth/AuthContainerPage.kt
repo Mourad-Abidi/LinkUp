@@ -67,6 +67,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -188,7 +189,7 @@ private fun LinkUpAuthBrandHeader(
                         .size(192)
                         .build()
                 },
-                contentDescription = "LinkUp Logo",
+                contentDescription = stringResource(R.string.auth_logo_desc),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
@@ -230,6 +231,7 @@ private fun EmailAuthScreen(
 ) {
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
 
     var email by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
@@ -244,7 +246,7 @@ private fun EmailAuthScreen(
                 val res = authManager.requestVerificationCode(email)
                 isLoading = false
                 res.onFailure { err ->
-                    errorMessage = err.message ?: "Unable to send verification code."
+                    errorMessage = err.message ?: context.getString(R.string.auth_send_code_error)
                 }
             }
         }
@@ -276,7 +278,7 @@ private fun EmailAuthScreen(
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             LinkUpAuthBrandHeader(
-                subtitle = "Welcome to LinkUp. Enter your Gmail address to sign in or create an account.",
+                subtitle = stringResource(R.string.auth_email_subtitle),
                 primaryAccent = primaryAccent
             )
 
@@ -286,12 +288,12 @@ private fun EmailAuthScreen(
                     email = it
                     errorMessage = null
                 },
-                label = { Text("Email Address") },
-                placeholder = { Text("name@gmail.com") },
+                label = { Text(stringResource(R.string.auth_email_label)) },
+                placeholder = { Text(stringResource(R.string.auth_email_placeholder)) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.Email,
-                        contentDescription = "Email Address",
+                        contentDescription = stringResource(R.string.auth_email_label),
                         tint = primaryAccent
                     )
                 },
@@ -334,7 +336,7 @@ private fun EmailAuthScreen(
                     )
                 } else {
                     Text(
-                        text = "Continue",
+                        text = stringResource(R.string.action_continue),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -346,7 +348,7 @@ private fun EmailAuthScreen(
                 onClick = {
                     focusManager.clearFocus()
                     authManager.continueAsGuest()
-                    onShowMessage("Using LinkUp as Guest")
+                    onShowMessage(context.getString(R.string.auth_guest_snackbar))
                 },
                 enabled = !isLoading,
                 shape = RoundedCornerShape(14.dp),
@@ -361,13 +363,13 @@ private fun EmailAuthScreen(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.PersonOutline,
-                    contentDescription = "Continue as Guest",
+                    contentDescription = stringResource(R.string.auth_continue_guest),
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Continue as Guest",
+                    text = stringResource(R.string.auth_continue_guest),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -387,6 +389,7 @@ private fun OtpVerificationScreen(
 ) {
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
 
     var codeInput by remember(state.email) { mutableStateOf("") }
     var isVerifying by remember { mutableStateOf(false) }
@@ -418,9 +421,9 @@ private fun OtpVerificationScreen(
                 val res = authManager.verifyCode(state.email, codeInput)
                 isVerifying = false
                 res.onSuccess { user ->
-                    onShowMessage("Signed in as ${user.email}")
+                    onShowMessage(context.getString(R.string.auth_signed_in_snackbar, user.email))
                 }.onFailure { err ->
-                    errorMessage = err.message ?: "Verification failed. Please try again."
+                    errorMessage = err.message ?: context.getString(R.string.auth_verify_failed)
                 }
             }
         }
@@ -464,7 +467,7 @@ private fun OtpVerificationScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Change Email",
+                        contentDescription = stringResource(R.string.auth_change_email_desc),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -472,7 +475,7 @@ private fun OtpVerificationScreen(
                 Spacer(modifier = Modifier.width(4.dp))
 
                 Text(
-                    text = "Email Verification",
+                    text = stringResource(R.string.auth_verification_title),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -489,14 +492,14 @@ private fun OtpVerificationScreen(
             ) {
                 Icon(
                     imageVector = Icons.Default.MarkEmailRead,
-                    contentDescription = "Verification Code Sent",
+                    contentDescription = stringResource(R.string.auth_code_sent_desc),
                     tint = primaryAccent,
                     modifier = Modifier.size(30.dp)
                 )
             }
 
             Text(
-                text = "Enter the 8-digit code sent to your email.",
+                text = stringResource(R.string.auth_enter_code_prompt),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -526,7 +529,7 @@ private fun OtpVerificationScreen(
                     codeInput = raw.filter { it.isDigit() }.take(AuthManager.OTP_LENGTH)
                     errorMessage = null
                 },
-                label = { Text("8-Digit Verification Code") },
+                label = { Text(stringResource(R.string.auth_otp_label)) },
                 placeholder = { Text("00000000") },
                 singleLine = true,
                 enabled = !isVerifying,
@@ -605,7 +608,7 @@ private fun OtpVerificationScreen(
                     )
                 } else {
                     Text(
-                        text = "Verify",
+                        text = stringResource(R.string.auth_verify_button),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -624,10 +627,10 @@ private fun OtpVerificationScreen(
                             isResending = false
                             res.onSuccess {
                                 codeInput = ""
-                                infoMessage = "A new 8-digit code has been sent to ${state.email}."
-                                onShowMessage("New verification code sent")
+                                infoMessage = context.getString(R.string.auth_new_code_banner, state.email)
+                                onShowMessage(context.getString(R.string.auth_new_code_snackbar))
                             }.onFailure { err ->
-                                errorMessage = err.message ?: "Failed to resend code."
+                                errorMessage = err.message ?: context.getString(R.string.auth_resend_failed)
                             }
                         }
                     }
@@ -647,9 +650,9 @@ private fun OtpVerificationScreen(
                 }
                 Text(
                     text = if (remainingSeconds > 0L) {
-                        "Resend Code (${remainingSeconds}s)"
+                        stringResource(R.string.auth_resend_countdown, remainingSeconds.toInt())
                     } else {
-                        "Resend Code"
+                        stringResource(R.string.auth_resend_code)
                     },
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
@@ -694,7 +697,7 @@ private fun SessionRestoringCard(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             LinkUpAuthBrandHeader(
-                subtitle = "Verifying your session...",
+                subtitle = stringResource(R.string.auth_verifying_session),
                 primaryAccent = primaryAccent
             )
             CircularProgressIndicator(color = primaryAccent)

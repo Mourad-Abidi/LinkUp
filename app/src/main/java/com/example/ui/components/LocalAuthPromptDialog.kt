@@ -42,11 +42,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.theme.DarkElectricBlue
 import com.example.ui.theme.DarkPrimaryBackground
 import com.example.ui.theme.LightPrimaryBlue
@@ -61,8 +63,8 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun LocalAuthPromptDialog(
-    title: String = "Vault Authentication Required",
-    subtitle: String = "Confirm your identity to decrypt and access sensitive items",
+    title: String = stringResource(R.string.comp_vault_auth_title),
+    subtitle: String = stringResource(R.string.comp_vault_auth_subtitle),
     storedPinHash: String? = null,
     isBiometricsEnabled: Boolean = true,
     onPinCreated: ((String) -> Unit)? = null,
@@ -116,7 +118,7 @@ fun LocalAuthPromptDialog(
                     errorMessage = null
                     onSuccess()
                 } else {
-                    errorMessage = "PINs did not match. Enter new PIN again."
+                    errorMessage = context.getString(R.string.comp_pin_mismatch_err)
                     enteredPin = ""
                     firstSetupPin = ""
                     setupStep = 1
@@ -135,7 +137,7 @@ fun LocalAuthPromptDialog(
             errorMessage = null
             onSuccess()
         } else {
-            errorMessage = "Incorrect PIN. Please try again."
+            errorMessage = context.getString(R.string.comp_pin_incorrect_err)
             enteredPin = ""
             triggerShake()
         }
@@ -171,7 +173,7 @@ fun LocalAuthPromptDialog(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Security,
-                        contentDescription = "Security",
+                        contentDescription = stringResource(R.string.comp_security_desc),
                         tint = primaryAccent,
                         modifier = Modifier.size(32.dp)
                     )
@@ -181,8 +183,8 @@ fun LocalAuthPromptDialog(
 
                 Text(
                     text = when {
-                        isSetupMode && setupStep == 1 -> "Create 4-Digit Security PIN"
-                        isSetupMode && setupStep == 2 -> "Confirm 4-Digit PIN"
+                        isSetupMode && setupStep == 1 -> stringResource(R.string.comp_create_pin_title)
+                        isSetupMode && setupStep == 2 -> stringResource(R.string.comp_confirm_pin_title)
                         else -> title
                     },
                     fontSize = 18.sp,
@@ -194,7 +196,7 @@ fun LocalAuthPromptDialog(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = if (isSetupMode) "Set your personal PIN before encrypting and storing vault items." else subtitle,
+                    text = if (isSetupMode) stringResource(R.string.comp_setup_pin_subtitle) else subtitle,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -282,7 +284,7 @@ fun LocalAuthPromptDialog(
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Default.Fingerprint,
-                                                    contentDescription = "Biometric Unlock",
+                                                    contentDescription = stringResource(R.string.comp_biometric_unlock),
                                                     tint = Color(0xFF10B981),
                                                     modifier = Modifier.size(28.dp)
                                                 )
@@ -303,7 +305,7 @@ fun LocalAuthPromptDialog(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Backspace,
-                                                contentDescription = "Delete",
+                                                contentDescription = stringResource(R.string.comp_backspace_desc),
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(22.dp)
                                             )
@@ -349,7 +351,7 @@ fun LocalAuthPromptDialog(
                 onClick = onDismiss,
                 modifier = Modifier.testTag("auth_dialog_cancel")
             ) {
-                Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.action_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )

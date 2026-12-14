@@ -66,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -129,6 +130,7 @@ fun CloudStorageScreen(
     externalTypeFilter: UnifiedSearchTypeFilter = UnifiedSearchTypeFilter.ALL,
     onClearExternalSearch: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val accentColor = LocalAppPreferences.current.accentColor
     val driveColor = Color(CloudProvider.GOOGLE_DRIVE.brandColorHex)
@@ -196,15 +198,15 @@ fun CloudStorageScreen(
             icon = Icons.Default.CloudQueue,
             iconBg = driveColor,
             subtitle = if (accounts.isEmpty()) {
-                "Sign in with Gmail to access your Drive"
+                stringResource(R.string.cloud_accounts_subtitle_empty)
             } else {
-                "${accounts.size} Gmail account(s) connected"
+                stringResource(R.string.cloud_accounts_subtitle_count_fmt, accounts.size)
             },
             onBack = onBackToQuickAccess,
             actions = {
                 if (accounts.isNotEmpty()) {
                     GlassmorphicLabel(
-                        text = "+ Add Gmail",
+                        text = stringResource(R.string.cloud_add_gmail_chip),
                         accentColor = driveColor,
                         shape = RoundedCornerShape(10.dp),
                         fontSize = 11.sp,
@@ -225,7 +227,7 @@ fun CloudStorageScreen(
                 if (activeTransfers.isNotEmpty()) {
                     item {
                         Text(
-                            text = "Transfers (${activeTransfers.size})",
+                            text = stringResource(R.string.cloud_transfers_heading_fmt, activeTransfers.size),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -274,7 +276,7 @@ fun CloudStorageScreen(
                                     modifier = Modifier.testTag("cloud_connect_confirm_heading")
                                 )
                                 Text(
-                                    text = "Sign in with your Gmail account to browse, upload, download, and manage your Google Drive files directly inside LinkUp.",
+                                    text = stringResource(R.string.cloud_empty_desc),
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
@@ -287,8 +289,8 @@ fun CloudStorageScreen(
                                         inlineEmailError = null
                                         if (!authErrorMessage.isNullOrBlank()) onClearAuthError()
                                     },
-                                    label = { Text("Gmail address (optional)") },
-                                    placeholder = { Text("you@gmail.com") },
+                                    label = { Text(stringResource(R.string.cloud_gmail_optional_label)) },
+                                    placeholder = { Text(stringResource(R.string.cloud_gmail_placeholder)) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.Email,
@@ -334,7 +336,7 @@ fun CloudStorageScreen(
                                             }
                                             if (authErrorMessage.contains("GOOGLE_DRIVE_CLIENT_ID")) {
                                                 Text(
-                                                    text = "Redirect URI: ${CloudProvider.GOOGLE_DRIVE.redirectUri}",
+                                                    text = stringResource(R.string.cloud_redirect_uri_fmt, CloudProvider.GOOGLE_DRIVE.redirectUri),
                                                     fontSize = 11.sp,
                                                     fontFamily = FontFamily.Monospace,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -342,14 +344,14 @@ fun CloudStorageScreen(
                                                 OutlinedButton(
                                                     onClick = {
                                                         clipboard.setText(AnnotatedString(CloudProvider.GOOGLE_DRIVE.redirectUri))
-                                                        onShowMessage("Copied redirect URI")
+                                                        onShowMessage(context.getString(R.string.cloud_copied_redirect_uri))
                                                     },
                                                     shape = RoundedCornerShape(10.dp),
                                                     modifier = Modifier.fillMaxWidth()
                                                 ) {
                                                     Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
                                                     Spacer(modifier = Modifier.width(6.dp))
-                                                    Text("Copy Redirect URI", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                                    Text(stringResource(R.string.cloud_copy_redirect_uri), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                                 }
                                             }
                                         }
@@ -373,7 +375,7 @@ fun CloudStorageScreen(
                                                 color = driveColor
                                             )
                                             Text(
-                                                text = "Signing in with Gmail...",
+                                                text = stringResource(R.string.cloud_signing_in_gmail),
                                                 fontSize = 12.sp,
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
@@ -381,7 +383,7 @@ fun CloudStorageScreen(
                                                 onClick = onCancelGoogleAuth,
                                                 shape = RoundedCornerShape(10.dp)
                                             ) {
-                                                Text("Cancel")
+                                                Text(stringResource(R.string.action_cancel))
                                             }
                                         }
                                     }
@@ -390,7 +392,7 @@ fun CloudStorageScreen(
                                         onClick = {
                                             val trimmed = inlineGmailHint.trim()
                                             if (trimmed.isNotEmpty() && !isValidEmailFormat(trimmed)) {
-                                                inlineEmailError = "Enter a valid Gmail address or leave blank to choose on Google"
+                                                inlineEmailError = context.getString(R.string.cloud_invalid_gmail_error)
                                             } else {
                                                 onClearAuthError()
                                                 onSignInWithGoogle(trimmed, null)
@@ -406,7 +408,7 @@ fun CloudStorageScreen(
                                         Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            text = "Sign in with Google",
+                                            text = stringResource(R.string.cloud_sign_in_google),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -422,7 +424,7 @@ fun CloudStorageScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "LinkUp never asks for or stores your Gmail password.",
+                                        text = stringResource(R.string.cloud_never_stores_password),
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -443,7 +445,7 @@ fun CloudStorageScreen(
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Connect Another Gmail Account",
+                                text = stringResource(R.string.cloud_connect_another_gmail),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -464,7 +466,7 @@ fun CloudStorageScreen(
                     }
                     item {
                         Text(
-                            text = "Connected Google Drive Accounts (${filteredAccounts.size})",
+                            text = stringResource(R.string.cloud_connected_accounts_fmt, filteredAccounts.size),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -527,7 +529,7 @@ fun CloudStorageScreen(
             },
             text = {
                 Text(
-                    text = "${stringResource(R.string.cloud_disconnect_confirm_message)}\n\nAccount: ${target.emailOrUsername.ifBlank { target.displayName }}"
+                    text = "${stringResource(R.string.cloud_disconnect_confirm_message)}\n\n${stringResource(R.string.cloud_disconnect_account_fmt, target.emailOrUsername.ifBlank { target.displayName })}"
                 )
             },
             confirmButton = {
@@ -539,7 +541,7 @@ fun CloudStorageScreen(
                     modifier = Modifier.testTag("cloud_disconnect_confirm_button")
                 ) {
                     Text(
-                        text = "Disconnect",
+                        text = stringResource(R.string.cloud_disconnect_action),
                         color = MaterialTheme.colorScheme.error,
                         fontWeight = FontWeight.Bold
                     )
@@ -603,7 +605,7 @@ private fun ConnectedCloudAccountCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${account.displayName} • ${account.emailOrUsername.ifBlank { "Google Drive" }}",
+                        text = "${account.displayName} • ${account.emailOrUsername.ifBlank { stringResource(R.string.cloud_google_drive_name) }}",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -620,7 +622,7 @@ private fun ConnectedCloudAccountCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = "Account options",
+                            contentDescription = stringResource(R.string.cloud_account_options_desc),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -629,7 +631,7 @@ private fun ConnectedCloudAccountCard(
                         onDismissRequest = { menuExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Open") },
+                            text = { Text(stringResource(R.string.cloud_menu_open)) },
                             leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -637,7 +639,7 @@ private fun ConnectedCloudAccountCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Refresh connection") },
+                            text = { Text(stringResource(R.string.cloud_menu_refresh_connection)) },
                             leadingIcon = { Icon(Icons.Default.Sync, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -645,7 +647,7 @@ private fun ConnectedCloudAccountCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Re-authenticate") },
+                            text = { Text(stringResource(R.string.cloud_menu_reauthenticate)) },
                             leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -654,7 +656,7 @@ private fun ConnectedCloudAccountCard(
                         )
                         HorizontalDivider()
                         DropdownMenuItem(
-                            text = { Text("Disconnect", color = MaterialTheme.colorScheme.error) },
+                            text = { Text(stringResource(R.string.cloud_disconnect_action), color = MaterialTheme.colorScheme.error) },
                             leadingIcon = {
                                 Icon(
                                     Icons.Default.LinkOff,
@@ -712,7 +714,7 @@ private fun ConnectedCloudAccountCard(
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Reconnect", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.cloud_reconnect_action), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -789,7 +791,7 @@ fun CloudTransferProgressCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = if (isActive) "Cancel transfer" else "Dismiss",
+                        contentDescription = if (isActive) stringResource(R.string.cloud_transfer_cancel_desc) else stringResource(R.string.cloud_transfer_dismiss_desc),
                         modifier = Modifier.size(16.dp)
                     )
                 }

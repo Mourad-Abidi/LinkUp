@@ -822,6 +822,120 @@ class FileManagerRepository(
         merged.values.sortedBy { it.modifiedTime }
     }
 
+    /**
+     * Reads real downloaded files directly from Android's Downloads directories and MediaStore.Downloads
+     * (supporting Android 13+ scoped storage and All Files access), deduplicated and sorted newest first.
+     */
+    suspend fun loadRealDownloadsFeed(
+        targetPath: String,
+        rootPath: String,
+        includeHidden: Boolean
+    ): List<FileItem> = withContext(Dispatchers.IO) {
+        val hiddenPaths = hiddenPathsProvider()
+        val targetCanonical = StorageScannerEngine.safeCanonicalPath(File(targetPath.ifBlank { rootPath }))
+        val rootCanonical = StorageScannerEngine.safeCanonicalPath(File(rootPath))
+        val isAtRoot = targetCanonical == rootCanonical
+
+        if (!isAtRoot) {
+            val dir = File(targetPath)
+            if (!dir.exists() || !dir.isDirectory || !dir.canRead()) {
+                return@withContext emptyList()
+            }
+            return@withContext dir.listFiles()
+                ?.filter { child ->
+                    child.name != ".linkup_trash" &&
+                        child.name != ".linkup_hidden" &&
+                        (includeHidden || !child.name.startsWith(".")) &&
+                        !isPathHiddenNormalized(
+                            StorageScannerEngine.normalizePathKey(StorageScannerEngine.safeCanonicalPath(child)),
+                            hiddenPaths
+                        )
+                }
+                ?.map { mapToFileItem(it) }
+                ?.sortedWith(
+                    compareByDescending<FileItem> { it.isDirectory }
+                        .thenByDescending { it.modifiedTime }
+                        .thenBy { it.name.lowercase(java.util.Locale.ROOT) }
+                )
+                ?: emptyList()
+        }
+
+        val merged = LinkedHashMap<String, FileItem>()
+        val candidateDownloadDirs = buildList {
+            add(File(rootPath))
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)?.let { add(it) }
+            add(File(realStorageRoot, Environment.DIRECTORY_DOWNLOADS))
+            add(File(realStorageRoot, "Downloads"))
+            add(LinkupStorageManager.getSubfolder(context, LinkupFolderCategory.DOWNLOADED))
+            scannerEngine.discoverStorageDevices()
+                .filter { it.source == StorageSource.SD_CARD && it.mountPath.isNotBlank() }
+                .forEach { dev ->
+                    add(File(dev.mountPath, Environment.DIRECTORY_DOWNLOADS))
+                    add(File(dev.mountPath, "Downloads"))
+                }
+        }.filter { it.exists() && it.isDirectory && it.canRead() }
+            .distinctBy { StorageScannerEngine.safeCanonicalPath(it) }
+
+        val visitedDirs = HashSet<String>()
+        val queue = ArrayDeque<File>()
+        candidateDownloadDirs.forEach { dir ->
+            val canon = StorageScannerEngine.safeCanonicalPath(dir)
+            if (visitedDirs.add(canon)) {
+                queue.add(dir)
+            }
+        }
+
+        while (queue.isNotEmpty()) {
+            val currentDir = queue.removeFirst()
+            val children = try {
+                currentDir.listFiles()
+            } catch (_: SecurityException) {
+                null
+            } ?: continue
+
+            for (child in children) {
+                val name = child.name
+                if (name == ".linkup_trash" || name == ".linkup_hidden") continue
+                if (!includeHidden && name.startsWith(".")) continue
+                val childCanonical = StorageScannerEngine.safeCanonicalPath(child)
+                val normKey = StorageScannerEngine.normalizePathKey(childCanonical)
+                if (isPathHiddenNormalized(normKey, hiddenPaths)) continue
+
+                if (child.isDirectory) {
+                    if (child.canRead() && visitedDirs.add(childCanonical)) {
+                        queue.add(child)
+                    }
+                } else {
+                    merged.putIfAbsent(normKey, mapToFileItem(child))
+                }
+            }
+        }
+
+        val mediaItems = scannerEngine.queryDownloadsMediaStoreEntries(
+            favoritesLookup = { path -> isFavorite(path) },
+            excludedPathsNormalized = hiddenPaths
+        )
+        for (media in mediaItems) {
+            if (!includeHidden && media.isHidden) continue
+            val mediaFile = File(media.path)
+            val normKey = StorageScannerEngine.normalizePathKey(
+                if (mediaFile.exists()) StorageScannerEngine.safeCanonicalPath(mediaFile) else media.path
+            )
+            if (isPathHiddenNormalized(normKey, hiddenPaths)) continue
+            val existing = merged[normKey]
+            if (existing == null) {
+                merged[normKey] = media
+            } else if (existing.contentUriString.isNullOrBlank() && !media.contentUriString.isNullOrBlank()) {
+                merged[normKey] = existing.copy(contentUriString = media.contentUriString)
+            }
+        }
+
+        merged.values.sortedWith(
+            compareByDescending<FileItem> { it.modifiedTime }
+                .thenBy { it.name.lowercase(java.util.Locale.ROOT) }
+        )
+    }
+
     suspend fun findRecentlyModifiedFiles(
         limit: Int = 250,
         indexedPool: List<FileItem>? = null

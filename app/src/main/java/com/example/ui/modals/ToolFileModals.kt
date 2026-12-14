@@ -68,11 +68,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.FileItem
 import com.example.ui.theme.DarkElectricBlue
 import com.example.ui.theme.DarkPrimaryBackground
@@ -118,7 +120,7 @@ fun PdfReaderModal(
                     Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = Color(0xFFEF4444))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        currentPdf?.name ?: "Document.pdf",
+                        currentPdf?.name ?: stringResource(R.string.modal_pdf_default_name),
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                         maxLines = 1,
@@ -126,7 +128,7 @@ fun PdfReaderModal(
                     )
                 }
                 IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Close")
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
                 }
             }
         },
@@ -146,12 +148,12 @@ fun PdfReaderModal(
                         TextButton(
                             onClick = { if (currentPage > 1) currentPage-- },
                             enabled = currentPage > 1
-                        ) { Text("< Prev") }
-                        Text("$currentPage / $totalPages", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        ) { Text(stringResource(R.string.modal_pdf_prev_btn)) }
+                        Text(stringResource(R.string.modal_pdf_page_fmt, currentPage, totalPages), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         TextButton(
                             onClick = { if (currentPage < totalPages) currentPage++ },
                             enabled = currentPage < totalPages
-                        ) { Text("Next >") }
+                        ) { Text(stringResource(R.string.modal_pdf_next_btn)) }
                     }
 
                     // Theme selector
@@ -182,13 +184,13 @@ fun PdfReaderModal(
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         item {
                             Text(
-                                "LINKUP HIGH-PERFORMANCE ARCHITECTURE SPECIFICATION",
+                                stringResource(R.string.modal_pdf_spec_title),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = (14 * zoomLevel).sp,
                                 color = textColor
                             )
                             Text(
-                                "Section $currentPage: Storage Subsystem, Quotas & Cryptographic Integrity",
+                                stringResource(R.string.modal_pdf_spec_sec_fmt, currentPage),
                                 fontSize = (11 * zoomLevel).sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = textColor.copy(alpha = 0.8f)
@@ -197,14 +199,14 @@ fun PdfReaderModal(
                         }
                         item {
                             Text(
-                                "The LinkUp storage management framework leverages Linux kernel primitives combined with modern Android Jetpack components to deliver rapid indexing, non-blocking asynchronous IO, and multi-threaded background synchronization.",
+                                stringResource(R.string.modal_pdf_spec_body),
                                 fontSize = (11 * zoomLevel).sp,
                                 color = textColor
                             )
                         }
                         item {
                             Text(
-                                "• Zero-knowledge encrypted vault quarantine directory.\n• Local database caching with Room for ultra-fast query execution.\n• Chunked streaming file transfer over WiFi direct and Bluetooth Low Energy.\n• AES-256 GCM cryptographic envelope with hardware keystore backed pins.",
+                                stringResource(R.string.modal_pdf_spec_bullets),
                                 fontSize = (10 * zoomLevel).sp,
                                 color = textColor
                             )
@@ -212,7 +214,7 @@ fun PdfReaderModal(
                         item {
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                "--- End of Page $currentPage of $totalPages ---",
+                                stringResource(R.string.modal_pdf_end_page_fmt, currentPage, totalPages),
                                 fontSize = (9 * zoomLevel).sp,
                                 color = textColor.copy(alpha = 0.5f)
                             )
@@ -227,17 +229,17 @@ fun PdfReaderModal(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = { zoomLevel = (zoomLevel - 0.2f).coerceAtLeast(0.6f) }) {
-                        Icon(Icons.Default.ZoomOut, contentDescription = "Zoom Out")
+                        Icon(Icons.Default.ZoomOut, contentDescription = stringResource(R.string.modal_zoom_out_desc))
                     }
-                    Text("Zoom: ${(zoomLevel * 100).toInt()}%", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.modal_zoom_pct_fmt, (zoomLevel * 100).toInt()), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     IconButton(onClick = { zoomLevel = (zoomLevel + 0.2f).coerceAtMost(1.8f) }) {
-                        Icon(Icons.Default.ZoomIn, contentDescription = "Zoom In")
+                        Icon(Icons.Default.ZoomIn, contentDescription = stringResource(R.string.modal_zoom_in_desc))
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
         }
     )
 }
@@ -270,24 +272,24 @@ fun PdfToolsModal(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = Color(0xFFEF4444))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("PDF Utility Suite", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(stringResource(R.string.modal_pdf_suite_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
                 IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Close")
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
                 }
             }
         },
         text = {
             Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 TabRow(selectedTabIndex = selectedTab) {
-                    Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Merge", fontSize = 12.sp) })
-                    Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Split", fontSize = 12.sp) })
-                    Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Compress", fontSize = 12.sp) })
+                    Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text(stringResource(R.string.modal_pdf_tab_merge), fontSize = 12.sp) })
+                    Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text(stringResource(R.string.modal_pdf_tab_split), fontSize = 12.sp) })
+                    Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text(stringResource(R.string.modal_pdf_tab_compress), fontSize = 12.sp) })
                 }
 
                 when (selectedTab) {
                     0 -> { // MERGE
-                        Text("Select 2 or more PDFs to merge:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.modal_pdf_merge_prompt), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(allPdfs) { pdf ->
                                 val isChecked = selectedFiles.contains(pdf)
@@ -311,7 +313,7 @@ fun PdfToolsModal(
                         OutlinedTextField(
                             value = outputFileName,
                             onValueChange = { outputFileName = it },
-                            label = { Text("Merged File Name") },
+                            label = { Text(stringResource(R.string.modal_pdf_merged_name_label)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -324,12 +326,12 @@ fun PdfToolsModal(
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
                         ) {
-                            Text("Merge ${selectedFiles.size} PDFs", color = Color.White)
+                            Text(stringResource(R.string.modal_pdf_merge_btn_fmt, selectedFiles.size), color = Color.White)
                         }
                     }
 
                     1 -> { // SPLIT
-                        Text("Select a PDF to extract pages 1-3:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.modal_pdf_split_prompt), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         var splitTarget by remember { mutableStateOf(allPdfs.firstOrNull()) }
                         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(allPdfs) { pdf ->
@@ -356,12 +358,12 @@ fun PdfToolsModal(
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
                         ) {
-                            Text("Split Selected PDF", color = Color.White)
+                            Text(stringResource(R.string.modal_pdf_split_btn), color = Color.White)
                         }
                     }
 
                     2 -> { // COMPRESS
-                        Text("Select a PDF to compress file size by ~50%:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.modal_pdf_compress_prompt), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         var compressTarget by remember { mutableStateOf(allPdfs.firstOrNull()) }
                         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(allPdfs) { pdf ->
@@ -389,14 +391,14 @@ fun PdfToolsModal(
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
                         ) {
-                            Text("Compress PDF", color = Color.White)
+                            Text(stringResource(R.string.modal_pdf_compress_btn), color = Color.White)
                         }
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
         }
     )
 }
@@ -423,12 +425,12 @@ fun ZipCompressModal(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.FolderZip, contentDescription = null, tint = Color(0xFF0284C7))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Create ZIP Archive", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(R.string.comp_create_zip_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         },
         text = {
             Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Select files to include in archive:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.modal_zip_select_files), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(allFiles.filter { !it.isDirectory }) { file ->
                         val isChecked = selectedFiles.contains(file)
@@ -453,17 +455,21 @@ fun ZipCompressModal(
                 OutlinedTextField(
                     value = zipName,
                     onValueChange = { zipName = it },
-                    label = { Text("Archive Name") },
+                    label = { Text(stringResource(R.string.modal_zip_archive_name_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Fast", "Standard", "Maximum").forEach { ratio ->
+                    listOf(
+                        "Fast" to stringResource(R.string.modal_zip_ratio_fast),
+                        "Standard" to stringResource(R.string.modal_zip_ratio_standard),
+                        "Maximum" to stringResource(R.string.modal_zip_ratio_max)
+                    ).forEach { (ratio, label) ->
                         FilterChip(
                             selected = compressionRatio == ratio,
                             onClick = { compressionRatio = ratio },
-                            label = { Text(ratio, fontSize = 10.sp) }
+                            label = { Text(label, fontSize = 10.sp) }
                         )
                     }
                 }
@@ -477,11 +483,11 @@ fun ZipCompressModal(
                 },
                 enabled = selectedFiles.isNotEmpty()
             ) {
-                Text("Compress (${selectedFiles.size} items)")
+                Text(stringResource(R.string.modal_zip_compress_btn_fmt, selectedFiles.size))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }
@@ -501,15 +507,15 @@ fun ZipExtractModal(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Color(0xFF0284C7))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Extract Archive", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(R.string.modal_extract_archive_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         },
         text = {
             Column(modifier = Modifier.fillMaxWidth().height(260.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Select an archive to unpack into a folder:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.modal_extract_select_prompt), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (archives.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("No .zip or .rar archives found.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.modal_extract_none_found), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -540,11 +546,11 @@ fun ZipExtractModal(
                 },
                 enabled = selectedArchive != null
             ) {
-                Text("Extract to Folder")
+                Text(stringResource(R.string.modal_extract_to_folder_btn))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }
@@ -574,12 +580,12 @@ fun FileConverterModal(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Sync, contentDescription = null, tint = Color(0xFF0284C7))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Format Converter", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(R.string.modal_converter_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         },
         text = {
             Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Select file to convert:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.modal_converter_select_prompt), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(allFiles.filter { !it.isDirectory }) { file ->
                         val isSel = file.id == selectedFile?.id
@@ -599,7 +605,7 @@ fun FileConverterModal(
                     }
                 }
 
-                Text("Convert to:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.modal_converter_to_label), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     formats.forEach { fmt ->
                         FilterChip(
@@ -619,11 +625,11 @@ fun FileConverterModal(
                 },
                 enabled = selectedFile != null
             ) {
-                Text("Convert to .$targetFormat")
+                Text(stringResource(R.string.modal_converter_btn_fmt, targetFormat))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }
@@ -640,6 +646,15 @@ fun ImageEditorModal(
     var brightness by remember { mutableFloatStateOf(0f) }
     var contrast by remember { mutableFloatStateOf(0f) }
 
+    val filterOptions = listOf(
+        "Normal" to stringResource(R.string.modal_filter_normal),
+        "Cyber Cyan" to stringResource(R.string.modal_filter_cyber_cyan),
+        "Vivid" to stringResource(R.string.modal_filter_vivid),
+        "Monochrome" to stringResource(R.string.modal_filter_monochrome),
+        "Sepia" to stringResource(R.string.modal_filter_sepia)
+    )
+    val activeFilterLabel = filterOptions.firstOrNull { it.first == activeFilter }?.second ?: activeFilter
+
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f).testTag("image_editor_modal"),
@@ -647,7 +662,7 @@ fun ImageEditorModal(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.AutoFixHigh, contentDescription = null, tint = Color(0xFF10B981))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("LinkUp Image Studio", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(R.string.modal_image_studio_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         },
         text = {
@@ -665,25 +680,25 @@ fun ImageEditorModal(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.Image, contentDescription = null, tint = Color(0xFF10B981), modifier = Modifier.size(48.dp))
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(selectedImg?.name ?: "No image", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("Filter: $activeFilter • Brightness: ${brightness.toInt()}%", color = Color(0xFF6EE7B7), fontSize = 10.sp)
+                        Text(selectedImg?.name ?: stringResource(R.string.modal_image_no_image), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.modal_image_preview_meta_fmt, activeFilterLabel, brightness.toInt()), color = Color(0xFF6EE7B7), fontSize = 10.sp)
                     }
                 }
 
                 // Filter Presets
-                Text("Filter Presets", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.modal_image_filter_presets), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Normal", "Cyber Cyan", "Vivid", "Monochrome", "Sepia").forEach { f ->
+                    filterOptions.forEach { (key, label) ->
                         FilterChip(
-                            selected = activeFilter == f,
-                            onClick = { activeFilter = f },
-                            label = { Text(f, fontSize = 10.sp) }
+                            selected = activeFilter == key,
+                            onClick = { activeFilter = key },
+                            label = { Text(label, fontSize = 10.sp) }
                         )
                     }
                 }
 
                 // Brightness Slider
-                Text("Brightness: ${brightness.toInt()}%", fontSize = 11.sp)
+                Text(stringResource(R.string.modal_image_brightness_fmt, brightness.toInt()), fontSize = 11.sp)
                 Slider(
                     value = brightness,
                     onValueChange = { brightness = it },
@@ -692,7 +707,7 @@ fun ImageEditorModal(
                 )
 
                 // Contrast Slider
-                Text("Contrast: ${contrast.toInt()}%", fontSize = 11.sp)
+                Text(stringResource(R.string.modal_image_contrast_fmt, contrast.toInt()), fontSize = 11.sp)
                 Slider(
                     value = contrast,
                     onValueChange = { contrast = it },
@@ -701,7 +716,7 @@ fun ImageEditorModal(
                 )
 
                 // Images selector
-                Text("Select Picture", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.modal_image_select_picture), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(allImages) { img ->
                         val isSel = img.id == selectedImg?.id
@@ -731,11 +746,11 @@ fun ImageEditorModal(
                 enabled = selectedImg != null,
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
             ) {
-                Text("Save Edited Copy")
+                Text(stringResource(R.string.modal_image_save_copy))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }

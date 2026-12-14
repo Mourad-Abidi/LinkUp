@@ -65,10 +65,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.FileCategory
 import com.example.data.model.FileItem
 import com.example.data.model.StorageDevice
@@ -183,14 +185,15 @@ fun CleanerUtilityPage(
     }
 
     ToolPageLayout(
-        title = "Storage Cleaner Utility",
-        subtitle = "Real large files & SHA-256 exact duplicate scan",
+        title = stringResource(R.string.cleaner_title),
+        subtitle = stringResource(R.string.cleaner_subtitle),
         icon = Icons.Default.CleaningServices,
         iconBg = Color(0xFFF59E0B),
         onBack = onBack,
+        pageTagKey = "Storage Cleaner Utility",
         actions = {
             IconButton(onClick = { triggerRescan() }) {
-                Icon(Icons.Default.Refresh, contentDescription = "Rescan", tint = MaterialTheme.colorScheme.onSurface)
+                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.cleaner_rescan_desc), tint = MaterialTheme.colorScheme.onSurface)
             }
         },
         modifier = modifier
@@ -221,7 +224,7 @@ fun CleanerUtilityPage(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.DriveFileMove, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Large Files (${largeFiles.size})", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(stringResource(R.string.cleaner_tab_large_fmt, largeFiles.size), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
                 )
@@ -235,7 +238,7 @@ fun CleanerUtilityPage(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Duplicates (${duplicateGroups.size})", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(stringResource(R.string.cleaner_tab_duplicates_fmt, duplicateGroups.size), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
                 )
@@ -247,10 +250,10 @@ fun CleanerUtilityPage(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Min Size:", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.cleaner_min_size_label), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     listOf(5, 10, 25, 50, 100).forEach { sizeMb ->
                         GlassmorphicLabel(
-                            text = ">${sizeMb}MB",
+                            text = stringResource(R.string.cleaner_size_gt_mb, sizeMb),
                             isSelected = minSizeThresholdMb == sizeMb,
                             accentColor = Color(0xFFF59E0B),
                             shape = RoundedCornerShape(8.dp),
@@ -272,7 +275,7 @@ fun CleanerUtilityPage(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${duplicateGroups.size} SHA-256 groups (${StorageDevice.formatBytes(reclaimable)} extra)",
+                        text = stringResource(R.string.cleaner_dup_groups_extra_fmt, duplicateGroups.size, StorageDevice.formatBytes(reclaimable)),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -280,7 +283,7 @@ fun CleanerUtilityPage(
 
                     if (duplicateExtraFiles.isNotEmpty()) {
                         GlassmorphicLabel(
-                            text = "Select Extra Copies",
+                            text = stringResource(R.string.cleaner_select_extra_copies),
                             accentColor = Color(0xFF10B981),
                             shape = RoundedCornerShape(8.dp),
                             fontSize = 11.sp,
@@ -305,7 +308,7 @@ fun CleanerUtilityPage(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "${selectedItemIds.size} of ${activeDisplayFiles.size} selected",
+                        text = stringResource(R.string.cleaner_selected_of_fmt, selectedItemIds.size, activeDisplayFiles.size),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -313,7 +316,7 @@ fun CleanerUtilityPage(
                     if (selectedBytesSum > 0) {
                         Spacer(modifier = Modifier.width(6.dp))
                         GlassmorphicBadge(
-                            text = "${StorageDevice.formatBytes(selectedBytesSum)} to free",
+                            text = stringResource(R.string.cleaner_size_to_free_fmt, StorageDevice.formatBytes(selectedBytesSum)),
                             badgeColor = Color(0xFFEF4444),
                             isDark = isDark,
                             fontSize = 10.sp
@@ -339,7 +342,14 @@ fun CleanerUtilityPage(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (selectedItemIds.size == activeDisplayFiles.size) "Deselect All" else "Select All", fontSize = 11.sp)
+                        Text(
+                            text = if (selectedItemIds.size == activeDisplayFiles.size) {
+                                stringResource(R.string.cleaner_deselect_all)
+                            } else {
+                                stringResource(R.string.favorites_select_all)
+                            },
+                            fontSize = 11.sp
+                        )
                     }
                 }
             }
@@ -349,7 +359,7 @@ fun CleanerUtilityPage(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color = primaryAccent, modifier = Modifier.size(36.dp))
                         Spacer(modifier = Modifier.height(10.dp))
-                        Text("Computing SHA-256 digests across indexed files...", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.cleaner_computing_sha256), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             } else if (activeDisplayFiles.isEmpty()) {
@@ -377,14 +387,22 @@ fun CleanerUtilityPage(
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = if (activeMode == CleanerMode.LARGE_FILES) "No files above ${minSizeThresholdMb}MB" else "No exact SHA-256 duplicates detected",
+                                text = if (activeMode == CleanerMode.LARGE_FILES) {
+                                    stringResource(R.string.cleaner_no_files_above_fmt, minSizeThresholdMb)
+                                } else {
+                                    stringResource(R.string.cleaner_no_exact_dups)
+                                },
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = if (allFiles.isEmpty()) "Grant storage permission and rescan your device to analyze files." else "No redundant items matched this filter.",
+                                text = if (allFiles.isEmpty()) {
+                                    stringResource(R.string.cleaner_grant_perm_rescan)
+                                } else {
+                                    stringResource(R.string.cleaner_no_redundant_items)
+                                },
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -416,19 +434,19 @@ fun CleanerUtilityPage(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "${group.files.size} copies • ${StorageDevice.formatBytes(group.fileSizeBytes)} each",
+                                        text = stringResource(R.string.cleaner_copies_each_fmt, group.files.size, StorageDevice.formatBytes(group.fileSizeBytes)),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = primaryAccent
                                     )
                                     Text(
-                                        text = "SHA-256: ${group.sha256Hash.take(12)}…",
+                                        text = stringResource(R.string.cleaner_sha256_prefix_fmt, group.sha256Hash.take(12)),
                                         fontSize = 10.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 Text(
-                                    text = "Keep: ${keepFile.name} (${keepFile.parentDirectory})",
+                                    text = stringResource(R.string.cleaner_keep_path_fmt, keepFile.name, keepFile.parentDirectory),
                                     fontSize = 11.sp,
                                     color = Color(0xFF10B981),
                                     maxLines = 1,
@@ -459,7 +477,7 @@ fun CleanerUtilityPage(
                                             Text(dup.path, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                         TextButton(onClick = { onOpenFile(dup) }) {
-                                            Text("Open", fontSize = 10.sp)
+                                            Text(stringResource(R.string.documents_menu_open), fontSize = 10.sp)
                                         }
                                     }
                                 }
@@ -568,7 +586,7 @@ fun CleanerUtilityPage(
                                         onClick = { onOpenFile(file) },
                                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                                     ) {
-                                        Text("Open", fontSize = 10.sp)
+                                        Text(stringResource(R.string.documents_menu_open), fontSize = 10.sp)
                                     }
                                 }
                             }
@@ -590,7 +608,7 @@ fun CleanerUtilityPage(
                     Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Delete ${selectedItemIds.size} Files (Free ${StorageDevice.formatBytes(selectedBytesSum)})",
+                        text = stringResource(R.string.cleaner_delete_n_free_fmt, selectedItemIds.size, StorageDevice.formatBytes(selectedBytesSum)),
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )
@@ -606,12 +624,12 @@ fun CleanerUtilityPage(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFEF4444))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Move Selected Files to Trash?", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.cleaner_move_trash_title), fontWeight = FontWeight.Bold)
                 }
             },
             text = {
                 Text(
-                    text = "${selectedFiles.size} item(s) (${StorageDevice.formatBytes(selectedBytesSum)}) will be moved to Trash. You can restore or permanently delete them later.",
+                    text = stringResource(R.string.cleaner_move_trash_msg_fmt, selectedFiles.size, StorageDevice.formatBytes(selectedBytesSum)),
                     fontSize = 13.sp
                 )
             },
@@ -625,12 +643,12 @@ fun CleanerUtilityPage(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
                 ) {
-                    Text("Move to Trash")
+                    Text(stringResource(R.string.files_move_to_trash))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirmDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )

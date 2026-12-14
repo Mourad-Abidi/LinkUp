@@ -64,10 +64,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.gallery.GalleryAlbum
 import com.example.data.gallery.GalleryBottomSection
 import com.example.data.gallery.GalleryDateGroup
@@ -281,13 +283,13 @@ fun GalleryScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Cancel selection",
+                                    contentDescription = stringResource(R.string.gallery_cancel_selection_desc),
                                     tint = GalleryPalette.TextPrimary
                                 )
                             }
 
                             Text(
-                                text = "$selectedCount selected",
+                                text = stringResource(R.string.gallery_selected_count_fmt, selectedCount),
                                 color = GalleryPalette.TextPrimary,
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -308,7 +310,9 @@ fun GalleryScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.SelectAll,
-                                    contentDescription = if (allVisibleSelected) "Deselect all" else "Select all",
+                                    contentDescription = stringResource(
+                                        if (allVisibleSelected) R.string.action_deselect_all else R.string.action_select_all
+                                    ),
                                     tint = if (allVisibleSelected) GalleryPalette.RedAccent else GalleryPalette.TextPrimary
                                 )
                             }
@@ -327,7 +331,7 @@ fun GalleryScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Share,
-                                    contentDescription = "Share selected",
+                                    contentDescription = stringResource(R.string.gallery_share_selected_desc),
                                     tint = if (selectedCount > 0) GalleryPalette.TextPrimary else GalleryPalette.TextMuted
                                 )
                             }
@@ -341,7 +345,7 @@ fun GalleryScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Delete,
-                                    contentDescription = "Delete selected",
+                                    contentDescription = stringResource(R.string.gallery_delete_selected_desc),
                                     tint = if (selectedCount > 0) GalleryPalette.DeleteAccent else GalleryPalette.TextMuted
                                 )
                             }
@@ -368,16 +372,13 @@ fun GalleryScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back",
+                                    contentDescription = stringResource(R.string.action_back),
                                     tint = GalleryPalette.TextPrimary
                                 )
                             }
 
                             Column(modifier = Modifier.weight(1f)) {
-                                val headerTitle = when {
-                                    activeAlbum != null -> activeAlbum.name
-                                    else -> "Gallery"
-                                }
+                                val headerTitle = activeAlbum?.name ?: stringResource(R.string.gallery_title)
                                 Text(
                                     text = headerTitle,
                                     color = GalleryPalette.TextPrimary,
@@ -388,13 +389,29 @@ fun GalleryScreen(
                                 )
                                 val subtitle = when {
                                     bottomSection == GalleryBottomSection.FAVORITES ->
-                                        "Favorites • ${state.favoriteImages.size} favorite" + if (state.favoriteImages.size == 1) "" else "s"
+                                        if (state.favoriteImages.size == 1) {
+                                            stringResource(R.string.gallery_favorites_count_one)
+                                        } else {
+                                            stringResource(R.string.gallery_favorites_count_many, state.favoriteImages.size)
+                                        }
                                     activeAlbum != null ->
-                                        "${activeAlbum.count} photo" + if (activeAlbum.count == 1) "" else "s"
+                                        if (activeAlbum.count == 1) {
+                                            stringResource(R.string.gallery_photos_count_one)
+                                        } else {
+                                            stringResource(R.string.gallery_photos_count_many, activeAlbum.count)
+                                        }
                                     topTab == GalleryTopTab.ALBUMS ->
-                                        "Albums • ${state.albums.size} album" + if (state.albums.size == 1) "" else "s"
+                                        if (state.albums.size == 1) {
+                                            stringResource(R.string.gallery_albums_count_one)
+                                        } else {
+                                            stringResource(R.string.gallery_albums_count_many, state.albums.size)
+                                        }
                                     else ->
-                                        "Photos • ${state.allImages.size} photo" + if (state.allImages.size == 1) "" else "s"
+                                        if (state.allImages.size == 1) {
+                                            stringResource(R.string.gallery_photos_header_one)
+                                        } else {
+                                            stringResource(R.string.gallery_photos_header_many, state.allImages.size)
+                                        }
                                 }
                                 Text(
                                     text = subtitle,
@@ -419,7 +436,7 @@ fun GalleryScreen(
                                 } else {
                                     Icon(
                                         imageVector = Icons.Default.Refresh,
-                                        contentDescription = "Refresh gallery",
+                                        contentDescription = stringResource(R.string.gallery_refresh_desc),
                                         tint = GalleryPalette.TextPrimary
                                     )
                                 }
@@ -437,7 +454,7 @@ fun GalleryScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Checklist,
-                                        contentDescription = "Select photos",
+                                        contentDescription = stringResource(R.string.gallery_select_photos_desc),
                                         tint = GalleryPalette.TextPrimary
                                     )
                                 }
@@ -466,7 +483,9 @@ fun GalleryScreen(
                                             .testTag("gallery_top_tab_${tab.name.lowercase()}")
                                     ) {
                                         Text(
-                                            text = tab.label,
+                                            text = stringResource(
+                                                if (tab == GalleryTopTab.PHOTOS) R.string.gallery_tab_photos else R.string.gallery_tab_albums
+                                            ),
                                             color = if (isSelected) GalleryPalette.TextPrimary else GalleryPalette.TextSecondary,
                                             fontSize = 14.sp,
                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
@@ -526,7 +545,7 @@ fun GalleryScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Showing selected photos only",
+                                text = stringResource(R.string.gallery_partial_access_banner),
                                 color = GalleryPalette.TextSecondary,
                                 fontSize = 12.sp,
                                 modifier = Modifier.weight(1f)
@@ -536,7 +555,7 @@ fun GalleryScreen(
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text = "Allow all",
+                                    text = stringResource(R.string.gallery_allow_all),
                                     color = GalleryPalette.RedAccent,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -566,8 +585,8 @@ fun GalleryScreen(
                                     state.favoriteImages.isEmpty() -> {
                                         GalleryEmptyState(
                                             icon = Icons.Default.FavoriteBorder,
-                                            title = "No Favorites Yet",
-                                            subtitle = "Tap the heart button while viewing any photo to save it to Favorites.",
+                                            title = stringResource(R.string.gallery_empty_favorites_title),
+                                            subtitle = stringResource(R.string.gallery_empty_favorites_sub),
                                             modifier = Modifier.testTag("gallery_favorites_empty")
                                         )
                                     }
@@ -616,9 +635,9 @@ fun GalleryScreen(
                                         album == null || album.images.isEmpty() -> {
                                             GalleryEmptyState(
                                                 icon = Icons.Default.FolderOpen,
-                                                title = "Album Empty",
-                                                subtitle = "No images remain in this folder.",
-                                                actionLabel = "Back to Albums",
+                                                title = stringResource(R.string.gallery_empty_album_title),
+                                                subtitle = stringResource(R.string.gallery_empty_album_sub),
+                                                actionLabel = stringResource(R.string.gallery_back_to_albums),
                                                 onAction = { selectedAlbumId = null }
                                             )
                                         }
@@ -648,9 +667,9 @@ fun GalleryScreen(
                                         state.albums.isEmpty() -> {
                                             GalleryEmptyState(
                                                 icon = Icons.Default.FolderOpen,
-                                                title = "No Albums Found",
-                                                subtitle = "Image folders on your device will appear here automatically.",
-                                                actionLabel = "Refresh",
+                                                title = stringResource(R.string.gallery_empty_albums_title),
+                                                subtitle = stringResource(R.string.gallery_empty_albums_sub),
+                                                actionLabel = stringResource(R.string.action_refresh),
                                                 onAction = onRefresh,
                                                 modifier = Modifier.testTag("gallery_albums_empty")
                                             )
@@ -692,9 +711,9 @@ fun GalleryScreen(
                                         baseDateGroups.isEmpty() -> {
                                             GalleryEmptyState(
                                                 icon = Icons.Outlined.PhotoLibrary,
-                                                title = "No Photos Found",
-                                                subtitle = "Photos stored on your device will appear here once scanned.",
-                                                actionLabel = "Refresh",
+                                                title = stringResource(R.string.gallery_empty_photos_title),
+                                                subtitle = stringResource(R.string.gallery_empty_photos_sub),
+                                                actionLabel = stringResource(R.string.action_refresh),
                                                 onAction = onRefresh,
                                                 modifier = Modifier.testTag("gallery_photos_empty")
                                             )
@@ -915,7 +934,7 @@ private fun GalleryBottomBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 GalleryBottomNavItem(
-                    label = GalleryBottomSection.PHOTOS.label,
+                    label = stringResource(R.string.gallery_tab_photos),
                     icon = if (selectedSection == GalleryBottomSection.PHOTOS) {
                         Icons.Default.PhotoLibrary
                     } else {
@@ -929,7 +948,7 @@ private fun GalleryBottomBar(
                 )
 
                 GalleryBottomNavItem(
-                    label = GalleryBottomSection.FAVORITES.label,
+                    label = stringResource(R.string.gallery_tab_favorites),
                     icon = if (selectedSection == GalleryBottomSection.FAVORITES) {
                         Icons.Default.Favorite
                     } else {

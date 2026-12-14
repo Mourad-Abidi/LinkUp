@@ -20,6 +20,11 @@ import android.view.View
 import android.widget.RemoteViews
 import com.example.MainActivity
 import com.example.R
+import com.example.util.LocaleHelper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 object LinkUpHomeWidgetUpdater {
 
@@ -195,8 +200,10 @@ object LinkUpHomeWidgetUpdater {
         } catch (_: Throwable) {
             true
         }
+        val activeLocale = LocaleHelper.toLocale(LocaleHelper.getPersistedLanguageTag(appContext))
         val snapshot = LinkUpHomeWidgetLogic.formatClockWidgetSnapshot(
             nowMillis = nowMillis,
+            locale = activeLocale,
             is24HourFormat = is24Hour
         )
         val wisdom = LinkUpHomeWidgetLogic.resolveWisdomForPeriod(
@@ -248,6 +255,13 @@ object LinkUpHomeWidgetUpdater {
                 partialUpdateCount = 0
             )
         } catch (_: Throwable) {
+        }
+    }
+
+    fun refreshAllWidgetsAsync(context: Context) {
+        val appContext = context.applicationContext
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { updateWidgets(appContext, forceFullUpdate = true) }
         }
     }
 

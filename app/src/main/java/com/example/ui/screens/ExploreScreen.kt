@@ -86,12 +86,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.local.ExploreRepository
 import com.example.data.local.VaultManager
 import com.example.data.model.CloudStorageInsight
@@ -116,19 +118,35 @@ import com.example.ui.search.UnifiedSearchEmptyState
 import com.example.ui.search.UnifiedSearchMatcher
 import com.example.ui.search.UnifiedSearchTypeFilter
 import com.example.ui.theme.DarkPrimaryBackground
+import com.example.util.LocalAppPreferences
+import com.example.util.LocaleHelper
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 private data class SmartDiscoveryEntry(
     val id: String,
-    val title: String,
-    val description: String,
+    @androidx.annotation.StringRes val titleRes: Int,
+    @androidx.annotation.StringRes val descriptionRes: Int,
     val icon: ImageVector,
     val badgeColor: Color,
     val testTag: String,
     val onClick: () -> Unit
 )
+
+@androidx.annotation.StringRes
+private fun shortcutTitleRes(shortcutId: String): Int? = when (shortcutId) {
+    "storage_analyzer" -> R.string.explore_shortcut_storage_analyzer
+    "compress_zip" -> R.string.explore_shortcut_compress_zip
+    "secure_sharing" -> R.string.explore_shortcut_linkup_share
+    "tasks_tool" -> R.string.explore_shortcut_tasks
+    "hidden_files" -> R.string.explore_shortcut_hidden_items
+    "pdf_converter" -> R.string.explore_shortcut_files_converter
+    "batch_rename" -> R.string.explore_shortcut_batch_rename
+    "block_note" -> R.string.explore_shortcut_block_note
+    "ai_file_assistant" -> R.string.explore_shortcut_ai_assistant
+    else -> null
+}
 
 /**
  * LinkUp Explore Page
@@ -195,6 +213,7 @@ fun ExploreScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val activeLocale = LocaleHelper.toLocale(LocalAppPreferences.current.languageTag)
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
 
     val actualVaultManager = remember(vaultManager) { vaultManager ?: VaultManager(context) }
@@ -256,8 +275,8 @@ fun ExploreScreen(
     // Active music details
     val activeTrack = musicUiState?.currentTrack ?: musicUiState?.allTracks?.firstOrNull()
     val effectiveMusicPlaying = musicUiState?.isPlaying ?: isPlayingAudio
-    val activeMusicTitle = activeTrack?.title ?: "No Track Playing"
-    val activeMusicArtist = activeTrack?.artist ?: "Tap to browse songs"
+    val activeMusicTitle = activeTrack?.title ?: stringResource(R.string.explore_no_track_playing)
+    val activeMusicArtist = activeTrack?.artist ?: stringResource(R.string.explore_tap_browse_songs)
 
     // Discovery entries (5 independent dedicated tools)
     val discoveryEntries = remember(
@@ -270,8 +289,8 @@ fun ExploreScreen(
         listOf(
             SmartDiscoveryEntry(
                 id = "large_files",
-                title = "Large Files",
-                description = "Inspect heavy files, sort & reclaim space",
+                titleRes = R.string.explore_large_files_title,
+                descriptionRes = R.string.explore_large_files_desc,
                 icon = Icons.Default.Storage,
                 badgeColor = Color(0xFFF59E0B),
                 testTag = "explore_discovery_large_files",
@@ -279,8 +298,8 @@ fun ExploreScreen(
             ),
             SmartDiscoveryEntry(
                 id = "duplicate_files",
-                title = "Duplicate Files",
-                description = "Compare file hashes & review extra copies",
+                titleRes = R.string.explore_duplicate_files_title,
+                descriptionRes = R.string.explore_duplicate_files_desc,
                 icon = Icons.Default.ContentCopy,
                 badgeColor = Color(0xFF06B6D4),
                 testTag = "explore_discovery_duplicate_files",
@@ -288,8 +307,8 @@ fun ExploreScreen(
             ),
             SmartDiscoveryEntry(
                 id = "empty_folders",
-                title = "Empty Folders",
-                description = "Locate verified empty directories safely",
+                titleRes = R.string.explore_empty_folders_title,
+                descriptionRes = R.string.explore_empty_folders_desc,
                 icon = Icons.Default.FolderOff,
                 badgeColor = Color(0xFF8B5CF6),
                 testTag = "explore_discovery_empty_folders",
@@ -297,8 +316,8 @@ fun ExploreScreen(
             ),
             SmartDiscoveryEntry(
                 id = "old_downloads",
-                title = "Old Downloads",
-                description = "Review aged files in Downloads folders",
+                titleRes = R.string.explore_old_downloads_title,
+                descriptionRes = R.string.explore_old_downloads_desc,
                 icon = Icons.Default.Download,
                 badgeColor = Color(0xFF14B8A6),
                 testTag = "explore_discovery_old_downloads",
@@ -306,8 +325,8 @@ fun ExploreScreen(
             ),
             SmartDiscoveryEntry(
                 id = "recently_modified",
-                title = "Recently Modified",
-                description = "Browse files updated across your storage",
+                titleRes = R.string.explore_recently_modified_title,
+                descriptionRes = R.string.explore_recently_modified_desc,
                 icon = Icons.Default.Update,
                 badgeColor = Color(0xFF3B82F6),
                 testTag = "explore_discovery_recently_modified",
@@ -337,41 +356,61 @@ fun ExploreScreen(
     val upcomingPreviewTasks = remember(matchingTasks, nowMillis) {
         TaskDateTimeHelper.selectUpcomingPreviewTasks(matchingTasks, maxItems = 2, nowMillis = nowMillis)
     }
+    val tasksTitleStr = stringResource(R.string.tasks_title)
     val showTasksCard = !isSearchFiltering || matchingTasks.isNotEmpty() ||
-        (externalTypeFilter == UnifiedSearchTypeFilter.ALL && UnifiedSearchMatcher.matchesQuery("Tasks", externalSearchQuery))
+        (externalTypeFilter == UnifiedSearchTypeFilter.ALL && UnifiedSearchMatcher.matchesQuery(tasksTitleStr, externalSearchQuery))
 
-    val matchingShortcuts = remember(currentShortcuts, externalSearchQuery, externalTypeFilter, isSearchFiltering) {
+    val shortcutLabels = currentShortcuts.associate { sc ->
+        val resId = shortcutTitleRes(sc.id)
+        sc.id to (if (resId != null) stringResource(resId) else sc.title)
+    }
+    val matchingShortcuts = remember(currentShortcuts, shortcutLabels, externalSearchQuery, externalTypeFilter, isSearchFiltering) {
         if (!isSearchFiltering) currentShortcuts
         else if (externalTypeFilter == UnifiedSearchTypeFilter.ALL) {
-            currentShortcuts.filter { UnifiedSearchMatcher.matchesAnyField(externalSearchQuery, it.title, it.toolId) }
+            currentShortcuts.filter {
+                UnifiedSearchMatcher.matchesAnyField(externalSearchQuery, shortcutLabels[it.id].orEmpty(), it.title, it.toolId)
+            }
         } else emptyList()
     }
+    val myShortcutsTitleStr = stringResource(R.string.explore_my_shortcuts)
     val showShortcutsCard = !isSearchFiltering || matchingShortcuts.isNotEmpty() ||
-        (externalTypeFilter == UnifiedSearchTypeFilter.ALL && UnifiedSearchMatcher.matchesQuery("My Shortcuts", externalSearchQuery))
+        (externalTypeFilter == UnifiedSearchTypeFilter.ALL && UnifiedSearchMatcher.matchesQuery(myShortcutsTitleStr, externalSearchQuery))
 
+    val musicPlayerStr = stringResource(R.string.tool_music_player)
     val showMusicCard = !isSearchFiltering || (
         (externalTypeFilter == UnifiedSearchTypeFilter.ALL || externalTypeFilter == UnifiedSearchTypeFilter.MUSIC) &&
-            UnifiedSearchMatcher.matchesAnyField(externalSearchQuery, activeMusicTitle, activeMusicArtist, "Music Player")
+            UnifiedSearchMatcher.matchesAnyField(externalSearchQuery, activeMusicTitle, activeMusicArtist, musicPlayerStr)
         )
 
+    val storageInsightsStr = stringResource(R.string.explore_storage_insights_title)
+    val internalStorageStr = stringResource(R.string.explore_internal_storage)
+    val sdCardStr = stringResource(R.string.explore_sd_card)
+    val cloudStorageStr = stringResource(R.string.explore_cloud_storage)
     val showStorageInsightsCard = !isSearchFiltering || (
         externalTypeFilter == UnifiedSearchTypeFilter.ALL &&
             UnifiedSearchMatcher.matchesAnyField(
                 externalSearchQuery,
-                "Storage Insights",
-                "Internal Storage",
-                "SD Card",
-                "Cloud Storage",
+                storageInsightsStr,
+                internalStorageStr,
+                sdCardStr,
+                cloudStorageStr,
                 "Google Drive",
                 "Dropbox",
                 "OneDrive"
             )
         )
 
-    val matchingDiscovery = remember(discoveryEntries, externalSearchQuery, externalTypeFilter, isSearchFiltering) {
+    val smartDiscoveryStr = stringResource(R.string.explore_smart_discovery_title)
+    val discoveryResolved = discoveryEntries.associate { e ->
+        e.id to (stringResource(e.titleRes) to stringResource(e.descriptionRes))
+    }
+    val matchingDiscovery = remember(discoveryEntries, discoveryResolved, externalSearchQuery, externalTypeFilter, isSearchFiltering, smartDiscoveryStr) {
         if (!isSearchFiltering) discoveryEntries
         else if (externalTypeFilter == UnifiedSearchTypeFilter.ALL) {
-            discoveryEntries.filter { UnifiedSearchMatcher.matchesAnyField(externalSearchQuery, it.title, it.description, "Smart File Discovery") }
+            discoveryEntries.filter { entry ->
+                val (t, d) = discoveryResolved[entry.id] ?: ("" to "")
+                UnifiedSearchMatcher.matchesAnyField(externalSearchQuery, t, d, smartDiscoveryStr)
+            }
         } else emptyList()
     }
     val showSmartDiscoveryCard = !isSearchFiltering || matchingDiscovery.isNotEmpty()
@@ -442,7 +481,7 @@ fun ExploreScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.TaskAlt,
-                                        contentDescription = "Tasks",
+                                        contentDescription = stringResource(R.string.tasks_title),
                                         tint = Color.White,
                                         modifier = Modifier.size(17.dp)
                                     )
@@ -454,7 +493,7 @@ fun ExploreScreen(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Text(
-                                            text = "Tasks",
+                                            text = stringResource(R.string.tasks_title),
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = sectionHeaderColor
@@ -477,14 +516,14 @@ fun ExploreScreen(
                                             )
                                         }
                                         Text(
-                                            text = "${taskSummary.pendingCount} pending",
+                                            text = stringResource(R.string.explore_tasks_pending, taskSummary.pendingCount),
                                             fontSize = 11.sp,
                                             color = subtextColor,
                                             modifier = Modifier.testTag("explore_tasks_pending_count")
                                         )
                                     }
                                     Text(
-                                        text = TaskDateTimeHelper.formatTodayHeader(nowMillis),
+                                        text = TaskDateTimeHelper.formatTodayHeader(nowMillis, activeLocale),
                                         fontSize = 11.sp,
                                         color = subtextColor,
                                         maxLines = 1,
@@ -523,7 +562,7 @@ fun ExploreScreen(
                                 ) {
                                     Icon(
                                         imageVector = if (isPremiumActive) Icons.Default.Add else Icons.Default.Lock,
-                                        contentDescription = if (isPremiumActive) "Add Task" else "Premium Locked",
+                                        contentDescription = if (isPremiumActive) stringResource(R.string.tasks_add_task) else stringResource(R.string.explore_premium_locked),
                                         tint = if (isPremiumActive) brandBlue else warnAmber,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -549,7 +588,7 @@ fun ExploreScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "${taskSummary.todayCompletedCount} done • ${taskSummary.todayRemainingCount} left today",
+                                    text = stringResource(R.string.explore_tasks_today_counts, taskSummary.todayCompletedCount, taskSummary.todayRemainingCount),
                                     fontSize = 11.sp,
                                     color = subtextColor,
                                     modifier = Modifier.testTag("explore_tasks_today_counts")
@@ -594,9 +633,9 @@ fun ExploreScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = if (isFreeSubscription) {
-                                            "LinkUp Pro required • Upgrade to manage tasks"
+                                            stringResource(R.string.explore_pro_required_tasks)
                                         } else {
-                                            "LinkUp Pro expired • Renew to manage tasks"
+                                            stringResource(R.string.explore_pro_expired_tasks)
                                         },
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -604,7 +643,7 @@ fun ExploreScreen(
                                     )
                                 }
                                 Text(
-                                    text = if (isFreeSubscription) "Upgrade" else "Renew",
+                                    text = if (isFreeSubscription) stringResource(R.string.explore_upgrade) else stringResource(R.string.explore_renew),
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = warnAmber
@@ -620,7 +659,7 @@ fun ExploreScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "Today",
+                                text = stringResource(R.string.explore_today),
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = subtextColor
@@ -637,9 +676,9 @@ fun ExploreScreen(
                                 ) {
                                     Text(
                                         text = if (taskSummary.totalCount > 0 && taskSummary.pendingCount == 0) {
-                                            "All tasks completed"
+                                            stringResource(R.string.explore_all_tasks_completed)
                                         } else {
-                                            "No tasks scheduled for today"
+                                            stringResource(R.string.explore_no_tasks_today)
                                         },
                                         fontSize = 12.sp,
                                         color = subtextColor
@@ -697,9 +736,9 @@ fun ExploreScreen(
                                                     Icons.Default.CheckBoxOutlineBlank
                                                 },
                                                 contentDescription = if (task.isCompleted) {
-                                                    "Mark task incomplete"
+                                                    stringResource(R.string.explore_mark_task_incomplete)
                                                 } else {
-                                                    "Mark task complete"
+                                                    stringResource(R.string.explore_mark_task_complete)
                                                 },
                                                 tint = if (task.isCompleted) proEmerald else brandBlue,
                                                 modifier = Modifier.size(20.dp)
@@ -731,11 +770,12 @@ fun ExploreScreen(
                                         )
 
                                         Spacer(modifier = Modifier.width(6.dp))
+                                        val timeLabel = TaskDateTimeHelper.formatTimeOnly(task, activeLocale)
                                         Text(
                                             text = if (isOverdue) {
-                                                "Overdue • ${TaskDateTimeHelper.formatTimeOnly(task)}"
+                                                stringResource(R.string.explore_overdue_time, timeLabel)
                                             } else {
-                                                TaskDateTimeHelper.formatTimeOnly(task)
+                                                timeLabel
                                             },
                                             fontSize = 10.5.sp,
                                             fontWeight = if (isOverdue) FontWeight.SemiBold else FontWeight.Normal,
@@ -747,7 +787,7 @@ fun ExploreScreen(
 
                                 if (taskSummary.totalCount > 0 && taskSummary.pendingCount == 0) {
                                     Text(
-                                        text = "All tasks completed",
+                                        text = stringResource(R.string.explore_all_tasks_completed),
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = proEmerald,
@@ -784,7 +824,7 @@ fun ExploreScreen(
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        text = "Upcoming",
+                                        text = stringResource(R.string.explore_upcoming),
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = brandBlue
@@ -801,7 +841,7 @@ fun ExploreScreen(
                                 }
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                    contentDescription = "Open Upcoming Tasks",
+                                    contentDescription = stringResource(R.string.explore_open_upcoming_tasks),
                                     tint = subtextColor,
                                     modifier = Modifier.size(12.dp)
                                 )
@@ -838,7 +878,7 @@ fun ExploreScreen(
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = TaskDateTimeHelper.formatDueSummary(upcoming, nowMillis),
+                                            text = TaskDateTimeHelper.formatDueSummary(upcoming, nowMillis, activeLocale),
                                             fontSize = 10.5.sp,
                                             color = subtextColor,
                                             maxLines = 1
@@ -847,7 +887,7 @@ fun ExploreScreen(
                                 }
                             } else {
                                 Text(
-                                    text = "No upcoming tasks",
+                                    text = stringResource(R.string.explore_no_upcoming_tasks),
                                     fontSize = 11.5.sp,
                                     color = subtextColor
                                 )
@@ -896,7 +936,7 @@ fun ExploreScreen(
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "My Shortcuts",
+                                    text = stringResource(R.string.explore_my_shortcuts),
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = sectionHeaderColor
@@ -914,7 +954,7 @@ fun ExploreScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Tune,
-                                    contentDescription = "Manage Shortcuts",
+                                    contentDescription = stringResource(R.string.explore_manage_shortcuts),
                                     tint = brandBlue,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -930,6 +970,7 @@ fun ExploreScreen(
                             items(matchingShortcuts, key = { it.id }) { shortcut ->
                                 val isLocked = shortcut.isPremium && isSubscriptionExpired
                                 val iconVector = getIconForShortcut(shortcut.iconName)
+                                val scTitle = shortcutTitleRes(shortcut.id)?.let { stringResource(it) } ?: shortcut.title
 
                                 Column(
                                     modifier = Modifier
@@ -959,7 +1000,7 @@ fun ExploreScreen(
                                     ) {
                                         Icon(
                                             imageVector = iconVector,
-                                            contentDescription = shortcut.title.replace("\n", " "),
+                                            contentDescription = scTitle.replace("\n", " "),
                                             tint = Color.White,
                                             modifier = Modifier.size(19.dp)
                                         )
@@ -972,7 +1013,7 @@ fun ExploreScreen(
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Default.Lock,
-                                                    contentDescription = "Locked",
+                                                    contentDescription = stringResource(R.string.tools_locked),
                                                     tint = warnAmber,
                                                     modifier = Modifier.size(16.dp)
                                                 )
@@ -983,7 +1024,7 @@ fun ExploreScreen(
                                     Spacer(modifier = Modifier.height(6.dp))
 
                                     Text(
-                                        text = shortcut.title,
+                                        text = scTitle,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (isLocked) subtextColor else sectionHeaderColor,
@@ -1017,14 +1058,14 @@ fun ExploreScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Add,
-                                            contentDescription = "Add shortcut",
+                                            contentDescription = stringResource(R.string.explore_add_shortcut_desc),
                                             tint = brandBlue,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = "Add\nTool",
+                                        text = stringResource(R.string.explore_add_tool_multiline),
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = brandBlue,
@@ -1094,7 +1135,7 @@ fun ExploreScreen(
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Music Player",
+                                    text = stringResource(R.string.tool_music_player),
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = sectionHeaderColor
@@ -1103,7 +1144,7 @@ fun ExploreScreen(
 
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = if (effectiveMusicPlaying) "Playing" else "Music Idle",
+                                contentDescription = if (effectiveMusicPlaying) stringResource(R.string.explore_music_playing) else stringResource(R.string.explore_music_idle),
                                 tint = if (effectiveMusicPlaying) proEmerald else brandBlue,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1155,7 +1196,7 @@ fun ExploreScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.SkipPrevious,
-                                        contentDescription = "Previous Track",
+                                        contentDescription = stringResource(R.string.explore_prev_track),
                                         tint = sectionHeaderColor,
                                         modifier = Modifier.size(22.dp)
                                     )
@@ -1175,7 +1216,7 @@ fun ExploreScreen(
                                 ) {
                                     Icon(
                                         imageVector = if (effectiveMusicPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                        contentDescription = if (effectiveMusicPlaying) "Pause Music" else "Play Music",
+                                        contentDescription = if (effectiveMusicPlaying) stringResource(R.string.explore_pause_music) else stringResource(R.string.explore_play_music),
                                         tint = Color.White,
                                         modifier = Modifier.size(22.dp)
                                     )
@@ -1192,7 +1233,7 @@ fun ExploreScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.SkipNext,
-                                        contentDescription = "Next Track",
+                                        contentDescription = stringResource(R.string.explore_next_track),
                                         tint = sectionHeaderColor,
                                         modifier = Modifier.size(22.dp)
                                     )
@@ -1290,13 +1331,13 @@ fun ExploreScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(
-                                    text = "Smart File Discovery",
+                                    text = stringResource(R.string.explore_smart_discovery_title),
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = sectionHeaderColor
                                 )
                                 Text(
-                                    text = "Dedicated deep scanners for storage cleanup",
+                                    text = stringResource(R.string.explore_smart_discovery_subtitle),
                                     fontSize = 11.sp,
                                     color = subtextColor
                                 )
@@ -1307,6 +1348,8 @@ fun ExploreScreen(
 
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             matchingDiscovery.forEach { entry ->
+                                val entryTitle = stringResource(entry.titleRes)
+                                val entryDesc = stringResource(entry.descriptionRes)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1330,7 +1373,7 @@ fun ExploreScreen(
                                     ) {
                                         Icon(
                                             imageVector = entry.icon,
-                                            contentDescription = entry.title,
+                                            contentDescription = entryTitle,
                                             tint = entry.badgeColor,
                                             modifier = Modifier.size(20.dp)
                                         )
@@ -1340,7 +1383,7 @@ fun ExploreScreen(
 
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = entry.title,
+                                            text = entryTitle,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = sectionHeaderColor,
@@ -1348,7 +1391,7 @@ fun ExploreScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = entry.description,
+                                            text = entryDesc,
                                             fontSize = 11.sp,
                                             color = subtextColor,
                                             maxLines = 1,
@@ -1358,7 +1401,7 @@ fun ExploreScreen(
 
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                        contentDescription = "Open ${entry.title}",
+                                        contentDescription = stringResource(R.string.explore_open_tool_desc, entryTitle),
                                         tint = subtextColor,
                                         modifier = Modifier.size(13.dp)
                                     )
@@ -1420,20 +1463,20 @@ fun ExploreScreen(
                 ) {
                     Column {
                         Text(
-                            text = "Manage Shortcuts",
+                            text = stringResource(R.string.explore_manage_shortcuts),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = sectionHeaderColor
                         )
                         Text(
-                            text = "Add or remove tools from My Shortcuts",
+                            text = stringResource(R.string.explore_manage_shortcuts_desc),
                             fontSize = 11.sp,
                             color = subtextColor
                         )
                     }
 
                     IconButton(onClick = { showShortcutsSheet = false }) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = subtextColor)
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close), tint = subtextColor)
                     }
                 }
 
@@ -1446,6 +1489,7 @@ fun ExploreScreen(
                     items(exploreRepo.allAvailableShortcuts, key = { it.id }) { shortcut ->
                         val isAdded = currentShortcuts.any { it.id == shortcut.id }
                         val isLocked = shortcut.isPremium && isSubscriptionExpired
+                        val scTitle = (shortcutTitleRes(shortcut.id)?.let { stringResource(it) } ?: shortcut.title).replace("\n", " ")
 
                         Row(
                             modifier = Modifier
@@ -1467,7 +1511,7 @@ fun ExploreScreen(
                                 ) {
                                     Icon(
                                         imageVector = getIconForShortcut(shortcut.iconName),
-                                        contentDescription = shortcut.title.replace("\n", " "),
+                                        contentDescription = scTitle,
                                         tint = Color.White,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -1475,14 +1519,16 @@ fun ExploreScreen(
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
                                     Text(
-                                        text = shortcut.title.replace("\n", " "),
+                                        text = scTitle,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = sectionHeaderColor
                                     )
                                     if (shortcut.isPremium) {
                                         Text(
-                                            text = if (isLocked) "LOCKED" else if (isPremiumActive) "PRO ACTIVE" else "PRO",
+                                            text = if (isLocked) stringResource(R.string.explore_locked_badge)
+                                            else if (isPremiumActive) stringResource(R.string.explore_pro_active_badge)
+                                            else stringResource(R.string.explore_pro_badge),
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isLocked) warnAmber else proEmerald
@@ -1504,7 +1550,7 @@ fun ExploreScreen(
                                 }
                             ) {
                                 Text(
-                                    text = if (isAdded) "Remove" else "Add",
+                                    text = if (isAdded) stringResource(R.string.action_remove) else stringResource(R.string.action_add),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isAdded) Color(0xFFEF4444) else brandBlue
@@ -1574,13 +1620,13 @@ private fun StorageInsightsWidgetCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
                         Text(
-                            text = "Storage Insights",
+                            text = stringResource(R.string.explore_storage_insights_title),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = sectionHeaderColor
                         )
                         Text(
-                            text = "Independent local & connected cloud volumes",
+                            text = stringResource(R.string.explore_storage_insights_subtitle),
                             fontSize = 11.sp,
                             color = subtextColor
                         )
@@ -1599,7 +1645,7 @@ private fun StorageInsightsWidgetCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Refresh Storage Insights",
+                            contentDescription = stringResource(R.string.explore_refresh_storage_insights),
                             tint = brandBlue,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1634,7 +1680,7 @@ private fun StorageInsightsWidgetCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Internal Storage",
+                            text = stringResource(R.string.explore_internal_storage),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = sectionHeaderColor
@@ -1642,7 +1688,7 @@ private fun StorageInsightsWidgetCard(
                     }
                     if (internal.isAvailable && internal.totalBytes > 0L) {
                         Text(
-                            text = "${(internal.usedRatio * 100f).toInt()}% used",
+                            text = stringResource(R.string.explore_percent_used, (internal.usedRatio * 100f).toInt()),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = brandBlue
@@ -1665,13 +1711,17 @@ private fun StorageInsightsWidgetCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Used: ${StorageDevice.formatBytes(internal.usedBytes)}",
+                            text = stringResource(R.string.explore_used_bytes, StorageDevice.formatBytes(internal.usedBytes)),
                             fontSize = 11.sp,
                             color = sectionHeaderColor,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = "Free: ${StorageDevice.formatBytes(internal.availableBytes)} • Total: ${StorageDevice.formatBytes(internal.totalBytes)}",
+                            text = stringResource(
+                                R.string.explore_free_total_bytes,
+                                StorageDevice.formatBytes(internal.availableBytes),
+                                StorageDevice.formatBytes(internal.totalBytes)
+                            ),
                             fontSize = 11.sp,
                             color = subtextColor
                         )
@@ -1691,15 +1741,15 @@ private fun StorageInsightsWidgetCard(
                         )
                     } else {
                         Text(
-                            text = if (insights.hasStoragePermission) "No indexed files categorized yet"
-                            else "Grant storage permission to analyze file types",
+                            text = if (insights.hasStoragePermission) stringResource(R.string.explore_no_indexed_categories)
+                            else stringResource(R.string.explore_grant_perm_analyze),
                             fontSize = 10.sp,
                             color = subtextColor
                         )
                     }
                 } else {
                     Text(
-                        text = "Internal storage metrics unavailable",
+                        text = stringResource(R.string.explore_internal_metrics_unavailable),
                         fontSize = 11.sp,
                         color = subtextColor
                     )
@@ -1732,7 +1782,7 @@ private fun StorageInsightsWidgetCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = sd.volumeLabel.ifBlank { "SD Card" },
+                            text = sd.volumeLabel.ifBlank { stringResource(R.string.explore_sd_card) },
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = sectionHeaderColor
@@ -1740,10 +1790,10 @@ private fun StorageInsightsWidgetCard(
                     }
                     Text(
                         text = when {
-                            sd.isDetected && sd.isMounted && sd.totalBytes > 0L -> "${(sd.usedRatio * 100f).toInt()}% used"
-                            sd.isDetected && !sd.isMounted -> "Unmounted"
-                            sd.isDetected && !sd.isReadable -> "Restricted"
-                            else -> "Absent"
+                            sd.isDetected && sd.isMounted && sd.totalBytes > 0L -> stringResource(R.string.explore_percent_used, (sd.usedRatio * 100f).toInt())
+                            sd.isDetected && !sd.isMounted -> stringResource(R.string.explore_status_unmounted)
+                            sd.isDetected && !sd.isReadable -> stringResource(R.string.explore_status_restricted)
+                            else -> stringResource(R.string.explore_status_absent)
                         },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -1766,13 +1816,17 @@ private fun StorageInsightsWidgetCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Used: ${StorageDevice.formatBytes(sd.usedBytes)}",
+                            text = stringResource(R.string.explore_used_bytes, StorageDevice.formatBytes(sd.usedBytes)),
                             fontSize = 11.sp,
                             color = sectionHeaderColor,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = "Free: ${StorageDevice.formatBytes(sd.availableBytes)} • Total: ${StorageDevice.formatBytes(sd.totalBytes)}",
+                            text = stringResource(
+                                R.string.explore_free_total_bytes,
+                                StorageDevice.formatBytes(sd.availableBytes),
+                                StorageDevice.formatBytes(sd.totalBytes)
+                            ),
                             fontSize = 11.sp,
                             color = subtextColor
                         )
@@ -1828,15 +1882,15 @@ private fun StorageInsightsWidgetCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Cloud Storage",
+                            text = stringResource(R.string.explore_cloud_storage),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = sectionHeaderColor
                         )
                     }
                     Text(
-                        text = if (connectedCloudAccounts.isEmpty()) "Not connected"
-                        else "${connectedCloudAccounts.size} connected",
+                        text = if (connectedCloudAccounts.isEmpty()) stringResource(R.string.explore_cloud_not_connected)
+                        else stringResource(R.string.explore_cloud_connected_count, connectedCloudAccounts.size),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (connectedCloudAccounts.isEmpty()) subtextColor else proEmerald
@@ -1845,7 +1899,7 @@ private fun StorageInsightsWidgetCard(
 
                 if (connectedCloudAccounts.isEmpty()) {
                     Text(
-                        text = "No cloud accounts connected (Google Drive, Dropbox, OneDrive). Tap to connect.",
+                        text = stringResource(R.string.explore_no_cloud_accounts),
                         fontSize = 11.sp,
                         color = subtextColor
                     )
@@ -1951,19 +2005,23 @@ private fun CloudAccountInsightRow(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Used: ${StorageDevice.formatBytes(cloud.usedBytes)}",
+                    text = stringResource(R.string.explore_used_bytes, StorageDevice.formatBytes(cloud.usedBytes)),
                     fontSize = 10.sp,
                     color = sectionHeaderColor
                 )
                 Text(
-                    text = "Free: ${StorageDevice.formatBytes(cloud.availableBytes)} • Quota: ${StorageDevice.formatBytes(cloud.totalQuotaBytes)}",
+                    text = stringResource(
+                        R.string.explore_free_quota_bytes,
+                        StorageDevice.formatBytes(cloud.availableBytes),
+                        StorageDevice.formatBytes(cloud.totalQuotaBytes)
+                    ),
                     fontSize = 10.sp,
                     color = subtextColor
                 )
             }
         } else {
             Text(
-                text = "Connected • Quota metadata unavailable",
+                text = stringResource(R.string.explore_connected_no_quota),
                 fontSize = 10.sp,
                 color = if (cloud.isConnected) proEmerald else warnAmber
             )

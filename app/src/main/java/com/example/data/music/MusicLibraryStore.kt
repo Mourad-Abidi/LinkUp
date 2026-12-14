@@ -12,6 +12,7 @@ import android.os.Build
 import android.provider.MediaStore
 import android.util.Size
 import com.example.MemoryTrimRegistry
+import com.example.R
 import com.example.data.local.IndexedFileDao
 import com.example.data.local.StorageScannerEngine
 import com.example.data.model.FileCategory
@@ -156,7 +157,7 @@ class MusicLibraryStore(private val context: Context) {
         } else {
             MusicPermissionState(
                 hasPermission = false,
-                statusMessage = "Allow audio media access to detect and play music files stored on your device."
+                statusMessage = context.getString(R.string.music_permission_message)
             )
         }
     }
@@ -276,7 +277,7 @@ class MusicLibraryStore(private val context: Context) {
     }
 
     fun createPlaylist(name: String, initialTrackPaths: List<String> = emptyList()): MusicPlaylist {
-        val trimmed = name.trim().ifBlank { "My Playlist" }
+        val trimmed = name.trim().ifBlank { context.getString(R.string.music_default_playlist_name) }
         val created = MusicPlaylist(
             id = UUID.randomUUID().toString(),
             name = trimmed,
@@ -424,10 +425,10 @@ class MusicLibraryStore(private val context: Context) {
                 path = path,
                 fileName = obj.optString("fileName", File(path).name),
                 title = obj.optString("title", File(path).nameWithoutExtension),
-                artist = obj.optString("artist", "Unknown Artist"),
-                album = obj.optString("album", "Unknown Album"),
+                artist = obj.optString("artist", context.getString(R.string.music_unknown_artist)),
+                album = obj.optString("album", context.getString(R.string.music_unknown_album)),
                 folderPath = obj.optString("folderPath", File(path).parent ?: ""),
-                folderName = obj.optString("folderName", File(path).parentFile?.name ?: "Folder"),
+                folderName = obj.optString("folderName", File(path).parentFile?.name ?: context.getString(R.string.music_folder_default)),
                 durationMs = obj.optLong("durationMs", 0L),
                 sizeBytes = obj.optLong("sizeBytes", 0L),
                 dateModifiedMs = obj.optLong("dateModifiedMs", 0L),
@@ -708,7 +709,7 @@ class MusicLibraryStore(private val context: Context) {
                     }
                     val folderLabel = File(parentDir).name.takeIf { parentDir.isNotBlank() && it.isNotBlank() }
                         ?: bucketName
-                        ?: "Music"
+                        ?: context.getString(R.string.shortcut_music_short)
 
                     val item = FileItem(
                         id = path,
@@ -839,9 +840,12 @@ class MusicLibraryStore(private val context: Context) {
         val file = File(item.path)
         val folderFile = file.parentFile
         val folderPath = item.parentDirectory.ifBlank { folderFile?.absolutePath ?: "" }
+        val defaultFolder = context.getString(R.string.shortcut_music_short)
+        val unknownArtist = context.getString(R.string.music_unknown_artist)
+        val unknownAlbum = context.getString(R.string.music_unknown_album)
         val folderName = candidate?.mediaFolderName?.takeIf { it.isNotBlank() }
             ?: folderFile?.name?.takeIf { it.isNotBlank() && !item.path.startsWith("content://") }
-            ?: "Music"
+            ?: defaultFolder
 
         val cached = metadataCache[item.path]
         if (cached != null && cached.modifiedTime == item.modifiedTime && cached.sizeBytes == item.sizeBytes) {
@@ -851,13 +855,21 @@ class MusicLibraryStore(private val context: Context) {
             val resolvedTitle = cached.title.ifBlank {
                 candidate?.mediaTitle ?: file.nameWithoutExtension.ifBlank { item.name }
             }
-            val resolvedArtist = if (cached.artist == "Unknown Artist" && !candidate?.mediaArtist.isNullOrBlank()) {
+            val isUnknownCachedArtist = cached.artist.equals("Unknown Artist", ignoreCase = true) ||
+                cached.artist == unknownArtist
+            val resolvedArtist = if (isUnknownCachedArtist && !candidate?.mediaArtist.isNullOrBlank()) {
                 candidate!!.mediaArtist!!
+            } else if (isUnknownCachedArtist) {
+                unknownArtist
             } else {
                 cached.artist
             }
-            val resolvedAlbum = if (cached.album == "Unknown Album" && !candidate?.mediaAlbum.isNullOrBlank()) {
+            val isUnknownCachedAlbum = cached.album.equals("Unknown Album", ignoreCase = true) ||
+                cached.album == unknownAlbum
+            val resolvedAlbum = if (isUnknownCachedAlbum && !candidate?.mediaAlbum.isNullOrBlank()) {
                 candidate!!.mediaAlbum!!
+            } else if (isUnknownCachedAlbum) {
+                unknownAlbum
             } else {
                 cached.album
             }
@@ -884,8 +896,8 @@ class MusicLibraryStore(private val context: Context) {
 
         var title = candidate?.mediaTitle?.takeIf { it.isNotBlank() }
             ?: file.nameWithoutExtension.ifBlank { item.name }
-        var artist = candidate?.mediaArtist?.takeIf { it.isNotBlank() } ?: "Unknown Artist"
-        var album = candidate?.mediaAlbum?.takeIf { it.isNotBlank() } ?: "Unknown Album"
+        var artist = candidate?.mediaArtist?.takeIf { it.isNotBlank() } ?: unknownArtist
+        var album = candidate?.mediaAlbum?.takeIf { it.isNotBlank() } ?: unknownAlbum
         var durationMs = candidate?.mediaDurationMs?.takeIf { it > 0L } ?: 0L
         var bitrateBps = 0L
         var mimeType = item.mimeType.takeIf { it.isNotBlank() && it != "application/octet-stream" }
@@ -1244,7 +1256,9 @@ class MusicLibraryStore(private val context: Context) {
     fun queryBluetoothAndAudioStatus(): BluetoothAudioStatus {
         return try {
             val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-                ?: return BluetoothAudioStatus()
+                ?: return BluetoothAudioStatus(
+                    activeOutputLabel = context.getString(R.string.music_output_phone_speaker)
+                )
             val devices = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
             val btDevices = mutableListOf<String>()
             var wired = false
@@ -1254,14 +1268,14 @@ class MusicLibraryStore(private val context: Context) {
                     AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
                     AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> {
                         val name = dev.productName?.toString()?.trim().takeUnless { it.isNullOrBlank() }
-                            ?: "Bluetooth Audio"
+                            ?: context.getString(R.string.music_output_bluetooth)
                         btDevices.add(name)
                     }
                     AudioDeviceInfo.TYPE_BLE_HEADSET,
                     AudioDeviceInfo.TYPE_BLE_SPEAKER -> {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                             val name = dev.productName?.toString()?.trim().takeUnless { it.isNullOrBlank() }
-                                ?: "Bluetooth LE Audio"
+                                ?: context.getString(R.string.music_output_bluetooth_le)
                             btDevices.add(name)
                         }
                     }
@@ -1276,8 +1290,8 @@ class MusicLibraryStore(private val context: Context) {
             val distinctBt = btDevices.distinct()
             val outputLabel = when {
                 distinctBt.isNotEmpty() -> distinctBt.first()
-                wired -> "Wired Headphones"
-                else -> "Phone Speaker"
+                wired -> context.getString(R.string.music_output_wired_headphones)
+                else -> context.getString(R.string.music_output_phone_speaker)
             }
 
             BluetoothAudioStatus(
@@ -1287,7 +1301,9 @@ class MusicLibraryStore(private val context: Context) {
                 activeOutputLabel = outputLabel
             )
         } catch (_: Exception) {
-            BluetoothAudioStatus()
+            BluetoothAudioStatus(
+                activeOutputLabel = context.getString(R.string.music_output_phone_speaker)
+            )
         }
     }
 

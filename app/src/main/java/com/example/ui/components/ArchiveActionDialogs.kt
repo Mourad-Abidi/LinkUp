@@ -41,13 +41,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.data.local.HideActionOutcome
 import com.example.data.model.FileItem
 import com.example.data.model.StorageDevice
@@ -90,12 +93,13 @@ fun CreateZipDialog(
     var errorText by remember { mutableStateOf<String?>(null) }
     var showFolderPicker by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     if (showFolderPicker) {
         FolderPickerDialog(
-            title = "ZIP Destination Folder",
+            title = stringResource(R.string.comp_zip_dest_folder_title),
             initialDir = destinationDir,
             quickFolders = quickFolders,
             listSubdirectories = listSubdirectories,
@@ -123,7 +127,7 @@ fun CreateZipDialog(
                     tint = Color(0xFF10B981)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Create ZIP Archive", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(stringResource(R.string.comp_create_zip_title), fontWeight = FontWeight.Bold, fontSize = 18.sp)
             }
         },
         text = {
@@ -133,13 +137,12 @@ fun CreateZipDialog(
             ) {
                 val folderCount = selectedItems.count { it.isDirectory }
                 val fileCount = selectedItems.size - folderCount
+                val parts = buildList {
+                    if (fileCount > 0) add(stringResource(R.string.comp_zip_files_count_fmt, fileCount))
+                    if (folderCount > 0) add(stringResource(R.string.comp_zip_folders_count_fmt, folderCount))
+                }.joinToString(", ")
                 Text(
-                    text = buildString {
-                        append("Selected: ")
-                        if (fileCount > 0) append("$fileCount file${if (fileCount == 1) "" else "s"}")
-                        if (fileCount > 0 && folderCount > 0) append(", ")
-                        if (folderCount > 0) append("$folderCount folder${if (folderCount == 1) "" else "s"}")
-                    },
+                    text = stringResource(R.string.comp_zip_selected_fmt, parts),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -150,7 +153,7 @@ fun CreateZipDialog(
                         archiveName = it
                         errorText = null
                     },
-                    label = { Text("ZIP Filename") },
+                    label = { Text(stringResource(R.string.comp_zip_filename_label)) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
@@ -182,7 +185,7 @@ fun CreateZipDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Destination", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.comp_zip_destination_label), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 text = destinationDir.absolutePath,
                                 fontSize = 12.sp,
@@ -192,7 +195,7 @@ fun CreateZipDialog(
                             )
                         }
                         Text(
-                            text = "Change",
+                            text = stringResource(R.string.comp_action_change),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryAccent
@@ -202,7 +205,7 @@ fun CreateZipDialog(
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "If file already exists",
+                        text = stringResource(R.string.comp_zip_if_exists),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -212,9 +215,9 @@ fun CreateZipDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         listOf(
-                            ArchiveDuplicatePolicy.RENAME to "Rename",
-                            ArchiveDuplicatePolicy.OVERWRITE to "Overwrite",
-                            ArchiveDuplicatePolicy.FAIL to "Error"
+                            ArchiveDuplicatePolicy.RENAME to stringResource(R.string.documents_menu_rename),
+                            ArchiveDuplicatePolicy.OVERWRITE to stringResource(R.string.comp_policy_overwrite),
+                            ArchiveDuplicatePolicy.FAIL to stringResource(R.string.comp_policy_error)
                         ).forEach { (policy, label) ->
                             FilterChip(
                                 selected = duplicatePolicy == policy,
@@ -240,7 +243,7 @@ fun CreateZipDialog(
                         tint = primaryAccent
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Protect with AES-256 password", fontSize = 13.sp)
+                    Text(stringResource(R.string.comp_zip_protect_aes), fontSize = 13.sp)
                 }
 
                 if (usePassword) {
@@ -250,7 +253,7 @@ fun CreateZipDialog(
                             password = it
                             errorText = null
                         },
-                        label = { Text("ZIP Password") },
+                        label = { Text(stringResource(R.string.comp_zip_password_label)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
@@ -270,11 +273,11 @@ fun CreateZipDialog(
                 onClick = {
                     val trimmed = archiveName.trim()
                     if (trimmed.isEmpty() || trimmed.contains('/')) {
-                        errorText = "Enter a valid ZIP filename."
+                        errorText = context.getString(R.string.comp_zip_invalid_filename)
                         return@Button
                     }
                     if (usePassword && password.isBlank()) {
-                        errorText = "Enter a password or uncheck password protection."
+                        errorText = context.getString(R.string.comp_zip_password_required_or_uncheck)
                         return@Button
                     }
                     val normalizedName = if (trimmed.endsWith(".zip", ignoreCase = true)) trimmed else "$trimmed.zip"
@@ -292,12 +295,12 @@ fun CreateZipDialog(
                     .height(48.dp)
                     .testTag("create_zip_confirm_button")
             ) {
-                Text("ZIP", fontWeight = FontWeight.Bold, color = Color.White)
+                Text(stringResource(R.string.comp_zip_action), fontWeight = FontWeight.Bold, color = Color.White)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.height(48.dp)) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )
@@ -319,6 +322,7 @@ fun ExtractZipDialog(
     ) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     var destinationDir by remember(defaultDestinationDir) { mutableStateOf(defaultDestinationDir) }
     var createSubfolder by remember { mutableStateOf(true) }
     var duplicatePolicy by remember { mutableStateOf(ArchiveDuplicatePolicy.RENAME) }
@@ -331,7 +335,7 @@ fun ExtractZipDialog(
 
     if (showFolderPicker) {
         FolderPickerDialog(
-            title = "Extract Destination Folder",
+            title = stringResource(R.string.comp_extract_dest_folder_title),
             initialDir = destinationDir,
             quickFolders = quickFolders,
             listSubdirectories = listSubdirectories,
@@ -355,7 +359,7 @@ fun ExtractZipDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.FolderZip, contentDescription = null, tint = Color(0xFFF59E0B))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Extract ZIP", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(stringResource(R.string.comp_extract_zip_title), fontWeight = FontWeight.Bold, fontSize = 18.sp)
             }
         },
         text = {
@@ -395,7 +399,7 @@ fun ExtractZipDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Extract To", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.comp_extract_to_label), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 text = destinationDir.absolutePath,
                                 fontSize = 12.sp,
@@ -405,7 +409,7 @@ fun ExtractZipDialog(
                             )
                         }
                         Text(
-                            text = "Change",
+                            text = stringResource(R.string.comp_action_change),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = primaryAccent
@@ -422,7 +426,7 @@ fun ExtractZipDialog(
                 ) {
                     Checkbox(checked = createSubfolder, onCheckedChange = { createSubfolder = it })
                     Text(
-                        text = "Create folder '${File(archive.path).nameWithoutExtension}'",
+                        text = stringResource(R.string.comp_extract_create_folder_fmt, File(archive.path).nameWithoutExtension),
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -431,7 +435,7 @@ fun ExtractZipDialog(
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "If extracted files already exist",
+                        text = stringResource(R.string.comp_extract_if_exists),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -441,9 +445,9 @@ fun ExtractZipDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         listOf(
-                            ArchiveDuplicatePolicy.RENAME to "Rename",
-                            ArchiveDuplicatePolicy.OVERWRITE to "Overwrite",
-                            ArchiveDuplicatePolicy.FAIL to "Error"
+                            ArchiveDuplicatePolicy.RENAME to stringResource(R.string.documents_menu_rename),
+                            ArchiveDuplicatePolicy.OVERWRITE to stringResource(R.string.comp_policy_overwrite),
+                            ArchiveDuplicatePolicy.FAIL to stringResource(R.string.comp_policy_error)
                         ).forEach { (policy, label) ->
                             FilterChip(
                                 selected = duplicatePolicy == policy,
@@ -461,7 +465,7 @@ fun ExtractZipDialog(
                             password = it
                             errorText = null
                         },
-                        label = { Text("Archive Password") },
+                        label = { Text(stringResource(R.string.comp_extract_password_label)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
@@ -480,7 +484,7 @@ fun ExtractZipDialog(
             Button(
                 onClick = {
                     if (isEncrypted && password.isEmpty()) {
-                        errorText = "Password is required for this encrypted ZIP."
+                        errorText = context.getString(R.string.comp_extract_password_required)
                         return@Button
                     }
                     onConfirm(
@@ -496,12 +500,12 @@ fun ExtractZipDialog(
                     .height(48.dp)
                     .testTag("extract_zip_confirm_button")
             ) {
-                Text("Extract", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.comp_extract_action), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.height(48.dp)) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )
@@ -548,7 +552,7 @@ fun ArchiveProgressOverlayDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = progress.currentEntry.ifBlank { "Working..." },
+                        text = progress.currentEntry.ifBlank { stringResource(R.string.comp_archive_working) },
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -557,7 +561,7 @@ fun ArchiveProgressOverlayDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "${progress.percent}%",
+                        text = stringResource(R.string.comp_percent_fmt, progress.percent),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = primaryAccent
@@ -597,13 +601,13 @@ fun ScopedStorageRestrictionDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFF59E0B))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Storage Access Required", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text(stringResource(R.string.files_access_required_title), fontWeight = FontWeight.Bold, fontSize = 17.sp)
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Android prevented moving ${restrictedItems.size} item${if (restrictedItems.size == 1) "" else "s"} out of shared storage without All Files Access.",
+                    text = stringResource(R.string.comp_scoped_restriction_desc_fmt, restrictedItems.size),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -629,7 +633,7 @@ fun ScopedStorageRestrictionDialog(
                     .height(48.dp)
                     .testTag("open_all_files_access_button")
             ) {
-                Text("All Files Access", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.comp_all_files_access), fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
@@ -642,11 +646,11 @@ fun ScopedStorageRestrictionDialog(
                         },
                         modifier = Modifier.height(48.dp)
                     ) {
-                        Text("Media Prompt")
+                        Text(stringResource(R.string.comp_media_prompt))
                     }
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.height(48.dp)) {
-                    Text("Close")
+                    Text(stringResource(R.string.action_close))
                 }
             }
         }

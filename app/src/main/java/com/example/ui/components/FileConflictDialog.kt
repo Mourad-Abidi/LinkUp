@@ -36,8 +36,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.local.FileConflictAction
 
 /**
@@ -60,14 +62,14 @@ fun FileConflictDialog(
         icon = {
             Icon(
                 imageVector = Icons.Rounded.WarningAmber,
-                contentDescription = "File already exists warning",
+                contentDescription = stringResource(R.string.comp_conflict_warning_desc),
                 tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.size(32.dp)
             )
         },
         title = {
             Text(
-                text = "File already exists",
+                text = stringResource(R.string.comp_conflict_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -75,7 +77,7 @@ fun FileConflictDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "\"$fileName\" is already in this folder. How would you like to save it without losing your existing file?",
+                    text = stringResource(R.string.comp_conflict_body_fmt, fileName),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -91,7 +93,7 @@ fun FileConflictDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Folder,
-                            contentDescription = "Destination folder",
+                            contentDescription = stringResource(R.string.comp_conflict_dest_desc),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -105,7 +107,10 @@ fun FileConflictDialog(
                             )
                             if (existingFileSizeBytes >= 0L) {
                                 Text(
-                                    text = "Existing size: ${Formatter.formatShortFileSize(context, existingFileSizeBytes)}",
+                                    text = stringResource(
+                                        R.string.comp_conflict_existing_size_fmt,
+                                        Formatter.formatShortFileSize(context, existingFileSizeBytes)
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -128,7 +133,7 @@ fun FileConflictDialog(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Apply choice to remaining duplicate files",
+                            text = stringResource(R.string.comp_conflict_apply_all),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -149,11 +154,11 @@ fun FileConflictDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.DriveFileRenameOutline,
-                            contentDescription = "Rename and keep both",
+                            contentDescription = stringResource(R.string.comp_conflict_rename_desc),
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Rename (Keep Both)")
+                        Text(stringResource(R.string.comp_conflict_rename_btn))
                     }
 
                     OutlinedButton(
@@ -169,11 +174,11 @@ fun FileConflictDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.SwapHoriz,
-                            contentDescription = "Replace existing file",
+                            contentDescription = stringResource(R.string.comp_conflict_replace_desc),
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Replace Existing")
+                        Text(stringResource(R.string.comp_conflict_replace_btn))
                     }
                 }
             }
@@ -186,7 +191,7 @@ fun FileConflictDialog(
                     .heightIn(min = 48.dp)
                     .testTag("conflict_cancel_button")
             ) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )

@@ -1,6 +1,8 @@
 package com.example.ui.screens.quickaccess
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,6 +47,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +63,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +72,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
 import com.example.R
 import com.example.data.model.FileCategory
 import com.example.data.model.FileItem
@@ -82,16 +89,161 @@ import com.example.ui.search.UnifiedSearchMatcher
 import com.example.ui.search.UnifiedSearchTypeFilter
 import com.example.ui.theme.DarkPrimaryBackground
 import com.example.util.AppFormatting
+import com.example.util.ImageIntentHelper
 import com.example.util.LocalAppPreferences
+import com.example.util.LocalDevicePerformanceProfile
 import java.io.File
+import java.util.Locale
 
-private enum class DownloadsFilter(val label: String) {
-    ALL("All"),
-    FOLDERS("Folders"),
-    DOCUMENTS("Documents"),
-    MEDIA("Media"),
-    ARCHIVES("Archives"),
-    APK("APK")
+internal enum class DownloadsFilter(val label: String, @param:StringRes val labelRes: Int) {
+    ALL("All", R.string.search_filter_all),
+    IMAGES("Images", R.string.search_filter_images),
+    VIDEOS("Videos", R.string.search_filter_videos),
+    MUSIC("Music", R.string.search_filter_music),
+    DOCUMENTS("Documents", R.string.search_filter_documents),
+    APK_APPLICATIONS("APK / Applications", R.string.downloads_filter_apk_apps),
+    ARCHIVES("Archives", R.string.category_archives),
+    OTHER("Other files", R.string.downloads_filter_other)
+}
+
+internal object DownloadsFileFilterHelper {
+    private val IMAGE_EXTENSIONS = setOf(
+        "jpg", "jpeg", "png", "gif", "webp", "bmp", "svg", "heic", "heif", "raw", "dng", "ico", "tiff", "tif", "avif"
+    )
+    private val VIDEO_EXTENSIONS = setOf(
+        "mp4", "mkv", "mov", "avi", "webm", "3gp", "flv", "wmv", "m4v", "ts", "mpg", "mpeg"
+    )
+    private val AUDIO_EXTENSIONS = setOf(
+        "mp3", "wav", "flac", "aac", "ogg", "m4a", "opus", "wma", "mid", "midi", "amr", "aiff"
+    )
+    private val DOCUMENT_EXTENSIONS = setOf(
+        "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "md", "markdown",
+        "csv", "tsv", "json", "xml", "html", "htm", "odt", "ods", "odp", "epub", "log",
+        "ini", "cfg", "conf", "yaml", "yml", "toml", "properties"
+    )
+    private val APK_APP_EXTENSIONS = setOf(
+        "apk", "apks", "apkm", "xapk", "aab", "exe", "msi", "dmg", "deb", "rpm", "appimage", "bat", "sh"
+    )
+    private val ARCHIVE_EXTENSIONS = setOf(
+        "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "tgz", "zst", "iso", "cab", "lz", "lzma"
+    )
+    private val DOCUMENT_MIMES = setOf(
+        "application/pdf",
+        "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.ms-excel",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.ms-powerpoint",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "application/json",
+        "application/xml",
+        "application/rtf",
+        "application/epub+zip"
+    )
+    private val ARCHIVE_MIMES = setOf(
+        "application/zip",
+        "application/x-rar-compressed",
+        "application/vnd.rar",
+        "application/x-7z-compressed",
+        "application/x-tar",
+        "application/gzip",
+        "application/x-bzip2",
+        "application/x-xz"
+    )
+
+    private fun normalizedExtension(item: FileItem): String {
+        return item.extension.ifBlank { item.name.substringAfterLast('.', "") }
+            .lowercase(Locale.ROOT)
+    }
+
+    private fun isImage(item: FileItem, ext: String, mime: String): Boolean =
+        item.category == FileCategory.IMAGES || ext in IMAGE_EXTENSIONS || mime.startsWith("image/")
+
+    private fun isVideo(item: FileItem, ext: String, mime: String): Boolean =
+        item.category == FileCategory.VIDEOS || ext in VIDEO_EXTENSIONS || mime.startsWith("video/")
+
+    private fun isMusic(item: FileItem, ext: String, mime: String): Boolean =
+        item.category == FileCategory.AUDIO || ext in AUDIO_EXTENSIONS || mime.startsWith("audio/")
+
+    private fun isDocument(item: FileItem, ext: String, mime: String): Boolean =
+        item.category == FileCategory.DOCUMENTS ||
+            item.category == FileCategory.PDF ||
+            ext in DOCUMENT_EXTENSIONS ||
+            mime.startsWith("text/") ||
+            mime in DOCUMENT_MIMES
+
+    private fun isApkOrApp(item: FileItem, ext: String, mime: String): Boolean =
+        item.category == FileCategory.APK ||
+            item.category == FileCategory.APPLICATIONS ||
+            ext in APK_APP_EXTENSIONS ||
+            mime == "application/vnd.android.package-archive"
+
+    private fun isArchive(item: FileItem, ext: String, mime: String): Boolean =
+        item.category == FileCategory.ARCHIVES ||
+            ext in ARCHIVE_EXTENSIONS ||
+            mime in ARCHIVE_MIMES
+
+    fun matches(item: FileItem, filter: DownloadsFilter): Boolean {
+        if (filter == DownloadsFilter.ALL) return true
+        if (item.isDirectory) return false
+        val ext = normalizedExtension(item)
+        val mime = item.mimeType.lowercase(Locale.ROOT)
+        return when (filter) {
+            DownloadsFilter.ALL -> true
+            DownloadsFilter.IMAGES -> isImage(item, ext, mime)
+            DownloadsFilter.VIDEOS -> isVideo(item, ext, mime)
+            DownloadsFilter.MUSIC -> isMusic(item, ext, mime)
+            DownloadsFilter.DOCUMENTS -> isDocument(item, ext, mime)
+            DownloadsFilter.APK_APPLICATIONS -> isApkOrApp(item, ext, mime)
+            DownloadsFilter.ARCHIVES -> isArchive(item, ext, mime)
+            DownloadsFilter.OTHER -> !isImage(item, ext, mime) &&
+                !isVideo(item, ext, mime) &&
+                !isMusic(item, ext, mime) &&
+                !isDocument(item, ext, mime) &&
+                !isApkOrApp(item, ext, mime) &&
+                !isArchive(item, ext, mime)
+        }
+    }
+
+    fun sortNewestFirst(items: List<FileItem>): List<FileItem> {
+        return items.sortedWith(
+            compareByDescending<FileItem> { it.isDirectory }
+                .thenByDescending { it.modifiedTime }
+                .thenBy { it.name.lowercase(Locale.ROOT) }
+        )
+    }
+
+    fun formatItemLocation(item: FileItem, rootPath: String, rootLabel: String): String? {
+        val parent = item.parentDirectory.ifBlank {
+            item.path.substringBeforeLast('/', "")
+        }.trimEnd('/')
+        if (parent.isBlank()) return null
+
+        val normalizedRoot = rootPath.trimEnd('/')
+        if (normalizedRoot.isNotBlank()) {
+            if (parent.equals(normalizedRoot, ignoreCase = true)) {
+                return rootLabel
+            }
+            if (parent.startsWith("$normalizedRoot/", ignoreCase = true)) {
+                val rel = parent.substring(normalizedRoot.length + 1).trim('/')
+                return if (rel.isBlank()) rootLabel else "$rootLabel / $rel"
+            }
+        }
+
+        val lowerParent = parent.lowercase(Locale.ROOT)
+        val dlIdx = listOf("/download/", "/downloads/").firstNotNullOfOrNull { marker ->
+            val idx = lowerParent.indexOf(marker)
+            if (idx >= 0) idx to marker.length else null
+        }
+        if (dlIdx != null) {
+            val tail = parent.substring(dlIdx.first + dlIdx.second).trim('/')
+            return if (tail.isBlank()) rootLabel else "$rootLabel / $tail"
+        }
+        if (lowerParent.endsWith("/download") || lowerParent.endsWith("/downloads")) {
+            return rootLabel
+        }
+        return parent.substringAfterLast('/').takeIf { it.isNotBlank() }
+    }
 }
 
 @Composable
@@ -139,12 +291,13 @@ fun DownloadsScreen(
             currentPath.trimEnd('/') != rootPath.trimEnd('/')
     }
 
-    val currentFolderSubtitle = remember(rootPath, currentPath) {
+    val context = LocalContext.current
+    val currentFolderSubtitle = remember(rootPath, currentPath, appPrefs.languageTag) {
         if (!canNavigateUp) {
             null
         } else {
             val rel = currentPath.removePrefix(rootPath).trimStart('/')
-            if (rel.isBlank()) null else "Downloads / $rel"
+            if (rel.isBlank()) null else context.getString(R.string.downloads_subtitle_rel, rel)
         }
     }
 
@@ -153,38 +306,11 @@ fun DownloadsScreen(
     }
 
     val filteredItems = remember(items, selectedFilter, externalSearchQuery, externalTypeFilter) {
-        items
-            .filter { item ->
-                val matchesCategory = when (selectedFilter) {
-                    DownloadsFilter.ALL -> true
-                    DownloadsFilter.FOLDERS -> item.isDirectory
-                    DownloadsFilter.DOCUMENTS -> !item.isDirectory && (
-                        item.category == FileCategory.DOCUMENTS ||
-                            item.category == FileCategory.PDF ||
-                            item.extension.lowercase() in listOf(
-                                "pdf", "doc", "docx", "txt", "xlsx", "xls", "pptx", "ppt", "md", "csv", "json", "xml", "log"
-                            )
-                        )
-                    DownloadsFilter.MEDIA -> !item.isDirectory && (
-                        item.category == FileCategory.IMAGES ||
-                            item.category == FileCategory.VIDEOS ||
-                            item.category == FileCategory.AUDIO
-                        )
-                    DownloadsFilter.ARCHIVES -> !item.isDirectory && (
-                        item.category == FileCategory.ARCHIVES ||
-                            item.extension.lowercase() in listOf("zip", "rar", "7z", "tar", "gz")
-                        )
-                    DownloadsFilter.APK -> !item.isDirectory && (
-                        item.category == FileCategory.APK ||
-                            item.extension.equals("apk", ignoreCase = true)
-                        )
-                }
-                matchesCategory && UnifiedSearchMatcher.matchesFileItem(item, externalSearchQuery, externalTypeFilter)
-            }
-            .sortedWith(
-                compareByDescending<FileItem> { it.isDirectory }
-                    .thenBy { it.name.lowercase() }
-            )
+        val matching = items.filter { item ->
+            DownloadsFileFilterHelper.matches(item, selectedFilter) &&
+                UnifiedSearchMatcher.matchesFileItem(item, externalSearchQuery, externalTypeFilter)
+        }
+        DownloadsFileFilterHelper.sortNewestFirst(matching)
     }
 
     val listState = rememberLazyListState()
@@ -192,14 +318,17 @@ fun DownloadsScreen(
         listState.scrollToItem(0)
     }
 
+    val rootLocationLabel = stringResource(R.string.downloads_location_root)
+
     ToolPageLayout(
-        title = "Downloads",
+        title = stringResource(R.string.downloads_title),
         icon = Icons.Default.Download,
         iconBg = Color(0xFF10B981),
         subtitle = currentFolderSubtitle,
         onBack = {
             if (canNavigateUp) onNavigateUp() else onBack()
         },
+        pageTagKey = "Downloads",
         modifier = modifier.testTag("downloads_screen"),
         actions = {
             IconButton(
@@ -210,254 +339,284 @@ fun DownloadsScreen(
             ) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
-                    contentDescription = "Refresh Downloads",
+                    contentDescription = stringResource(R.string.downloads_refresh_desc),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
                 )
             }
         }
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-
-            if (canNavigateUp) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onNavigateUp() }
-                        .testTag("downloads_up_bar")
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 44.dp)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Up to parent folder",
-                            tint = primaryAccent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = currentFolderSubtitle ?: "Downloads",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "Up",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = primaryAccent
-                        )
-                    }
-                }
-            }
-
-            LazyRow(
+        Column(modifier = Modifier.fillMaxSize()) {
+            // A. Top Section – File Filters (pinned directly below header, non-scrolling)
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("downloads_filter_bar"),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    .testTag("downloads_top_filter_section"),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(DownloadsFilter.entries) { filter ->
-                    val isSelected = selectedFilter == filter
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { selectedFilter = filter },
-                        label = {
-                            Text(
-                                text = filter.label,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                if (canNavigateUp) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onNavigateUp() }
+                            .testTag("downloads_up_bar")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 44.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.downloads_up_desc),
+                                tint = primaryAccent,
+                                modifier = Modifier.size(18.dp)
                             )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = primaryAccent,
-                            selectedLabelColor = Color.White
-                        ),
-                        modifier = Modifier.testTag("downloads_filter_${filter.name.lowercase()}")
-                    )
+                            Text(
+                                text = currentFolderSubtitle ?: stringResource(R.string.downloads_title),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = stringResource(R.string.downloads_up_label),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryAccent
+                            )
+                        }
+                    }
                 }
+
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("downloads_filter_bar"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(DownloadsFilter.entries) { filter ->
+                        val isSelected = selectedFilter == filter
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { selectedFilter = filter },
+                            label = {
+                                Text(
+                                    text = stringResource(filter.labelRes),
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = primaryAccent,
+                                selectedLabelColor = Color.White,
+                                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.7f else 0.85f),
+                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isSelected,
+                                borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                                selectedBorderColor = primaryAccent
+                            ),
+                            modifier = Modifier.testTag("downloads_filter_${filter.name.lowercase(Locale.ROOT)}")
+                        )
+                    }
+                }
+
+                HorizontalDivider(
+                    thickness = 0.8.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f)
+                )
             }
 
-            when {
-                !hasStoragePermission && items.isEmpty() -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(bottom = 80.dp)
-                            .testTag("downloads_permission_state"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.padding(horizontal = 24.dp)
+            // B. Bottom Section – Independently Scrollable Downloaded Items
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(top = 8.dp)
+                    .testTag("downloads_items_section")
+            ) {
+                when {
+                    !hasStoragePermission && items.isEmpty() -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(bottom = 80.dp)
+                                .testTag("downloads_permission_state"),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-                                contentAlignment = Alignment.Center
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(horizontal = 24.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Lock,
-                                    contentDescription = "Storage permission required",
-                                    tint = primaryAccent,
-                                    modifier = Modifier.size(34.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(72.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Lock,
+                                        contentDescription = stringResource(R.string.downloads_perm_desc),
+                                        tint = primaryAccent,
+                                        modifier = Modifier.size(34.dp)
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(R.string.files_access_required_title),
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
-                            }
-                            Text(
-                                text = "Storage Access Required",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Allow storage access so LinkUp can display files and folders from your Downloads directory.",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Button(
-                                onClick = onRequestStoragePermission,
-                                colors = ButtonDefaults.buttonColors(containerColor = primaryAccent),
-                                modifier = Modifier
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("downloads_grant_permission_button")
-                            ) {
-                                Text("Grant Storage Access", fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = stringResource(R.string.downloads_perm_message),
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Button(
+                                    onClick = onRequestStoragePermission,
+                                    colors = ButtonDefaults.buttonColors(containerColor = primaryAccent),
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("downloads_grant_permission_button")
+                                ) {
+                                    Text(stringResource(R.string.files_grant_storage_access), fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
-                }
 
-                filteredItems.isEmpty() && isSearchFiltering -> {
-                    EmptySearchResultsState(
-                        query = externalSearchQuery.trim(),
-                        categoryLabel = "Downloads",
-                        accentColor = primaryAccent,
-                        onClearSearch = onClearExternalSearch,
-                        testTag = "downloads_search_empty_state",
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(bottom = 80.dp)
-                    )
-                }
+                    filteredItems.isEmpty() && isSearchFiltering -> {
+                        EmptySearchResultsState(
+                            query = externalSearchQuery.trim(),
+                            categoryLabel = stringResource(R.string.downloads_title),
+                            accentColor = primaryAccent,
+                            onClearSearch = onClearExternalSearch,
+                            testTag = "downloads_search_empty_state",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(bottom = 80.dp)
+                        )
+                    }
 
-                filteredItems.isEmpty() -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(bottom = 80.dp)
-                            .testTag("downloads_empty_state"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.padding(horizontal = 24.dp)
+                    filteredItems.isEmpty() -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(bottom = 80.dp)
+                                .testTag("downloads_empty_state"),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-                                contentAlignment = Alignment.Center
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(horizontal = 24.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Download,
-                                    contentDescription = "Downloads empty",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(34.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(72.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Download,
+                                        contentDescription = stringResource(R.string.downloads_empty_desc),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(34.dp)
+                                    )
+                                }
+                                Text(
+                                    text = if (selectedFilter == DownloadsFilter.ALL) {
+                                        stringResource(R.string.downloads_empty_title)
+                                    } else {
+                                        stringResource(R.string.downloads_filtered_empty_title, stringResource(selectedFilter.labelRes))
+                                    },
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (canNavigateUp) {
+                                        stringResource(R.string.downloads_subfolder_empty_msg)
+                                    } else {
+                                        stringResource(R.string.downloads_root_empty_msg)
+                                    },
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
                                 )
                             }
-                            Text(
-                                text = if (selectedFilter == DownloadsFilter.ALL) {
-                                    "No items in Downloads"
-                                } else {
-                                    "No ${selectedFilter.label.lowercase()} found"
-                                },
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (canNavigateUp) {
-                                    "This subfolder inside Downloads is empty."
-                                } else {
-                                    "Files and folders saved in your device Downloads folder will appear here."
-                                },
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
                         }
                     }
-                }
 
-                else -> {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag("downloads_items_list"),
-                        contentPadding = PaddingValues(bottom = 96.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(filteredItems, key = { it.path }) { item ->
-                            val normalizedPath = remember(item.path) {
-                                runCatching { File(item.path).canonicalPath }.getOrDefault(item.path)
+                    else -> {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("downloads_items_list"),
+                            contentPadding = PaddingValues(top = 2.dp, bottom = 96.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(filteredItems, key = { it.path }) { item ->
+                                val normalizedPath = remember(item.path) {
+                                    runCatching { File(item.path).canonicalPath }.getOrDefault(item.path)
+                                }
+                                val isFavorite = favoritePaths.contains(normalizedPath) ||
+                                    favoritePaths.contains(item.path)
+                                val locationLabel = remember(item.path, item.parentDirectory, rootPath, rootLocationLabel) {
+                                    DownloadsFileFilterHelper.formatItemLocation(item, rootPath, rootLocationLabel)
+                                }
+                                DownloadItemRow(
+                                    item = item,
+                                    locationLabel = locationLabel,
+                                    isDark = isDark,
+                                    primaryAccent = primaryAccent,
+                                    isFavorite = isFavorite,
+                                    onClick = {
+                                        if (item.isDirectory) {
+                                            onNavigateToFolder(item.path)
+                                        } else {
+                                            onOpenItem(item)
+                                        }
+                                    },
+                                    onOpen = {
+                                        if (item.isDirectory) {
+                                            onNavigateToFolder(item.path)
+                                        } else {
+                                            onOpenItem(item)
+                                        }
+                                    },
+                                    onShare = { onShareItem(item) },
+                                    onRename = { itemForRename = item },
+                                    onMove = { destinationTarget = item to FileDestinationMode.MOVE },
+                                    onCopy = { destinationTarget = item to FileDestinationMode.COPY },
+                                    onToggleFavorite = { onToggleFavorite(item) },
+                                    onDelete = {
+                                        if (confirmBeforeDelete) {
+                                            itemForDeleteConfirm = item
+                                        } else {
+                                            onDeleteItem(item)
+                                        }
+                                    },
+                                    onDetails = { itemForDetails = item },
+                                    onOpenWith = { onOpenWithItem(item) }
+                                )
                             }
-                            val isFavorite = favoritePaths.contains(normalizedPath) ||
-                                favoritePaths.contains(item.path)
-                            DownloadItemRow(
-                                item = item,
-                                isDark = isDark,
-                                primaryAccent = primaryAccent,
-                                isFavorite = isFavorite,
-                                onClick = {
-                                    if (item.isDirectory) {
-                                        onNavigateToFolder(item.path)
-                                    } else {
-                                        onOpenItem(item)
-                                    }
-                                },
-                                onOpen = {
-                                    if (item.isDirectory) {
-                                        onNavigateToFolder(item.path)
-                                    } else {
-                                        onOpenItem(item)
-                                    }
-                                },
-                                onShare = { onShareItem(item) },
-                                onRename = { itemForRename = item },
-                                onMove = { destinationTarget = item to FileDestinationMode.MOVE },
-                                onCopy = { destinationTarget = item to FileDestinationMode.COPY },
-                                onToggleFavorite = { onToggleFavorite(item) },
-                                onDelete = {
-                                    if (confirmBeforeDelete) {
-                                        itemForDeleteConfirm = item
-                                    } else {
-                                        onDeleteItem(item)
-                                    }
-                                },
-                                onDetails = { itemForDetails = item },
-                                onOpenWith = { onOpenWithItem(item) }
-                            )
                         }
                     }
                 }
@@ -469,7 +628,7 @@ fun DownloadsScreen(
         FileRenameDialog(
             file = target,
             primaryAccent = primaryAccent,
-            titleText = "Rename Item",
+            titleText = stringResource(R.string.downloads_rename_item_title),
             onDismiss = { itemForRename = null },
             onConfirmRename = { newName ->
                 onRenameItem(target, newName)
@@ -520,6 +679,7 @@ fun DownloadsScreen(
 @Composable
 private fun DownloadItemRow(
     item: FileItem,
+    locationLabel: String?,
     isDark: Boolean,
     primaryAccent: Color,
     isFavorite: Boolean,
@@ -534,10 +694,19 @@ private fun DownloadItemRow(
     onDetails: () -> Unit,
     onOpenWith: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     val appPrefs = LocalAppPreferences.current
+    val perfProfile = LocalDevicePerformanceProfile.current
     val (icon, iconColor) = remember(item.path, item.isDirectory, item.extension) {
         if (item.isDirectory) Icons.Default.Folder to Color(0xFFF59E0B)
         else getFileIcon(item)
+    }
+    val isImageFile = remember(item.path, item.isDirectory, item.extension, item.mimeType) {
+        !item.isDirectory && ImageIntentHelper.isImageFileItem(item)
+    }
+    val thumbnailData = remember(item.path, item.contentUriString) {
+        item.contentUriString?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
+            ?: File(item.path).takeIf { it.exists() }
     }
     val dateLabel = remember(item.modifiedTime, appPrefs.dateFormatPattern, appPrefs.languageTag) {
         AppFormatting.formatDateOnly(item.modifiedTime, appPrefs.dateFormatPattern, appPrefs.languageTag)
@@ -571,12 +740,55 @@ private fun DownloadItemRow(
                     .background(iconColor.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = if (item.isDirectory) "Folder" else item.extension,
-                    tint = iconColor,
-                    modifier = Modifier.size(22.dp)
-                )
+                if (isImageFile && thumbnailData != null) {
+                    SubcomposeAsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(thumbnailData)
+                            .crossfade(perfProfile.enableCrossfade)
+                            .size(128)
+                            .allowRgb565(perfProfile.preferRgb565)
+                            .build(),
+                        contentDescription = item.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(10.dp))
+                            .testTag("download_thumb_${item.name}"),
+                        loading = {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = item.extension,
+                                    tint = iconColor,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        },
+                        error = {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = item.extension,
+                                    tint = iconColor,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    )
+                } else {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = if (item.isDirectory) stringResource(R.string.files_folder_badge) else item.extension,
+                        tint = iconColor,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -601,7 +813,7 @@ private fun DownloadItemRow(
                     if (isFavorite) {
                         Icon(
                             imageVector = Icons.Default.Star,
-                            contentDescription = "Favorite",
+                            contentDescription = stringResource(R.string.documents_favorite_desc),
                             tint = Color(0xFFF59E0B),
                             modifier = Modifier.size(14.dp)
                         )
@@ -609,7 +821,7 @@ private fun DownloadItemRow(
                 }
                 Text(
                     text = if (item.isDirectory) {
-                        "Folder • $dateLabel"
+                        stringResource(R.string.downloads_folder_date_fmt, dateLabel)
                     } else {
                         "${item.formattedSize} • $dateLabel"
                     },
@@ -618,6 +830,15 @@ private fun DownloadItemRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (!locationLabel.isNullOrBlank()) {
+                    Text(
+                        text = locationLabel,
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             Box {
@@ -629,7 +850,7 @@ private fun DownloadItemRow(
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
-                        contentDescription = "More options for ${item.name}",
+                        contentDescription = stringResource(R.string.downloads_more_options_desc, item.name),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
@@ -654,7 +875,7 @@ private fun DownloadItemRow(
                         },
                         modifier = Modifier.testTag("download_menu_open_${item.name}")
                     )
-                    if (!item.isDirectory && com.example.util.ImageIntentHelper.isImageFileItem(item)) {
+                    if (isImageFile) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_open_with), fontWeight = FontWeight.Medium) },
                             leadingIcon = {
@@ -736,7 +957,11 @@ private fun DownloadItemRow(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = if (isFavorite) "Remove from Favorites" else "Add to Favorites",
+                                text = if (isFavorite) {
+                                    stringResource(R.string.documents_reader_menu_remove_favorite)
+                                } else {
+                                    stringResource(R.string.documents_reader_menu_add_favorite)
+                                },
                                 fontWeight = FontWeight.Medium
                             )
                         },

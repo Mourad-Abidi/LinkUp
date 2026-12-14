@@ -70,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -162,6 +163,7 @@ fun DocumentsScreen(
         iconBg = Color(0xFF0284C7),
         subtitle = null,
         onBack = onBack,
+        pageTagKey = "Documents",
         modifier = modifier.testTag("documents_screen")
     ) {
         Column(
@@ -182,7 +184,7 @@ fun DocumentsScreen(
                         onClick = { selectedFilter = filter },
                         label = {
                             Text(
-                                text = filter.label,
+                                text = stringResource(filter.labelRes),
                                 fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )
@@ -328,13 +330,13 @@ fun DocumentsScreen(
                                 modifier = Modifier.size(48.dp)
                             )
                             Text(
-                                text = "No ${selectedFilter.label} files found",
+                                text = stringResource(R.string.documents_filtered_empty_title, stringResource(selectedFilter.labelRes)),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Try selecting another filter to view documents.",
+                                text = stringResource(R.string.documents_filtered_empty_msg),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -431,7 +433,7 @@ fun DocumentsScreen(
                 )
             },
             text = {
-                Text("Move \"${targetDoc.name}\" to Trash? You can restore it anytime from Trash.")
+                Text(stringResource(R.string.documents_move_trash_msg, targetDoc.name))
             },
             confirmButton = {
                 Button(
@@ -483,6 +485,7 @@ private fun DocumentListItemRow(
     onDelete: () -> Unit,
     onDetails: () -> Unit
 ) {
+    val context = LocalContext.current
     val appPrefs = LocalAppPreferences.current
     val (icon, iconColor) = getFileIcon(item)
     val displayName = AppFormatting.formatDisplayFileName(item, appPrefs.showFileExtensions)
@@ -522,7 +525,7 @@ private fun DocumentListItemRow(
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = DocumentClassifier.getTypeLabel(item),
+                    contentDescription = DocumentClassifier.getTypeLabel(context, item),
                     tint = iconColor,
                     modifier = Modifier.size(24.dp)
                 )
@@ -550,7 +553,7 @@ private fun DocumentListItemRow(
                     if (isFavorite) {
                         Icon(
                             imageVector = Icons.Default.Star,
-                            contentDescription = "Favorite",
+                            contentDescription = stringResource(R.string.documents_favorite_desc),
                             tint = Color(0xFFF59E0B),
                             modifier = Modifier.size(14.dp)
                         )
@@ -582,7 +585,7 @@ private fun DocumentListItemRow(
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
-                        contentDescription = "Options for ${item.name}",
+                        contentDescription = stringResource(R.string.documents_options_for_desc, item.name),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
@@ -655,7 +658,11 @@ private fun DocumentListItemRow(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                if (isFavorite) "Remove from Favorites" else "Add to Favorites",
+                                text = if (isFavorite) {
+                                    stringResource(R.string.documents_reader_menu_remove_favorite)
+                                } else {
+                                    stringResource(R.string.documents_reader_menu_add_favorite)
+                                },
                                 fontWeight = FontWeight.Medium
                             )
                         },
@@ -736,6 +743,7 @@ private fun DocumentRenameDialog(
     onDismiss: () -> Unit,
     onConfirmRename: (String) -> Unit
 ) {
+    val context = LocalContext.current
     var nameInput by remember(file.path) { mutableStateOf(file.name) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
@@ -765,7 +773,7 @@ private fun DocumentRenameDialog(
                         errorMsg = null
                     },
                     singleLine = true,
-                    label = { Text("File name") },
+                    label = { Text(stringResource(R.string.documents_file_name_label)) },
                     isError = errorMsg != null,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -786,11 +794,11 @@ private fun DocumentRenameDialog(
                     val trimmed = nameInput.trim()
                     val parent = File(file.path).parentFile
                     when {
-                        trimmed.isEmpty() -> errorMsg = "Enter a valid file name."
-                        trimmed.contains('/') -> errorMsg = "File name cannot contain '/'."
-                        trimmed == file.name -> errorMsg = "Name is unchanged."
+                        trimmed.isEmpty() -> errorMsg = context.getString(R.string.documents_err_empty_name)
+                        trimmed.contains('/') -> errorMsg = context.getString(R.string.documents_err_slash)
+                        trimmed == file.name -> errorMsg = context.getString(R.string.documents_err_unchanged)
                         parent != null && File(parent, trimmed).exists() ->
-                            errorMsg = "A file named \"$trimmed\" already exists in this folder."
+                            errorMsg = context.getString(R.string.documents_err_exists, trimmed)
                         else -> onConfirmRename(trimmed)
                     }
                 },
@@ -819,6 +827,7 @@ private fun DocumentFolderPickerDialog(
     onDismiss: () -> Unit,
     onConfirmDestination: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val quickFolders = remember { getQuickFolders() }
     val defaultPath = remember(file, quickFolders) {
@@ -854,7 +863,11 @@ private fun DocumentFolderPickerDialog(
     } else {
         stringResource(R.string.documents_copy_title)
     }
-    val actionLabel = if (mode == FolderPickerMode.MOVE) "Move here" else "Copy here"
+    val actionLabel = if (mode == FolderPickerMode.MOVE) {
+        stringResource(R.string.documents_move_here)
+    } else {
+        stringResource(R.string.documents_copy_here)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -889,7 +902,7 @@ private fun DocumentFolderPickerDialog(
                         items(quickFolders, key = { it.absolutePath }) { folder ->
                             val isSelected = currentDirPath == folder.absolutePath
                             val label = if (folder.absolutePath.trimEnd('/') == rootBoundary) {
-                                "Storage"
+                                stringResource(R.string.files_breadcrumb_storage)
                             } else {
                                 folder.name
                             }
@@ -928,7 +941,7 @@ private fun DocumentFolderPickerDialog(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Parent folder",
+                                    contentDescription = stringResource(R.string.documents_parent_folder_desc),
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -973,7 +986,7 @@ private fun DocumentFolderPickerDialog(
                                 folderError = null
                             },
                             singleLine = true,
-                            label = { Text("Folder name", fontSize = 12.sp) },
+                            label = { Text(stringResource(R.string.documents_folder_name_label), fontSize = 12.sp) },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("picker_new_folder_input")
@@ -982,7 +995,7 @@ private fun DocumentFolderPickerDialog(
                             onClick = {
                                 val trimmed = newFolderName.trim()
                                 if (trimmed.isEmpty() || trimmed.contains('/')) {
-                                    folderError = "Enter a valid folder name."
+                                    folderError = context.getString(R.string.documents_err_folder_name)
                                 } else {
                                     scope.launch {
                                         val created = onCreateFolder(currentDirPath, trimmed)
@@ -991,14 +1004,14 @@ private fun DocumentFolderPickerDialog(
                                             showCreateFolderField = false
                                             currentDirPath = created.absolutePath
                                         } else {
-                                            folderError = "Could not create folder."
+                                            folderError = context.getString(R.string.documents_err_create_folder)
                                         }
                                     }
                                 }
                             },
                             modifier = Modifier.testTag("picker_create_folder_button")
                         ) {
-                            Text("Create", fontSize = 11.sp)
+                            Text(stringResource(R.string.documents_create_btn), fontSize = 11.sp)
                         }
                     }
                     folderError?.let { msg ->
@@ -1010,7 +1023,7 @@ private fun DocumentFolderPickerDialog(
 
                 if (subdirectories.isEmpty()) {
                     Text(
-                        text = "No subfolders inside this directory.",
+                        text = stringResource(R.string.documents_no_subfolders),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 12.dp)
@@ -1077,6 +1090,7 @@ private fun DocumentDetailsDialog(
     onDismiss: () -> Unit,
     onOpen: () -> Unit
 ) {
+    val context = LocalContext.current
     val appPrefs = LocalAppPreferences.current
     val (createdMs, modifiedMs) = remember(item.path, item.modifiedTime) {
         DocumentClassifier.readCreatedAndModifiedTimes(item)
@@ -1110,27 +1124,27 @@ private fun DocumentDetailsDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
-                DocumentDetailField(label = "File name", value = item.name)
+                DocumentDetailField(label = stringResource(R.string.documents_detail_file_name), value = item.name)
                 DocumentDetailField(
-                    label = "File type",
-                    value = "${DocumentClassifier.getTypeLabel(item)} (${item.mimeType})"
+                    label = stringResource(R.string.documents_detail_file_type),
+                    value = "${DocumentClassifier.getTypeLabel(context, item)} (${item.mimeType})"
                 )
                 DocumentDetailField(
-                    label = "File size",
-                    value = "${item.formattedSize} (${item.sizeBytes} bytes)"
+                    label = stringResource(R.string.documents_detail_file_size),
+                    value = stringResource(R.string.documents_size_bytes_fmt, item.formattedSize, item.sizeBytes)
                 )
                 DocumentDetailField(
-                    label = "File location",
+                    label = stringResource(R.string.documents_detail_file_location),
                     value = item.path
                 )
                 if (createdText != null) {
                     DocumentDetailField(
-                        label = "Date created",
+                        label = stringResource(R.string.documents_detail_date_created),
                         value = createdText
                     )
                 }
                 DocumentDetailField(
-                    label = "Date modified",
+                    label = stringResource(R.string.documents_detail_date_modified),
                     value = modifiedText
                 )
             }

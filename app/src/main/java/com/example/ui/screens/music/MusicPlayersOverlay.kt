@@ -126,6 +126,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -450,7 +451,7 @@ fun FullScreenMusicPlayer(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = "Collapse Player",
+                                contentDescription = stringResource(R.string.music_collapse_player_desc),
                                 tint = MusicPalette.TextPrimary,
                                 modifier = Modifier.size(30.dp)
                             )
@@ -471,7 +472,7 @@ fun FullScreenMusicPlayer(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Bedtime,
-                                    contentDescription = "Sleep Timer",
+                                    contentDescription = stringResource(R.string.music_sleep_timer_title),
                                     tint = MusicPalette.RedAccent,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -497,7 +498,7 @@ fun FullScreenMusicPlayer(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.MoreVert,
-                                    contentDescription = "More Options",
+                                    contentDescription = stringResource(R.string.action_more_options),
                                     tint = MusicPalette.TextPrimary,
                                     modifier = Modifier.size(24.dp)
                                 )
@@ -512,7 +513,7 @@ fun FullScreenMusicPlayer(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                text = if (showLyrics) "Show Album Cover" else "View Lyrics",
+                                                text = stringResource(if (showLyrics) R.string.music_show_album_cover else R.string.music_view_lyrics),
                                                 color = MusicPalette.TextPrimary,
                                                 fontSize = 14.sp
                                             )
@@ -533,7 +534,7 @@ fun FullScreenMusicPlayer(
                                 }
 
                                 DropdownMenuItem(
-                                    text = { Text("Add to Playlist", color = MusicPalette.TextPrimary, fontSize = 14.sp) },
+                                    text = { Text(stringResource(R.string.music_add_to_playlist), color = MusicPalette.TextPrimary, fontSize = 14.sp) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
@@ -550,10 +551,10 @@ fun FullScreenMusicPlayer(
 
                                 DropdownMenuItem(
                                     text = {
-                                        val timerSuffix = state.sleepTimerRemainingSec?.let { rem ->
-                                            " (%d:%02d)".format(rem / 60, rem % 60)
-                                        } ?: ""
-                                        Text("Sleep Timer$timerSuffix", color = MusicPalette.TextPrimary, fontSize = 14.sp)
+                                        val timerLabel = state.sleepTimerRemainingSec?.let { rem ->
+                                            stringResource(R.string.music_sleep_timer_menu_fmt, rem / 60, rem % 60)
+                                        } ?: stringResource(R.string.music_sleep_timer_title)
+                                        Text(timerLabel, color = MusicPalette.TextPrimary, fontSize = 14.sp)
                                     },
                                     leadingIcon = {
                                         Icon(
@@ -570,7 +571,7 @@ fun FullScreenMusicPlayer(
                                 )
 
                                 DropdownMenuItem(
-                                    text = { Text("Equalizer", color = MusicPalette.TextPrimary, fontSize = 14.sp) },
+                                    text = { Text(stringResource(R.string.music_equalizer), color = MusicPalette.TextPrimary, fontSize = 14.sp) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.Equalizer,
@@ -586,7 +587,7 @@ fun FullScreenMusicPlayer(
                                 )
 
                                 DropdownMenuItem(
-                                    text = { Text("Share Audio File", color = MusicPalette.TextPrimary, fontSize = 14.sp) },
+                                    text = { Text(stringResource(R.string.music_share_audio_file), color = MusicPalette.TextPrimary, fontSize = 14.sp) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.Share,
@@ -605,7 +606,7 @@ fun FullScreenMusicPlayer(
                                 )
 
                                 DropdownMenuItem(
-                                    text = { Text("Track Info", color = MusicPalette.TextPrimary, fontSize = 14.sp) },
+                                    text = { Text(stringResource(R.string.music_track_info_title), color = MusicPalette.TextPrimary, fontSize = 14.sp) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.Info,
@@ -698,14 +699,14 @@ fun FullScreenMusicPlayer(
                                     if (artModel != null) {
                                         AsyncImage(
                                             model = artModel,
-                                            contentDescription = "${track.title} Cover Art",
+                                            contentDescription = stringResource(R.string.music_cover_art_desc_fmt, track.title),
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
                                         )
                                     } else {
                                         Image(
                                             painter = painterResource(id = R.drawable.img_music_default_cover),
-                                            contentDescription = "${track.title} Cover Art",
+                                            contentDescription = stringResource(R.string.music_cover_art_desc_fmt, track.title),
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
                                         )
@@ -759,7 +760,7 @@ fun FullScreenMusicPlayer(
                         ) {
                             Icon(
                                 imageVector = if (track.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                contentDescription = if (track.isFavorite) "Remove from Favorites" else "Add to Favorites",
+                                contentDescription = stringResource(if (track.isFavorite) R.string.music_remove_from_favorites else R.string.music_add_to_favorites),
                                 tint = if (track.isFavorite) MusicPalette.RedAccent else MusicPalette.TextSecondary,
                                 modifier = Modifier.size(26.dp)
                             )
@@ -831,7 +832,7 @@ fun FullScreenMusicPlayer(
                                     } else {
                                         Icons.Default.Repeat
                                     },
-                                    contentDescription = state.repeatMode.label,
+                                    contentDescription = stringResource(state.repeatMode.labelRes),
                                     tint = if (state.repeatMode == MusicRepeatMode.OFF) {
                                         MusicPalette.TextSecondary
                                     } else {
@@ -858,7 +859,7 @@ fun FullScreenMusicPlayer(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.SkipPrevious,
-                                contentDescription = "Previous Track",
+                                contentDescription = stringResource(R.string.music_previous_track),
                                 tint = MusicPalette.TextPrimary,
                                 modifier = Modifier.size(36.dp)
                             )
@@ -893,7 +894,7 @@ fun FullScreenMusicPlayer(
                             ) { playing ->
                                 Icon(
                                     imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                    contentDescription = if (playing) "Pause" else "Play",
+                                    contentDescription = stringResource(if (playing) R.string.action_pause else R.string.action_play),
                                     tint = MusicPalette.OnAccent,
                                     modifier = Modifier.size(38.dp)
                                 )
@@ -908,7 +909,7 @@ fun FullScreenMusicPlayer(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.SkipNext,
-                                contentDescription = "Next Track",
+                                contentDescription = stringResource(R.string.music_next_track),
                                 tint = MusicPalette.TextPrimary,
                                 modifier = Modifier.size(36.dp)
                             )
@@ -922,7 +923,7 @@ fun FullScreenMusicPlayer(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                                contentDescription = "Open Playback Queue",
+                                contentDescription = stringResource(R.string.music_open_queue_desc),
                                 tint = MusicPalette.TextPrimary,
                                 modifier = Modifier.size(26.dp)
                             )
@@ -952,7 +953,7 @@ fun FullScreenMusicPlayer(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Equalizer,
-                                contentDescription = "Equalizer",
+                                contentDescription = stringResource(R.string.music_equalizer),
                                 tint = MusicPalette.TextPrimary,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -987,7 +988,7 @@ fun FullScreenMusicPlayer(
                             }
                             Icon(
                                 imageVector = volIcon,
-                                contentDescription = if (volumeFraction <= 0.01f) "Unmute Volume" else "Mute Volume",
+                                contentDescription = stringResource(if (volumeFraction <= 0.01f) R.string.music_unmute_volume_desc else R.string.music_mute_volume_desc),
                                 tint = if (volumeFraction <= 0.01f) MusicPalette.TextSecondary else MusicPalette.RedAccent,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -1020,13 +1021,14 @@ fun FullScreenMusicPlayer(
             }
             } else {
                 // Automatic pure black-screen mode: hides all controls/text and displays only centered album artwork
+                val returnLabel = stringResource(R.string.music_return_to_player)
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color.Black)
                         .testTag("full_player_black_screen_mode")
                         .semantics {
-                            onClick(label = "Return to music player") {
+                            onClick(label = returnLabel) {
                                 exitBlackScreenAndResetTimer()
                                 true
                             }
@@ -1045,7 +1047,7 @@ fun FullScreenMusicPlayer(
                     if (blackScreenArtworkModel != null) {
                         AsyncImage(
                             model = blackScreenArtworkModel,
-                            contentDescription = "${track.title} Cover Art",
+                            contentDescription = stringResource(R.string.music_cover_art_desc_fmt, track.title),
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .size(artworkSize)
@@ -1055,7 +1057,7 @@ fun FullScreenMusicPlayer(
                     } else {
                         Image(
                             painter = painterResource(id = R.drawable.img_music_default_cover),
-                            contentDescription = "${track.title} Cover Art",
+                            contentDescription = stringResource(R.string.music_cover_art_desc_fmt, track.title),
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .size(artworkSize)
@@ -1104,7 +1106,7 @@ fun FullScreenMusicPlayer(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = state.queueTitle.ifBlank { "Now Playing" },
+                            text = state.queueTitle.ifBlank { stringResource(R.string.status_now_playing) },
                             color = MusicPalette.TextPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
@@ -1114,7 +1116,10 @@ fun FullScreenMusicPlayer(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "${state.queue.size} ${if (state.queue.size == 1) "song" else "songs"}",
+                            text = stringResource(
+                                if (state.queue.size == 1) R.string.music_song_count_one else R.string.music_song_count_many,
+                                state.queue.size
+                            ),
                             color = MusicPalette.TextSecondary,
                             fontSize = 12.sp,
                             modifier = Modifier.testTag("queue_sheet_count")
@@ -1130,7 +1135,7 @@ fun FullScreenMusicPlayer(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Shuffle,
-                                contentDescription = if (state.isShuffleEnabled) "Shuffle On" else "Shuffle Off",
+                                contentDescription = stringResource(if (state.isShuffleEnabled) R.string.music_shuffle_on_desc else R.string.music_shuffle_off_desc),
                                 tint = if (state.isShuffleEnabled) MusicPalette.RedAccent else MusicPalette.TextSecondary,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -1148,7 +1153,7 @@ fun FullScreenMusicPlayer(
                                 } else {
                                     Icons.Default.Repeat
                                 },
-                                contentDescription = state.repeatMode.label,
+                                contentDescription = stringResource(state.repeatMode.labelRes),
                                 tint = if (state.repeatMode == MusicRepeatMode.OFF) {
                                     MusicPalette.TextSecondary
                                 } else {
@@ -1170,7 +1175,7 @@ fun FullScreenMusicPlayer(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.DeleteSweep,
-                                    contentDescription = "Clear Queue",
+                                    contentDescription = stringResource(R.string.music_clear_queue_desc),
                                     tint = MusicPalette.TextSecondary,
                                     modifier = Modifier.size(22.dp)
                                 )
@@ -1223,7 +1228,7 @@ fun FullScreenMusicPlayer(
                                     if (isCurrent) {
                                         Icon(
                                             imageVector = Icons.Default.GraphicEq,
-                                            contentDescription = "Currently Playing",
+                                            contentDescription = stringResource(R.string.music_currently_playing_desc),
                                             tint = MusicPalette.RedAccent,
                                             modifier = Modifier
                                                 .size(15.dp)
@@ -1257,7 +1262,7 @@ fun FullScreenMusicPlayer(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.ArrowUpward,
-                                        contentDescription = "Move Up",
+                                        contentDescription = stringResource(R.string.music_move_up),
                                         tint = MusicPalette.TextSecondary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -1272,7 +1277,7 @@ fun FullScreenMusicPlayer(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.ArrowDownward,
-                                        contentDescription = "Move Down",
+                                        contentDescription = stringResource(R.string.music_move_down),
                                         tint = MusicPalette.TextSecondary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -1286,7 +1291,7 @@ fun FullScreenMusicPlayer(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Remove from Queue",
+                                    contentDescription = stringResource(R.string.music_remove_from_queue_desc),
                                     tint = MusicPalette.TextSecondary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -1304,11 +1309,11 @@ fun FullScreenMusicPlayer(
             playlists = state.playlists,
             onAddTrackToExisting = { playlist ->
                 onAddTrackToPlaylist(playlist.id, track.path)
-                onShowMessage("Added '${track.title}' to '${playlist.name}'")
+                onShowMessage(context.getString(R.string.music_added_to_playlist_fmt, track.title, playlist.name))
             },
             onCreatePlaylistAndAdd = { name ->
                 onCreatePlaylistAndAdd(name, track.path)
-                onShowMessage("Created '$name' and added track")
+                onShowMessage(context.getString(R.string.music_created_playlist_and_added_fmt, name))
             },
             onDismiss = {
                 resetInactivityTimer()
@@ -1347,7 +1352,7 @@ fun FullScreenMusicPlayer(
             audioSessionId = audioSessionIdProvider(),
             onUnsupported = {
                 showInAppEqualizerDialog = false
-                onShowMessage("Equalizer is not supported on this device")
+                onShowMessage(context.getString(R.string.music_equalizer_unsupported))
             },
             onDismiss = {
                 resetInactivityTimer()
@@ -1368,12 +1373,12 @@ private fun SleepTimerQuickDialog(
         containerColor = MusicPalette.SurfaceOpaque,
         titleContentColor = MusicPalette.TextPrimary,
         textContentColor = MusicPalette.TextPrimary,
-        title = { Text("Sleep Timer", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.music_sleep_timer_title), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (remainingSec != null) {
                     Text(
-                        text = "Remaining: %d:%02d".format(remainingSec / 60, remainingSec % 60),
+                        text = stringResource(R.string.music_sleep_remaining_fmt, remainingSec / 60, remainingSec % 60),
                         color = MusicPalette.RedAccent,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
@@ -1385,7 +1390,7 @@ private fun SleepTimerQuickDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "$mins minutes",
+                            text = stringResource(R.string.music_sleep_minutes_fmt, mins),
                             color = MusicPalette.TextPrimary,
                             fontSize = 14.sp,
                             modifier = Modifier.fillMaxWidth()
@@ -1398,7 +1403,7 @@ private fun SleepTimerQuickDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Turn Off Timer",
+                            text = stringResource(R.string.music_turn_off_timer),
                             color = MaterialTheme.colorScheme.error,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -1411,7 +1416,7 @@ private fun SleepTimerQuickDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = MusicPalette.TextSecondary)
+                Text(stringResource(R.string.action_close), color = MusicPalette.TextSecondary)
             }
         }
     )
@@ -1423,6 +1428,7 @@ private fun DeviceEqualizerDialog(
     onUnsupported: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     val eqInstance = remember(audioSessionId) {
         if (audioSessionId < 0) null
         else runCatching { Equalizer(0, audioSessionId) }.getOrNull()
@@ -1451,7 +1457,9 @@ private fun DeviceEqualizerDialog(
     val presetCount = remember(eqInstance) { runCatching { eqInstance.numberOfPresets.toInt() }.getOrDefault(0) }
     val presetNames = remember(eqInstance, presetCount) {
         (0 until presetCount).map { idx ->
-            runCatching { eqInstance.getPresetName(idx.toShort()) }.getOrDefault("Preset ${idx + 1}")
+            runCatching { eqInstance.getPresetName(idx.toShort()) }.getOrDefault(
+                context.getString(R.string.music_eq_preset_fmt, idx + 1)
+            )
         }
     }
 
@@ -1479,7 +1487,7 @@ private fun DeviceEqualizerDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Equalizer", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.music_equalizer), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Switch(
                     checked = isEnabled,
                     onCheckedChange = { checked ->
@@ -1526,7 +1534,11 @@ private fun DeviceEqualizerDialog(
                     val centerHz = remember(eqInstance, band) {
                         runCatching { eqInstance.getCenterFreq(band.toShort()) / 1000 }.getOrDefault(0)
                     }
-                    val label = if (centerHz >= 1000) "${centerHz / 1000} kHz" else "$centerHz Hz"
+                    val label = if (centerHz >= 1000) {
+                        stringResource(R.string.music_eq_khz_fmt, centerHz / 1000)
+                    } else {
+                        stringResource(R.string.music_eq_hz_fmt, centerHz)
+                    }
                     val levelDb = (bandLevels.getOrElse(band) { 0f } / 100f)
                     Column {
                         Row(
@@ -1534,7 +1546,7 @@ private fun DeviceEqualizerDialog(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(label, color = MusicPalette.TextSecondary, fontSize = 12.sp)
-                            Text("%.1f dB".format(levelDb), color = MusicPalette.RedAccent, fontSize = 12.sp)
+                            Text(stringResource(R.string.music_eq_db_fmt, levelDb), color = MusicPalette.RedAccent, fontSize = 12.sp)
                         }
                         Slider(
                             value = bandLevels.getOrElse(band) { 0f },
@@ -1560,7 +1572,7 @@ private fun DeviceEqualizerDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Done", color = MusicPalette.RedAccent, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.action_done), color = MusicPalette.RedAccent, fontWeight = FontWeight.Bold)
             }
         }
     )

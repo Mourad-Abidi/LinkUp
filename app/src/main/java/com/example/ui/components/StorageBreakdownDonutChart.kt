@@ -45,11 +45,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.FileCategory
 import com.example.data.model.StorageDashboardStats
 import com.example.data.model.StorageDevice
@@ -84,16 +86,16 @@ fun StorageBreakdownDonutDashboard(
     val counts = dashboardStats.categoryCounts
 
     val categoryDefs = listOf(
-        Triple(FileCategory.IMAGES, "Images", Color(0xFF10B981)),
-        Triple(FileCategory.VIDEOS, "Videos", Color(0xFF8B5CF6)),
-        Triple(FileCategory.AUDIO, "Audio", Color(0xFFF59E0B)),
-        Triple(FileCategory.DOCUMENTS, "Documents", Color(0xFF0284C7)),
-        Triple(FileCategory.PDF, "PDF", Color(0xFFEF4444)),
-        Triple(FileCategory.APK, "APK", Color(0xFF84CC16)),
-        Triple(FileCategory.ARCHIVES, "Archives", Color(0xFFEC4899)),
-        Triple(FileCategory.APPLICATIONS, "Apps", Color(0xFF6366F1)),
-        Triple(FileCategory.DOWNLOADS, "Downloads", Color(0xFF14B8A6)),
-        Triple(FileCategory.OTHER, "Other", Color(0xFF64748B))
+        Triple(FileCategory.IMAGES, stringResource(R.string.search_filter_images), Color(0xFF10B981)),
+        Triple(FileCategory.VIDEOS, stringResource(R.string.search_filter_videos), Color(0xFF8B5CF6)),
+        Triple(FileCategory.AUDIO, stringResource(R.string.category_audio), Color(0xFFF59E0B)),
+        Triple(FileCategory.DOCUMENTS, stringResource(R.string.search_filter_documents), Color(0xFF0284C7)),
+        Triple(FileCategory.PDF, stringResource(R.string.category_pdf), Color(0xFFEF4444)),
+        Triple(FileCategory.APK, stringResource(R.string.category_apk), Color(0xFF84CC16)),
+        Triple(FileCategory.ARCHIVES, stringResource(R.string.category_archives), Color(0xFFEC4899)),
+        Triple(FileCategory.APPLICATIONS, stringResource(R.string.comp_cat_apps_short), Color(0xFF6366F1)),
+        Triple(FileCategory.DOWNLOADS, stringResource(R.string.qa_downloads_title), Color(0xFF14B8A6)),
+        Triple(FileCategory.OTHER, stringResource(R.string.category_other_files), Color(0xFF64748B))
     )
 
     val categorySegments = categoryDefs.map { (cat, label, color) ->
@@ -112,13 +114,13 @@ fun StorageBreakdownDonutDashboard(
     val rawSegments = buildList {
         addAll(categorySegments.filter { it.bytes > 0L })
         if (otherSystemBytes > 0L) {
-            add(DonutSegment(FileCategory.ALL, "System / Unindexed", otherSystemBytes, Color(0xFF475569)))
+            add(DonutSegment(FileCategory.ALL, stringResource(R.string.comp_storage_system_unindexed), otherSystemBytes, Color(0xFF475569)))
         }
         if (freeBytes > 0L || totalBytes == 0L) {
             add(
                 DonutSegment(
                     FileCategory.ALL,
-                    "Available",
+                    stringResource(R.string.comp_storage_available),
                     freeBytes,
                     if (isDark) Color(0xFF334155) else Color(0xFFCBD5E1)
                 )
@@ -167,13 +169,13 @@ fun StorageBreakdownDonutDashboard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Default.PieChart,
-                        contentDescription = "Storage Chart",
+                        contentDescription = stringResource(R.string.comp_storage_chart_desc),
                         tint = primaryAccent,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Device Storage Overview",
+                        text = stringResource(R.string.comp_storage_overview_title),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -181,7 +183,11 @@ fun StorageBreakdownDonutDashboard(
                 }
 
                 GlassmorphicBadge(
-                    text = "${dashboardStats.totalFilesCount} files • ${dashboardStats.totalFoldersCount} folders",
+                    text = stringResource(
+                        R.string.comp_storage_files_folders_fmt,
+                        dashboardStats.totalFilesCount,
+                        dashboardStats.totalFoldersCount
+                    ),
                     badgeColor = primaryAccent,
                     isDark = isDark,
                     fontSize = 10.sp
@@ -283,13 +289,17 @@ fun StorageBreakdownDonutDashboard(
                         )
                         val pct = ((activeSegment.bytes.toDouble() / segmentsTotal.toDouble()) * 100).toInt()
                         Text(
-                            text = if (activeSegment.fileCount > 0) "${activeSegment.fileCount} files ($pct%)" else "$pct% of capacity",
+                            text = if (activeSegment.fileCount > 0) {
+                                stringResource(R.string.comp_storage_files_pct_fmt, activeSegment.fileCount, pct)
+                            } else {
+                                stringResource(R.string.comp_storage_pct_capacity_fmt, pct)
+                            },
                             fontSize = 10.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
                         Text(
-                            text = "Used Storage",
+                            text = stringResource(R.string.comp_storage_used_label),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Medium
@@ -298,7 +308,7 @@ fun StorageBreakdownDonutDashboard(
                             ((usedBytes.toDouble() / totalBytes.toDouble()) * 100).toInt().coerceIn(0, 100)
                         } else 0
                         Text(
-                            text = "$usedPercent%",
+                            text = stringResource(R.string.comp_percent_fmt, usedPercent),
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -373,21 +383,21 @@ fun StorageBreakdownDonutDashboard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 MetricPill(
-                    label = "Total Capacity",
+                    label = stringResource(R.string.comp_storage_total_capacity),
                     value = StorageDevice.formatBytes(totalBytes),
                     accentColor = primaryAccent,
                     isDark = isDark,
                     modifier = Modifier.weight(1f)
                 )
                 MetricPill(
-                    label = "Used Storage",
+                    label = stringResource(R.string.comp_storage_used_label),
                     value = StorageDevice.formatBytes(usedBytes),
                     accentColor = Color(0xFFF59E0B),
                     isDark = isDark,
                     modifier = Modifier.weight(1f)
                 )
                 MetricPill(
-                    label = "Available",
+                    label = stringResource(R.string.comp_storage_available),
                     value = StorageDevice.formatBytes(freeBytes),
                     accentColor = Color(0xFF10B981),
                     isDark = isDark,
@@ -402,21 +412,21 @@ fun StorageBreakdownDonutDashboard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 MetricPill(
-                    label = "Discovered Files",
+                    label = stringResource(R.string.comp_storage_discovered_files),
                     value = dashboardStats.totalFilesCount.toString(),
                     accentColor = Color(0xFF38BDF8),
                     isDark = isDark,
                     modifier = Modifier.weight(1f)
                 )
                 MetricPill(
-                    label = "Folders",
+                    label = stringResource(R.string.comp_storage_folders_label),
                     value = dashboardStats.totalFoldersCount.toString(),
                     accentColor = Color(0xFF8B5CF6),
                     isDark = isDark,
                     modifier = Modifier.weight(1f)
                 )
                 MetricPill(
-                    label = "Indexed Data",
+                    label = stringResource(R.string.comp_storage_indexed_data),
                     value = StorageDevice.formatBytes(dashboardStats.totalIndexedBytes),
                     accentColor = Color(0xFFEC4899),
                     isDark = isDark,

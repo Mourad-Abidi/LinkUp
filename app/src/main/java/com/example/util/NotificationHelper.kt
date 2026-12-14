@@ -45,31 +45,31 @@ object NotificationHelper {
         val channels = listOf(
             NotificationChannel(
                 CHANNEL_TRANSFERS,
-                "File Transfers & Operations",
+                context.getString(R.string.notif_channel_transfers),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Alerts when file transfers, compressions, or conversions complete"
+                description = context.getString(R.string.notif_channel_transfers_desc)
             },
             NotificationChannel(
                 CHANNEL_STORAGE,
-                "Storage Alerts & Cleanup",
+                context.getString(R.string.notif_channel_storage),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Low free storage alerts and junk cleanup suggestions"
+                description = context.getString(R.string.notif_channel_storage_desc)
             },
             NotificationChannel(
                 CHANNEL_SECURITY,
-                "Security & Private Vault",
+                context.getString(R.string.notif_channel_security),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Vault lock and failed unlock alerts"
+                description = context.getString(R.string.notif_channel_security_desc)
             },
             NotificationChannel(
                 CHANNEL_GENERAL,
-                "General Alerts",
+                context.getString(R.string.notif_channel_general),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "General LinkUp status notifications"
+                description = context.getString(R.string.notif_channel_general_desc)
             }
         )
         manager.createNotificationChannels(channels)
@@ -168,7 +168,7 @@ object NotificationHelper {
             id = "notif_${System.currentTimeMillis()}_${notificationIdGen.get()}",
             title = title,
             message = message,
-            timeFormatted = "Just now",
+            timeFormatted = localizedContext.getString(R.string.notif_time_just_now),
             isRead = false,
             type = category.uppercase()
         )

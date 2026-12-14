@@ -159,7 +159,7 @@ fun DocumentsReaderScreen(
     val subtitleText = if (deduplicatedDocuments.isEmpty()) {
         null
     } else {
-        "${deduplicatedDocuments.size} document(s)"
+        stringResource(R.string.doc_reader_count_fmt, deduplicatedDocuments.size)
     }
 
     ToolPageLayout(
@@ -180,7 +180,7 @@ fun DocumentsReaderScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Sort,
-                            contentDescription = "Sort documents",
+                            contentDescription = stringResource(R.string.doc_reader_sort_desc),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
@@ -194,7 +194,7 @@ fun DocumentsReaderScreen(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        text = option.label,
+                                        text = localizedSortLabel(option),
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                         color = if (isSelected) primaryAccent else MaterialTheme.colorScheme.onSurface
                                     )
@@ -203,7 +203,7 @@ fun DocumentsReaderScreen(
                                     if (isSelected) {
                                         Icon(
                                             imageVector = if (sortAscending) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
-                                            contentDescription = if (sortAscending) "Ascending" else "Descending",
+                                            contentDescription = if (sortAscending) stringResource(R.string.doc_reader_sort_asc) else stringResource(R.string.doc_reader_sort_desc_order),
                                             tint = primaryAccent,
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -243,7 +243,7 @@ fun DocumentsReaderScreen(
                         onClick = { selectedFilter = filter },
                         label = {
                             Text(
-                                text = filter.label,
+                                text = localizedFilterLabel(filter),
                                 fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )
@@ -390,13 +390,13 @@ fun DocumentsReaderScreen(
                                 modifier = Modifier.size(48.dp)
                             )
                             Text(
-                                text = "No ${selectedFilter.label} documents found",
+                                text = stringResource(R.string.doc_reader_filtered_empty_fmt, localizedFilterLabel(selectedFilter)),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Try selecting another file type filter.",
+                                text = stringResource(R.string.doc_reader_filtered_empty_hint),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -461,9 +461,10 @@ private fun DocumentReaderListRow(
         appPrefs.dateFormatPattern,
         appPrefs.languageTag
     )
-    val folderDisplay = remember(item.path, item.parentDirectory) {
+    val deviceStorageLabel = stringResource(R.string.doc_reader_device_storage)
+    val folderDisplay = remember(item.path, item.parentDirectory, deviceStorageLabel) {
         val parentName = File(item.path).parentFile?.name
-        parentName?.takeIf { it.isNotBlank() } ?: "Device Storage"
+        parentName?.takeIf { it.isNotBlank() } ?: deviceStorageLabel
     }
 
     val isPdf = item.extension.equals("pdf", ignoreCase = true) ||
@@ -545,7 +546,7 @@ private fun DocumentReaderListRow(
                     if (isFavorite) {
                         Icon(
                             imageVector = Icons.Default.Star,
-                            contentDescription = "Favorite",
+                            contentDescription = stringResource(R.string.documents_favorite_desc),
                             tint = Color(0xFFF59E0B),
                             modifier = Modifier.size(14.dp)
                         )
@@ -560,6 +561,11 @@ private fun DocumentReaderListRow(
                     overflow = TextOverflow.Ellipsis
                 )
 
+                val pageSuffix = if (savedPageOneBased != null && savedPageOneBased > 1) {
+                    stringResource(R.string.doc_reader_page_prefix_fmt, savedPageOneBased)
+                } else {
+                    ""
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Default.FolderOpen,
@@ -569,15 +575,7 @@ private fun DocumentReaderListRow(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = buildString {
-                            append(modifiedDateStr)
-                            append(" • ")
-                            append(folderDisplay)
-                            if (savedPageOneBased != null && savedPageOneBased > 1) {
-                                append(" • Page ")
-                                append(savedPageOneBased)
-                            }
-                        },
+                        text = "$modifiedDateStr • $folderDisplay$pageSuffix",
                         fontSize = 10.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                         maxLines = 1,
@@ -587,4 +585,21 @@ private fun DocumentReaderListRow(
             }
         }
     }
+}
+
+@Composable
+private fun localizedSortLabel(sortBy: DocumentReaderSortBy): String = when (sortBy) {
+    DocumentReaderSortBy.NAME -> stringResource(R.string.doc_reader_sort_name)
+    DocumentReaderSortBy.DATE_MODIFIED -> stringResource(R.string.doc_reader_sort_date)
+    DocumentReaderSortBy.SIZE -> stringResource(R.string.doc_reader_sort_size)
+}
+
+@Composable
+private fun localizedFilterLabel(filter: DocumentReaderTypeFilter): String = when (filter) {
+    DocumentReaderTypeFilter.ALL -> stringResource(R.string.doc_reader_filter_all)
+    DocumentReaderTypeFilter.PDF -> filter.label
+    DocumentReaderTypeFilter.DOC -> filter.label
+    DocumentReaderTypeFilter.TXT -> filter.label
+    DocumentReaderTypeFilter.RTF -> filter.label
+    DocumentReaderTypeFilter.OTHER -> filter.label
 }

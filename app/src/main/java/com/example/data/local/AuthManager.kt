@@ -408,7 +408,9 @@ class AuthManager(
             expiresInMs: Long = 3_600_000L
         ) {
             val now = System.currentTimeMillis()
-            AuthSessionStorage(context).saveSession(
+            val storage = AuthSessionStorage(context)
+            storage.setIntroCompleted(true)
+            storage.saveSession(
                 PersistedAuthSession(
                     userId = "test-user-1",
                     email = email.trim().lowercase(),

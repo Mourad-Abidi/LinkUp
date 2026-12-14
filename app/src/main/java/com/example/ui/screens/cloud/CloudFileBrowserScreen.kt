@@ -161,7 +161,7 @@ fun CloudFileBrowserScreen(
             ) {
                 Icon(
                     imageVector = Icons.Default.CreateNewFolder,
-                    contentDescription = "New Folder",
+                    contentDescription = stringResource(R.string.cloud_new_folder),
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -171,7 +171,7 @@ fun CloudFileBrowserScreen(
             ) {
                 Icon(
                     imageVector = Icons.Default.CloudUpload,
-                    contentDescription = "Upload from Device",
+                    contentDescription = stringResource(R.string.cloud_upload_from_device),
                     tint = accentColor
                 )
             }
@@ -181,7 +181,7 @@ fun CloudFileBrowserScreen(
             ) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
-                    contentDescription = "Refresh",
+                    contentDescription = stringResource(R.string.action_refresh),
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -298,7 +298,7 @@ fun CloudBrowserBody(
                 modifier = Modifier.weight(1f)
             ) {
                 GlassmorphicBadge(
-                    text = "CLOUD • ${account.provider.shortName.uppercase(Locale.US)}",
+                    text = stringResource(R.string.cloud_badge_fmt, account.provider.shortName.uppercase(Locale.US)),
                     badgeColor = brandColor
                 )
                 CloudStatusBadge(status = account.status)
@@ -314,7 +314,7 @@ fun CloudBrowserBody(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Up Folder",
+                                contentDescription = stringResource(R.string.cloud_up_folder_desc),
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -328,7 +328,7 @@ fun CloudBrowserBody(
                     ) {
                         Icon(
                             imageVector = Icons.Default.CreateNewFolder,
-                            contentDescription = "New Folder",
+                            contentDescription = stringResource(R.string.cloud_new_folder),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(18.dp)
                         )
@@ -341,7 +341,7 @@ fun CloudBrowserBody(
                     ) {
                         Icon(
                             imageVector = Icons.Default.CloudUpload,
-                            contentDescription = "Upload from Device",
+                            contentDescription = stringResource(R.string.cloud_upload_from_device),
                             tint = accentColor,
                             modifier = Modifier.size(18.dp)
                         )
@@ -354,7 +354,7 @@ fun CloudBrowserBody(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Refresh",
+                            contentDescription = stringResource(R.string.action_refresh),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(18.dp)
                         )
@@ -449,7 +449,7 @@ fun CloudBrowserBody(
                     ) {
                         CircularProgressIndicator(color = brandColor)
                         Text(
-                            text = "Loading ${account.provider.displayName}...",
+                            text = stringResource(R.string.cloud_loading_provider_fmt, account.provider.displayName),
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -497,13 +497,13 @@ fun CloudBrowserBody(
                                 modifier = Modifier.size(40.dp)
                             )
                             Text(
-                                text = "This cloud folder is empty",
+                                text = stringResource(R.string.cloud_folder_empty_title),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Upload a file from your device or create a new folder in ${account.storageName}.",
+                                text = stringResource(R.string.cloud_folder_empty_desc_fmt, account.storageName),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -516,7 +516,7 @@ fun CloudBrowserBody(
                                 ) {
                                     Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Upload", fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.cloud_upload_action), fontWeight = FontWeight.Bold)
                                 }
                                 OutlinedButton(
                                     onClick = openCreateFolder,
@@ -524,7 +524,7 @@ fun CloudBrowserBody(
                                 ) {
                                     Icon(Icons.Default.CreateNewFolder, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("New Folder")
+                                    Text(stringResource(R.string.cloud_new_folder))
                                 }
                             }
                         }
@@ -576,10 +576,10 @@ fun CloudBrowserBody(
 
     if (externalShowCreateFolderDialog || internalCreateFolderDialog) {
         CloudTextInputDialog(
-            title = "New Cloud Folder",
-            label = "Folder name",
+            title = stringResource(R.string.cloud_new_folder_dialog_title),
+            label = stringResource(R.string.documents_folder_name_label),
             initialValue = "",
-            confirmLabel = "Create",
+            confirmLabel = stringResource(R.string.documents_create_btn),
             accentColor = brandColor,
             testTagPrefix = "cloud_create_folder",
             onDismiss = {
@@ -596,10 +596,10 @@ fun CloudBrowserBody(
 
     renameTarget?.let { target ->
         CloudTextInputDialog(
-            title = "Rename in ${account.provider.shortName}",
-            label = "New name",
+            title = stringResource(R.string.cloud_rename_in_fmt, account.provider.shortName),
+            label = stringResource(R.string.cloud_new_name_label),
             initialValue = target.name,
-            confirmLabel = "Rename",
+            confirmLabel = stringResource(R.string.cloud_rename_action),
             accentColor = brandColor,
             testTagPrefix = "cloud_rename",
             onDismiss = { renameTarget = null },
@@ -613,10 +613,10 @@ fun CloudBrowserBody(
     deleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete from ${account.provider.shortName}?", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.cloud_delete_from_fmt, account.provider.shortName), fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "\"${target.name}\" will be deleted from your ${account.provider.displayName} account."
+                    stringResource(R.string.cloud_delete_confirm_msg_fmt, target.name, account.provider.displayName)
                 )
             },
             confirmButton = {
@@ -672,13 +672,13 @@ private fun CloudBrowserErrorState(
 ) {
     val (icon, title, message, showReconnect) = when (error) {
         is CloudBrowserError.Offline ->
-            ErrorVisual(Icons.Default.WifiOff, "Connection Offline", error.message, false)
+            ErrorVisual(Icons.Default.WifiOff, stringResource(R.string.cloud_err_offline), error.message, false)
         is CloudBrowserError.SessionExpired ->
-            ErrorVisual(Icons.Default.LockReset, "Session Expired", error.message, true)
+            ErrorVisual(Icons.Default.LockReset, stringResource(R.string.cloud_err_session_expired_title), error.message, true)
         is CloudBrowserError.AccessRevoked ->
-            ErrorVisual(Icons.Default.CloudOff, "Access Revoked", error.message, true)
+            ErrorVisual(Icons.Default.CloudOff, stringResource(R.string.cloud_err_access_revoked), error.message, true)
         is CloudBrowserError.Generic ->
-            ErrorVisual(Icons.Default.ErrorOutline, "Unable to Load Cloud Folder", error.message, false)
+            ErrorVisual(Icons.Default.ErrorOutline, stringResource(R.string.cloud_err_generic_title), error.message, false)
     }
 
     Box(
@@ -729,7 +729,7 @@ private fun CloudBrowserErrorState(
                             colors = ButtonDefaults.buttonColors(containerColor = brandColor),
                             modifier = Modifier.testTag("cloud_error_reconnect_button")
                         ) {
-                            Text("Reconnect", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.cloud_reconnect_action), fontWeight = FontWeight.Bold)
                         }
                     }
                     OutlinedButton(
@@ -737,7 +737,7 @@ private fun CloudBrowserErrorState(
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.testTag("cloud_error_retry_button")
                     ) {
-                        Text("Retry")
+                        Text(stringResource(R.string.action_retry))
                     }
                 }
             }
@@ -785,7 +785,8 @@ private fun CloudFileItemRow(
         }
     }
 
-    val modifiedStr = remember(item.modifiedTimeMs, appPrefs.dateFormatPattern, appPrefs.is24HourTime) {
+    val remoteLabel = stringResource(R.string.cloud_remote_label)
+    val modifiedStr = remember(item.modifiedTimeMs, appPrefs.dateFormatPattern, appPrefs.is24HourTime, remoteLabel) {
         if (item.modifiedTimeMs > 0L) {
             AppFormatting.formatDateTime(
                 item.modifiedTimeMs,
@@ -793,7 +794,7 @@ private fun CloudFileItemRow(
                 appPrefs.is24HourTime,
                 appPrefs.languageTag
             )
-        } else "Remote"
+        } else remoteLabel
     }
 
     Card(
@@ -854,7 +855,7 @@ private fun CloudFileItemRow(
                             color = Color(0xFF10B981).copy(alpha = 0.15f)
                         ) {
                             Text(
-                                text = "Downloaded",
+                                text = stringResource(R.string.cloud_downloaded_badge),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF10B981),
@@ -880,7 +881,7 @@ private fun CloudFileItemRow(
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
-                        contentDescription = "More actions",
+                        contentDescription = stringResource(R.string.cloud_more_actions_desc),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -890,7 +891,7 @@ private fun CloudFileItemRow(
                     onDismissRequest = { menuExpanded = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text(if (item.isDirectory) "Open Folder" else "Open") },
+                        text = { Text(if (item.isDirectory) stringResource(R.string.cloud_menu_open_folder) else stringResource(R.string.cloud_menu_open)) },
                         leadingIcon = { Icon(Icons.Default.OpenInNew, contentDescription = null) },
                         onClick = {
                             menuExpanded = false
@@ -899,7 +900,7 @@ private fun CloudFileItemRow(
                     )
                     if (!item.isDirectory) {
                         DropdownMenuItem(
-                            text = { Text("Download to Device") },
+                            text = { Text(stringResource(R.string.cloud_menu_download)) },
                             leadingIcon = { Icon(Icons.Default.Download, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -907,7 +908,7 @@ private fun CloudFileItemRow(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Share / Export") },
+                            text = { Text(stringResource(R.string.cloud_menu_share)) },
                             leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -916,7 +917,7 @@ private fun CloudFileItemRow(
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text("Rename") },
+                        text = { Text(stringResource(R.string.cloud_rename_action)) },
                         leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
                         onClick = {
                             menuExpanded = false
@@ -925,7 +926,7 @@ private fun CloudFileItemRow(
                     )
                     if (provider.supportsMove) {
                         DropdownMenuItem(
-                            text = { Text("Move") },
+                            text = { Text(stringResource(R.string.cloud_menu_move)) },
                             leadingIcon = { Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -935,7 +936,7 @@ private fun CloudFileItemRow(
                     }
                     if (provider.supportsCopy) {
                         DropdownMenuItem(
-                            text = { Text("Copy") },
+                            text = { Text(stringResource(R.string.cloud_menu_copy)) },
                             leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -945,7 +946,7 @@ private fun CloudFileItemRow(
                     }
                     HorizontalDivider()
                     DropdownMenuItem(
-                        text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                        text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Delete,
@@ -1054,7 +1055,11 @@ private fun CloudFolderPickerDialog(
             .widthIn(min = 280.dp, max = 560.dp),
         title = {
             Text(
-                text = if (isCopy) "Copy \"${item.name}\" to..." else "Move \"${item.name}\" to...",
+                text = if (isCopy) {
+                    stringResource(R.string.cloud_picker_copy_title_fmt, item.name)
+                } else {
+                    stringResource(R.string.cloud_picker_move_title_fmt, item.name)
+                },
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp
             )
@@ -1070,7 +1075,7 @@ private fun CloudFolderPickerDialog(
                             onClick = { crumbs.removeAt(crumbs.lastIndex) },
                             modifier = Modifier.size(30.dp)
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Up")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cloud_picker_up_desc))
                         }
                     }
                     Text(
@@ -1100,7 +1105,7 @@ private fun CloudFolderPickerDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No subfolders here",
+                            text = stringResource(R.string.cloud_no_subfolders),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1162,7 +1167,7 @@ private fun CloudFolderPickerDialog(
                 modifier = Modifier.testTag("cloud_picker_confirm_button")
             ) {
                 Text(
-                    text = if (isCopy) "Copy Here" else "Move Here",
+                    text = if (isCopy) stringResource(R.string.cloud_copy_here) else stringResource(R.string.cloud_move_here),
                     color = accentColor,
                     fontWeight = FontWeight.Bold
                 )

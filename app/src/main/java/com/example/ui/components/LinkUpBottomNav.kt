@@ -255,7 +255,7 @@ private fun CenterHomeTabItem(
         ) {
             Icon(
                 imageVector = Icons.Filled.Home,
-                contentDescription = "Home",
+                contentDescription = stringResource(R.string.nav_home),
                 tint = if (isSelected) Color.White else primaryAccent,
                 modifier = Modifier.size(26.dp)
             )

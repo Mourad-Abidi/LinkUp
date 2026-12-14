@@ -1,5 +1,6 @@
 package com.example.ui.screens.music
 
+import android.content.Context
 import android.net.Uri
 import android.text.format.DateUtils
 import androidx.compose.animation.core.LinearEasing
@@ -80,6 +81,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -194,11 +196,11 @@ fun formatMusicDuration(ms: Long): String {
     }
 }
 
-fun formatMusicRelativeTime(playedAtMs: Long): String {
-    if (playedAtMs <= 0L) return "Just now"
+fun formatMusicRelativeTime(context: Context, playedAtMs: Long): String {
+    if (playedAtMs <= 0L) return context.getString(R.string.music_just_now)
     val diff = System.currentTimeMillis() - playedAtMs
     return if (diff < 60_000L) {
-        "Just now"
+        context.getString(R.string.music_just_now)
     } else {
         DateUtils.getRelativeTimeSpanString(
             playedAtMs,
@@ -390,7 +392,7 @@ fun MusicTrackRow(
                 ) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Default.GraphicEq else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) "Playing" else "Selected",
+                        contentDescription = stringResource(if (isPlaying) R.string.status_playing else R.string.common_selected),
                         tint = Color.White,
                         modifier = Modifier.size(22.dp)
                     )
@@ -400,6 +402,7 @@ fun MusicTrackRow(
 
         Spacer(modifier = Modifier.width(12.dp))
 
+        val unknownAlbumLabel = stringResource(R.string.music_unknown_album)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = track.title,
@@ -412,7 +415,7 @@ fun MusicTrackRow(
             Spacer(modifier = Modifier.height(2.dp))
             val secondary = subtitleOverride ?: buildString {
                 append(track.artist)
-                if (track.album.isNotBlank() && track.album != "Unknown Album") {
+                if (track.album.isNotBlank() && track.album != "Unknown Album" && track.album != unknownAlbumLabel) {
                     append(" • ")
                     append(track.album)
                 }
@@ -437,7 +440,7 @@ fun MusicTrackRow(
             ) {
                 Icon(
                     imageVector = if (track.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    contentDescription = if (track.isFavorite) "Remove Favorite" else "Add Favorite",
+                    contentDescription = stringResource(if (track.isFavorite) R.string.music_remove_favorite_desc else R.string.music_add_favorite_desc),
                     tint = if (track.isFavorite) MusicPalette.RedAccent else MusicPalette.TextSecondary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -452,7 +455,7 @@ fun MusicTrackRow(
         ) {
             Icon(
                 imageVector = Icons.Default.MoreVert,
-                contentDescription = "Track Options",
+                contentDescription = stringResource(R.string.music_track_options_desc),
                 tint = MusicPalette.TextSecondary,
                 modifier = Modifier.size(20.dp)
             )
@@ -525,27 +528,27 @@ fun MusicTrackMenuSheet(
             HorizontalDivider(color = MusicPalette.BorderSubtle)
             Spacer(modifier = Modifier.height(8.dp))
 
-            SheetActionRow(Icons.Default.PlayArrow, "Play Now", iconTint = MusicPalette.RedAccent) {
+            SheetActionRow(Icons.Default.PlayArrow, stringResource(R.string.music_play_now), iconTint = MusicPalette.RedAccent) {
                 onPlayNow()
                 onDismiss()
             }
-            SheetActionRow(Icons.Default.QueuePlayNext, "Play Next") {
+            SheetActionRow(Icons.Default.QueuePlayNext, stringResource(R.string.music_play_next)) {
                 onPlayNext()
                 onDismiss()
             }
-            SheetActionRow(Icons.AutoMirrored.Filled.QueueMusic, "Add to Queue") {
+            SheetActionRow(Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.music_add_to_queue)) {
                 onAddToQueue()
                 onDismiss()
             }
             SheetActionRow(
                 icon = if (track.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                label = if (track.isFavorite) "Remove from Favorites" else "Add to Favorites",
+                label = stringResource(if (track.isFavorite) R.string.music_remove_from_favorites else R.string.music_add_to_favorites),
                 iconTint = MusicPalette.RedAccent
             ) {
                 onToggleFavorite()
                 onDismiss()
             }
-            SheetActionRow(Icons.AutoMirrored.Filled.PlaylistAdd, "Add to Playlist") {
+            SheetActionRow(Icons.AutoMirrored.Filled.PlaylistAdd, stringResource(R.string.music_add_to_playlist)) {
                 onDismiss()
                 onAddToPlaylist()
             }
@@ -555,14 +558,14 @@ fun MusicTrackMenuSheet(
                     onDismiss()
                 }
             }
-            SheetActionRow(Icons.Default.Share, "Share Audio File") {
+            SheetActionRow(Icons.Default.Share, stringResource(R.string.music_share_audio_file)) {
                 onShare()
                 onDismiss()
             }
             onRename?.let { renameAction ->
                 SheetActionRow(
                     icon = Icons.Default.DriveFileRenameOutline,
-                    label = "Rename",
+                    label = stringResource(R.string.file_action_rename),
                     testTag = "music_menu_rename"
                 ) {
                     onDismiss()
@@ -572,7 +575,7 @@ fun MusicTrackMenuSheet(
             onMove?.let { moveAction ->
                 SheetActionRow(
                     icon = Icons.AutoMirrored.Filled.DriveFileMove,
-                    label = "Move",
+                    label = stringResource(R.string.file_action_move),
                     testTag = "music_menu_move"
                 ) {
                     onDismiss()
@@ -582,7 +585,7 @@ fun MusicTrackMenuSheet(
             onCopy?.let { copyAction ->
                 SheetActionRow(
                     icon = Icons.Default.ContentCopy,
-                    label = "Copy",
+                    label = stringResource(R.string.files_action_copy),
                     testTag = "music_menu_copy"
                 ) {
                     onDismiss()
@@ -592,7 +595,7 @@ fun MusicTrackMenuSheet(
             onDelete?.let { deleteAction ->
                 SheetActionRow(
                     icon = Icons.Default.Delete,
-                    label = "Delete",
+                    label = stringResource(R.string.action_delete),
                     iconTint = MaterialTheme.colorScheme.error,
                     labelColor = MaterialTheme.colorScheme.error,
                     testTag = "music_menu_delete"
@@ -601,7 +604,7 @@ fun MusicTrackMenuSheet(
                     deleteAction()
                 }
             }
-            SheetActionRow(Icons.Default.Info, "Track Details") {
+            SheetActionRow(Icons.Default.Info, stringResource(R.string.music_track_details)) {
                 onDismiss()
                 onShowInfo()
             }
@@ -649,7 +652,7 @@ fun MusicAddToPlaylistDialog(
         containerColor = MusicPalette.SurfaceOpaque,
         titleContentColor = MusicPalette.TextPrimary,
         textContentColor = MusicPalette.TextPrimary,
-        title = { Text("Add to Playlist", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.music_add_to_playlist), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
@@ -681,10 +684,17 @@ fun MusicAddToPlaylistDialog(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(pl.name, color = MusicPalette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("${pl.trackPaths.size} tracks", color = MusicPalette.TextSecondary, fontSize = 12.sp)
+                                    Text(
+                                        text = stringResource(
+                                            if (pl.trackPaths.size == 1) R.string.music_track_count_one else R.string.music_track_count_many,
+                                            pl.trackPaths.size
+                                        ),
+                                        color = MusicPalette.TextSecondary,
+                                        fontSize = 12.sp
+                                    )
                                 }
                                 if (alreadyIn) {
-                                    Icon(Icons.Default.Check, contentDescription = "Added", tint = MusicPalette.RedAccent, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Check, contentDescription = stringResource(R.string.music_added_badge), tint = MusicPalette.RedAccent, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -695,7 +705,7 @@ fun MusicAddToPlaylistDialog(
                     OutlinedTextField(
                         value = newName,
                         onValueChange = { newName = it },
-                        label = { Text("Playlist Name", fontSize = 12.sp) },
+                        label = { Text(stringResource(R.string.music_playlist_name_label), fontSize = 12.sp) },
                         textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
@@ -723,7 +733,7 @@ fun MusicAddToPlaylistDialog(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, tint = MusicPalette.RedAccent, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("New Playlist", color = MusicPalette.TextPrimary, fontSize = 13.sp)
+                        Text(stringResource(R.string.music_new_playlist), color = MusicPalette.TextPrimary, fontSize = 13.sp)
                     }
                 }
             }
@@ -745,13 +755,13 @@ fun MusicAddToPlaylistDialog(
                     ),
                     modifier = Modifier.height(36.dp)
                 ) {
-                    Text("Add", fontSize = 13.sp)
+                    Text(stringResource(R.string.action_add), fontSize = 13.sp)
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = MusicPalette.TextSecondary, fontSize = 13.sp)
+                Text(stringResource(R.string.action_close), color = MusicPalette.TextSecondary, fontSize = 13.sp)
             }
         }
     )
@@ -767,24 +777,24 @@ fun MusicTrackInfoDialog(
         containerColor = MusicPalette.SurfaceOpaque,
         titleContentColor = MusicPalette.TextPrimary,
         textContentColor = MusicPalette.TextSecondary,
-        title = { Text("Track Info", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.music_track_info_title), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                InfoPairRow("Title", track.title)
-                InfoPairRow("Artist", track.artist)
-                InfoPairRow("Album", track.album)
-                InfoPairRow("Duration", formatMusicDuration(track.durationMs))
-                InfoPairRow("Format", track.mimeType)
+                InfoPairRow(stringResource(R.string.music_info_title_label), track.title)
+                InfoPairRow(stringResource(R.string.music_info_artist_label), track.artist)
+                InfoPairRow(stringResource(R.string.music_info_album_label), track.album)
+                InfoPairRow(stringResource(R.string.music_info_duration_label), formatMusicDuration(track.durationMs))
+                InfoPairRow(stringResource(R.string.music_info_format_label), track.mimeType)
                 if (track.bitrateBps > 0L) {
-                    InfoPairRow("Bitrate", "${track.bitrateBps / 1000} kbps")
+                    InfoPairRow(stringResource(R.string.music_info_bitrate_label), stringResource(R.string.music_bitrate_kbps_fmt, track.bitrateBps / 1000))
                 }
-                InfoPairRow("Size", StorageDevice.formatBytes(track.sizeBytes))
-                InfoPairRow("Folder", track.folderPath)
+                InfoPairRow(stringResource(R.string.music_info_size_label), StorageDevice.formatBytes(track.sizeBytes))
+                InfoPairRow(stringResource(R.string.music_info_folder_label), track.folderPath)
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("OK", color = MusicPalette.RedAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.action_ok), color = MusicPalette.RedAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
     )

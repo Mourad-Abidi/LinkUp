@@ -81,12 +81,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.EmptyFolderItem
 import com.example.data.model.FileCategory
 import com.example.data.model.FileItem
@@ -104,11 +107,12 @@ import com.example.ui.search.UnifiedSearchTypeFilter
 import com.example.ui.theme.DarkElectricBlue
 import com.example.ui.theme.DarkPrimaryBackground
 import com.example.ui.theme.LightPrimaryBlue
+import com.example.util.LocalAppPreferences
+import com.example.util.LocaleHelper
 import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 // =============================================================================
 // 1. LARGE FILES DISCOVERY PAGE
@@ -133,6 +137,7 @@ fun LargeFilesDiscoveryPage(
 ) {
     BackHandler(onBack = onBack)
 
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val accent = if (isDark) DarkElectricBlue else LightPrimaryBlue
@@ -153,7 +158,7 @@ fun LargeFilesDiscoveryPage(
         try {
             rawFiles = onLoadLargeFiles(minSizeMb.toLong() * 1024L * 1024L)
         } catch (t: Throwable) {
-            errorMessage = t.localizedMessage ?: "Failed to scan large files"
+            errorMessage = t.localizedMessage ?: context.getString(R.string.discovery_failed_large_files)
         } finally {
             isLoading = false
         }
@@ -178,17 +183,18 @@ fun LargeFilesDiscoveryPage(
     val totalBytes = remember(displayedFiles) { displayedFiles.sumOf { it.sizeBytes } }
 
     ToolPageLayout(
-        title = "Large Files",
-        subtitle = "${displayedFiles.size} files (${StorageDevice.formatBytes(totalBytes)})",
+        title = stringResource(R.string.explore_large_files_title),
+        subtitle = stringResource(R.string.discovery_files_size_sub, displayedFiles.size, StorageDevice.formatBytes(totalBytes)),
         icon = Icons.Default.Storage,
         iconBg = Color(0xFFF59E0B),
         onBack = onBack,
+        pageTagKey = "Large Files",
         actions = {
             IconButton(
                 onClick = { reloadNonce++ },
                 modifier = Modifier.testTag("large_files_refresh_button")
             ) {
-                Icon(Icons.Default.Refresh, contentDescription = "Refresh Large Files")
+                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.discovery_refresh_large))
             }
         },
         modifier = modifier.testTag("discovery_large_files_page")
@@ -206,10 +212,10 @@ fun LargeFilesDiscoveryPage(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Min:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.discovery_min_label), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 listOf(1, 10, 50, 100).forEach { mb ->
                     GlassmorphicLabel(
-                        text = if (mb == 1) "All (>=1MB)" else ">${mb}MB",
+                        text = if (mb == 1) stringResource(R.string.discovery_all_gte_1mb) else stringResource(R.string.cleaner_size_gt_mb, mb),
                         isSelected = minSizeMb == mb,
                         accentColor = accent,
                         shape = RoundedCornerShape(8.dp),
@@ -232,10 +238,10 @@ fun LargeFilesDiscoveryPage(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Sort:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.discovery_sort_label), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LargeFilesSortOption.entries.forEach { option ->
                     GlassmorphicLabel(
-                        text = option.label,
+                        text = stringResource(option.labelRes),
                         isSelected = sortOption == option,
                         accentColor = Color(0xFFF59E0B),
                         shape = RoundedCornerShape(8.dp),
@@ -265,7 +271,7 @@ fun LargeFilesDiscoveryPage(
             )
 
             when {
-                isLoading -> DiscoveryLoadingView("Scanning storage for large files...", accent)
+                isLoading -> DiscoveryLoadingView(stringResource(R.string.discovery_scanning_large), accent)
                 errorMessage != null -> DiscoveryErrorView(errorMessage!!) { reloadNonce++ }
                 displayedFiles.isEmpty() -> {
                     if (rawFiles.isNotEmpty() && (externalSearchQuery.isNotBlank() || externalTypeFilter != UnifiedSearchTypeFilter.ALL)) {
@@ -278,8 +284,8 @@ fun LargeFilesDiscoveryPage(
                     } else {
                         DiscoveryEmptyView(
                             icon = Icons.Default.CheckCircle,
-                            title = "No large files found",
-                            message = "No files larger than ${minSizeMb} MB were found on accessible storage.",
+                            title = stringResource(R.string.discovery_no_large_found),
+                            message = stringResource(R.string.discovery_no_large_msg, minSizeMb),
                             iconTint = Color(0xFF10B981)
                         )
                     }
@@ -295,13 +301,18 @@ fun LargeFilesDiscoveryPage(
                     ) {
                         items(displayedFiles, key = { it.path }) { file ->
                             val isSelected = file.id in selectedIds
+                            val catLabel = stringResource(file.category.displayNameRes)
                             DiscoveryFileRowCard(
                                 file = file,
                                 isSelected = isSelected,
                                 accent = accent,
                                 isDark = isDark,
                                 primaryBadgeText = file.formattedSize,
-                                secondaryMetaText = "${file.category.displayName}${if (file.extension.isNotBlank()) " • ${file.extension.uppercase()}" else ""}",
+                                secondaryMetaText = if (file.extension.isNotBlank()) {
+                                    stringResource(R.string.discovery_type_ext_fmt, catLabel, file.extension.uppercase())
+                                } else {
+                                    catLabel
+                                },
                                 locationText = file.parentDirectory.ifBlank { file.path },
                                 onToggleSelect = {
                                     if (isSelected) selectedIds.remove(file.id) else selectedIds.add(file.id)
@@ -332,7 +343,7 @@ fun LargeFilesDiscoveryPage(
             ?: quickFolders.firstOrNull()?.second
             ?: File("/")
         FolderPickerDialog(
-            title = "Move ${targets.size} File(s)",
+            title = stringResource(R.string.discovery_move_n_files_title, targets.size),
             initialDir = initial,
             quickFolders = quickFolders,
             listSubdirectories = listSubdirectories,
@@ -353,9 +364,9 @@ fun LargeFilesDiscoveryPage(
 
     deleteTargets?.let { targets ->
         DiscoveryDeleteConfirmDialog(
-            title = "Move ${targets.size} Large File(s) to Trash?",
-            message = "Selected files (${StorageDevice.formatBytes(targets.sumOf { it.sizeBytes })}) will be moved to Trash.",
-            confirmLabel = "Move to Trash",
+            title = stringResource(R.string.discovery_move_n_large_trash_title, targets.size),
+            message = stringResource(R.string.discovery_move_n_trash_msg, StorageDevice.formatBytes(targets.sumOf { it.sizeBytes })),
+            confirmLabel = stringResource(R.string.files_move_to_trash),
             onConfirm = {
                 onDeleteFiles(targets)
                 val deletedPaths = targets.map { it.path }.toSet()
@@ -388,6 +399,7 @@ fun DuplicateFilesDiscoveryPage(
 ) {
     BackHandler(onBack = onBack)
 
+    val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val accent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
@@ -404,7 +416,7 @@ fun DuplicateFilesDiscoveryPage(
         try {
             groups = onScanDuplicates()
         } catch (t: Throwable) {
-            errorMessage = t.localizedMessage ?: "Failed to compare file contents"
+            errorMessage = t.localizedMessage ?: context.getString(R.string.discovery_failed_duplicates)
         } finally {
             isScanning = false
         }
@@ -431,11 +443,12 @@ fun DuplicateFilesDiscoveryPage(
     }
 
     ToolPageLayout(
-        title = "Duplicate Files",
-        subtitle = "${filteredGroups.size} SHA-256 content groups (${StorageDevice.formatBytes(reclaimableBytes)} duplicate)",
+        title = stringResource(R.string.explore_duplicate_files_title),
+        subtitle = stringResource(R.string.discovery_dup_sub, filteredGroups.size, StorageDevice.formatBytes(reclaimableBytes)),
         icon = Icons.Default.ContentCopy,
         iconBg = Color(0xFF06B6D4),
         onBack = onBack,
+        pageTagKey = "Duplicate Files",
         actions = {
             IconButton(
                 onClick = {
@@ -444,7 +457,7 @@ fun DuplicateFilesDiscoveryPage(
                 },
                 modifier = Modifier.testTag("duplicates_refresh_button")
             ) {
-                Icon(Icons.Default.Refresh, contentDescription = "Rescan Duplicates")
+                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.discovery_rescan_duplicates))
             }
         },
         modifier = modifier.testTag("discovery_duplicate_files_page")
@@ -465,7 +478,7 @@ fun DuplicateFilesDiscoveryPage(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Exact SHA-256 byte match • Select copies to remove",
+                    text = stringResource(R.string.discovery_exact_sha_banner),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -473,7 +486,7 @@ fun DuplicateFilesDiscoveryPage(
                 )
                 if (filteredGroups.isNotEmpty()) {
                     GlassmorphicLabel(
-                        text = "Select Extras",
+                        text = stringResource(R.string.discovery_select_extras),
                         accentColor = Color(0xFF10B981),
                         shape = RoundedCornerShape(8.dp),
                         fontSize = 10.sp,
@@ -499,19 +512,19 @@ fun DuplicateFilesDiscoveryPage(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${selectedFiles.size} selected (${StorageDevice.formatBytes(selectedFiles.sumOf { it.sizeBytes })})",
+                        text = stringResource(R.string.discovery_selected_bytes_fmt, selectedFiles.size, StorageDevice.formatBytes(selectedFiles.sumOf { it.sizeBytes })),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = accent
                     )
                     TextButton(onClick = { selectedCopyPaths.clear() }) {
-                        Text("Clear Selection", fontSize = 11.sp)
+                        Text(stringResource(R.string.discovery_clear_selection), fontSize = 11.sp)
                     }
                 }
             }
 
             when {
-                isScanning -> DiscoveryLoadingView("Comparing file content hashes (SHA-256)...", accent)
+                isScanning -> DiscoveryLoadingView(stringResource(R.string.discovery_comparing_hashes), accent)
                 errorMessage != null -> DiscoveryErrorView(errorMessage!!) { scanNonce++ }
                 filteredGroups.isEmpty() -> {
                     if (groups.isNotEmpty() && (externalSearchQuery.isNotBlank() || externalTypeFilter != UnifiedSearchTypeFilter.ALL)) {
@@ -524,8 +537,8 @@ fun DuplicateFilesDiscoveryPage(
                     } else {
                         DiscoveryEmptyView(
                             icon = Icons.Default.CheckCircle,
-                            title = "No duplicate files found",
-                            message = "All scanned files have unique file content.",
+                            title = stringResource(R.string.discovery_no_duplicates_found),
+                            message = stringResource(R.string.discovery_no_duplicates_msg),
                             iconTint = Color(0xFF10B981)
                         )
                     }
@@ -563,13 +576,13 @@ fun DuplicateFilesDiscoveryPage(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "${group.files.size} identical files • ${StorageDevice.formatBytes(group.fileSizeBytes)} each",
+                                            text = stringResource(R.string.discovery_identical_files_fmt, group.files.size, StorageDevice.formatBytes(group.fileSizeBytes)),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = accent
                                         )
                                         Text(
-                                            text = "SHA ${group.sha256Hash.take(8)}…",
+                                            text = stringResource(R.string.discovery_sha_short_fmt, group.sha256Hash.take(8)),
                                             fontSize = 10.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -618,7 +631,7 @@ fun DuplicateFilesDiscoveryPage(
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                                 Text(
-                                                    text = if (isChecked) "Marked to delete" else "Keep",
+                                                    text = if (isChecked) stringResource(R.string.discovery_marked_to_delete) else stringResource(R.string.discovery_keep_badge),
                                                     fontSize = 9.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = if (isChecked) Color(0xFFEF4444) else Color(0xFF10B981)
@@ -630,7 +643,7 @@ fun DuplicateFilesDiscoveryPage(
                                             ) {
                                                 Icon(
                                                     Icons.Default.OpenInNew,
-                                                    contentDescription = "Open ${copy.name}",
+                                                    contentDescription = stringResource(R.string.discovery_open_name_desc, copy.name),
                                                     tint = accent,
                                                     modifier = Modifier.size(18.dp)
                                                 )
@@ -641,7 +654,7 @@ fun DuplicateFilesDiscoveryPage(
                                             ) {
                                                 Icon(
                                                     Icons.Default.Share,
-                                                    contentDescription = "Share ${copy.name}",
+                                                    contentDescription = stringResource(R.string.discovery_share_name_desc, copy.name),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     modifier = Modifier.size(18.dp)
                                                 )
@@ -668,7 +681,7 @@ fun DuplicateFilesDiscoveryPage(
                     Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(19.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Delete ${selectedFiles.size} Selected (${StorageDevice.formatBytes(selectedFiles.sumOf { it.sizeBytes })})",
+                        text = stringResource(R.string.discovery_delete_n_selected_fmt, selectedFiles.size, StorageDevice.formatBytes(selectedFiles.sumOf { it.sizeBytes })),
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp
                     )
@@ -679,9 +692,9 @@ fun DuplicateFilesDiscoveryPage(
 
     if (showDeleteConfirm) {
         DiscoveryDeleteConfirmDialog(
-            title = "Delete ${selectedFiles.size} Selected Copy(s)?",
-            message = "The selected duplicate copies (${StorageDevice.formatBytes(selectedFiles.sumOf { it.sizeBytes })}) will be moved to Trash. Unselected copies remain untouched.",
-            confirmLabel = "Move to Trash",
+            title = stringResource(R.string.discovery_delete_copies_title, selectedFiles.size),
+            message = stringResource(R.string.discovery_delete_copies_msg, StorageDevice.formatBytes(selectedFiles.sumOf { it.sizeBytes })),
+            confirmLabel = stringResource(R.string.files_move_to_trash),
             onConfirm = {
                 val removed = selectedFiles.map { it.path }.toSet()
                 onDeleteFiles(selectedFiles)
@@ -715,6 +728,7 @@ fun EmptyFoldersDiscoveryPage(
 ) {
     BackHandler(onBack = onBack)
 
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val accent = if (isDark) DarkElectricBlue else LightPrimaryBlue
@@ -732,7 +746,7 @@ fun EmptyFoldersDiscoveryPage(
         try {
             rawFolders = onLoadEmptyFolders()
         } catch (t: Throwable) {
-            errorMessage = t.localizedMessage ?: "Failed to scan folders"
+            errorMessage = t.localizedMessage ?: context.getString(R.string.discovery_failed_empty_folders)
         } finally {
             isLoading = false
         }
@@ -750,17 +764,18 @@ fun EmptyFoldersDiscoveryPage(
     }
 
     ToolPageLayout(
-        title = "Empty Folders",
-        subtitle = "${displayedFolders.size} verified empty directories",
+        title = stringResource(R.string.explore_empty_folders_title),
+        subtitle = stringResource(R.string.discovery_empty_folders_sub, displayedFolders.size),
         icon = Icons.Default.FolderOff,
         iconBg = Color(0xFF8B5CF6),
         onBack = onBack,
+        pageTagKey = "Empty Folders",
         actions = {
             IconButton(
                 onClick = { reloadNonce++ },
                 modifier = Modifier.testTag("empty_folders_refresh_button")
             ) {
-                Icon(Icons.Default.Refresh, contentDescription = "Refresh Empty Folders")
+                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.discovery_refresh_empty_folders))
             }
         },
         modifier = modifier.testTag("discovery_empty_folders_page")
@@ -787,7 +802,7 @@ fun EmptyFoldersDiscoveryPage(
             )
 
             when {
-                isLoading -> DiscoveryLoadingView("Checking directories for empty folders...", accent)
+                isLoading -> DiscoveryLoadingView(stringResource(R.string.discovery_checking_empty_folders), accent)
                 errorMessage != null -> DiscoveryErrorView(errorMessage!!) { reloadNonce++ }
                 displayedFolders.isEmpty() -> {
                     if (rawFolders.isNotEmpty() && externalSearchQuery.isNotBlank()) {
@@ -800,8 +815,8 @@ fun EmptyFoldersDiscoveryPage(
                     } else {
                         DiscoveryEmptyView(
                             icon = Icons.Default.CheckCircle,
-                            title = "No empty folders found",
-                            message = "Folders containing hidden or nested files are never treated as empty.",
+                            title = stringResource(R.string.discovery_no_empty_folders),
+                            message = stringResource(R.string.discovery_no_empty_folders_msg),
                             iconTint = Color(0xFF10B981)
                         )
                     }
@@ -888,7 +903,7 @@ fun EmptyFoldersDiscoveryPage(
                                     ) {
                                         Icon(
                                             Icons.Default.FolderOpen,
-                                            contentDescription = "Open ${folder.name}",
+                                            contentDescription = stringResource(R.string.discovery_open_name_desc, folder.name),
                                             tint = accent,
                                             modifier = Modifier.size(19.dp)
                                         )
@@ -901,7 +916,7 @@ fun EmptyFoldersDiscoveryPage(
                                     ) {
                                         Icon(
                                             Icons.Default.Delete,
-                                            contentDescription = "Delete ${folder.name}",
+                                            contentDescription = stringResource(R.string.discovery_delete_name_desc, folder.name),
                                             tint = Color(0xFFEF4444),
                                             modifier = Modifier.size(19.dp)
                                         )
@@ -925,7 +940,7 @@ fun EmptyFoldersDiscoveryPage(
                 ) {
                     Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(19.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Delete ${selectedFolders.size} Empty Folder(s)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(stringResource(R.string.discovery_delete_n_empty_btn, selectedFolders.size), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
         }
@@ -933,9 +948,9 @@ fun EmptyFoldersDiscoveryPage(
 
     deleteTargets?.let { targets ->
         DiscoveryDeleteConfirmDialog(
-            title = "Delete ${targets.size} Empty Folder(s)?",
-            message = "Each folder will be re-verified to be completely empty (no hidden or nested files) before deletion.",
-            confirmLabel = "Delete Empty",
+            title = stringResource(R.string.discovery_delete_n_empty_title, targets.size),
+            message = stringResource(R.string.discovery_delete_n_empty_msg),
+            confirmLabel = stringResource(R.string.discovery_delete_empty_confirm),
             onConfirm = {
                 scope.launch {
                     val count = onDeleteFolders(targets)
@@ -976,6 +991,7 @@ fun OldDownloadsDiscoveryPage(
 ) {
     BackHandler(onBack = onBack)
 
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val accent = if (isDark) DarkElectricBlue else LightPrimaryBlue
@@ -996,7 +1012,7 @@ fun OldDownloadsDiscoveryPage(
         try {
             rawFiles = onLoadOldDownloads()
         } catch (t: Throwable) {
-            errorMessage = t.localizedMessage ?: "Failed to load downloads"
+            errorMessage = t.localizedMessage ?: context.getString(R.string.discovery_failed_downloads)
         } finally {
             isLoading = false
         }
@@ -1024,17 +1040,18 @@ fun OldDownloadsDiscoveryPage(
     }
 
     ToolPageLayout(
-        title = "Old Downloads",
-        subtitle = "${displayedFiles.size} downloaded files",
+        title = stringResource(R.string.explore_old_downloads_title),
+        subtitle = stringResource(R.string.discovery_downloads_sub, displayedFiles.size),
         icon = Icons.Default.Download,
         iconBg = Color(0xFF14B8A6),
         onBack = onBack,
+        pageTagKey = "Old Downloads",
         actions = {
             IconButton(
                 onClick = { reloadNonce++ },
                 modifier = Modifier.testTag("old_downloads_refresh_button")
             ) {
-                Icon(Icons.Default.Refresh, contentDescription = "Refresh Old Downloads")
+                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.discovery_refresh_old_downloads))
             }
         },
         modifier = modifier.testTag("discovery_old_downloads_page")
@@ -1052,8 +1069,13 @@ fun OldDownloadsDiscoveryPage(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Age:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                listOf(0 to "All", 7 to "7+ days", 30 to "30+ days", 90 to "90+ days").forEach { (days, label) ->
+                Text(stringResource(R.string.discovery_age_label), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                listOf(0, 7, 30, 90).forEach { days ->
+                    val label = if (days == 0) {
+                        stringResource(R.string.search_filter_all)
+                    } else {
+                        stringResource(R.string.discovery_age_days_plus, days)
+                    }
                     GlassmorphicLabel(
                         text = label,
                         isSelected = minAgeDays == days,
@@ -1078,10 +1100,10 @@ fun OldDownloadsDiscoveryPage(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Sort:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.discovery_sort_label), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OldDownloadsSortOption.entries.forEach { opt ->
                     GlassmorphicLabel(
-                        text = opt.label,
+                        text = stringResource(opt.labelRes),
                         isSelected = sortOption == opt,
                         accentColor = accent,
                         shape = RoundedCornerShape(8.dp),
@@ -1111,7 +1133,7 @@ fun OldDownloadsDiscoveryPage(
             )
 
             when {
-                isLoading -> DiscoveryLoadingView("Scanning download folders...", accent)
+                isLoading -> DiscoveryLoadingView(stringResource(R.string.discovery_scanning_downloads), accent)
                 errorMessage != null -> DiscoveryErrorView(errorMessage!!) { reloadNonce++ }
                 displayedFiles.isEmpty() -> {
                     if (rawFiles.isNotEmpty() && (externalSearchQuery.isNotBlank() || externalTypeFilter != UnifiedSearchTypeFilter.ALL)) {
@@ -1124,8 +1146,12 @@ fun OldDownloadsDiscoveryPage(
                     } else {
                         DiscoveryEmptyView(
                             icon = Icons.Default.Download,
-                            title = "No matching downloads",
-                            message = if (minAgeDays > 0) "No downloaded files older than $minAgeDays days." else "No files found in Downloads folders.",
+                            title = stringResource(R.string.discovery_no_matching_downloads),
+                            message = if (minAgeDays > 0) {
+                                stringResource(R.string.discovery_no_downloads_older, minAgeDays)
+                            } else {
+                                stringResource(R.string.discovery_no_downloads_folder)
+                            },
                             iconTint = Color(0xFF14B8A6)
                         )
                     }
@@ -1147,7 +1173,7 @@ fun OldDownloadsDiscoveryPage(
                                 accent = accent,
                                 isDark = isDark,
                                 primaryBadgeText = formatFileAge(file.modifiedTime),
-                                secondaryMetaText = "${file.formattedSize} • ${file.category.displayName}",
+                                secondaryMetaText = stringResource(R.string.discovery_type_ext_fmt, file.formattedSize, stringResource(file.category.displayNameRes)),
                                 locationText = file.parentDirectory.ifBlank { file.path },
                                 onToggleSelect = {
                                     if (isSelected) selectedIds.remove(file.id) else selectedIds.add(file.id)
@@ -1178,7 +1204,7 @@ fun OldDownloadsDiscoveryPage(
             ?: quickFolders.firstOrNull()?.second
             ?: File("/")
         FolderPickerDialog(
-            title = "Move ${targets.size} Download(s)",
+            title = stringResource(R.string.discovery_move_n_downloads_title, targets.size),
             initialDir = initial,
             quickFolders = quickFolders,
             listSubdirectories = listSubdirectories,
@@ -1199,9 +1225,9 @@ fun OldDownloadsDiscoveryPage(
 
     deleteTargets?.let { targets ->
         DiscoveryDeleteConfirmDialog(
-            title = "Move ${targets.size} Download(s) to Trash?",
-            message = "Selected files (${StorageDevice.formatBytes(targets.sumOf { it.sizeBytes })}) will be moved to Trash.",
-            confirmLabel = "Move to Trash",
+            title = stringResource(R.string.discovery_move_n_downloads_trash_title, targets.size),
+            message = stringResource(R.string.discovery_move_n_trash_msg, StorageDevice.formatBytes(targets.sumOf { it.sizeBytes })),
+            confirmLabel = stringResource(R.string.files_move_to_trash),
             onConfirm = {
                 onDeleteFiles(targets)
                 val deleted = targets.map { it.path }.toSet()
@@ -1238,6 +1264,7 @@ fun RecentlyModifiedDiscoveryPage(
 ) {
     BackHandler(onBack = onBack)
 
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val accent = if (isDark) DarkElectricBlue else LightPrimaryBlue
@@ -1257,7 +1284,7 @@ fun RecentlyModifiedDiscoveryPage(
         try {
             rawFiles = onLoadRecentlyModified()
         } catch (t: Throwable) {
-            errorMessage = t.localizedMessage ?: "Failed to load recently modified files"
+            errorMessage = t.localizedMessage ?: context.getString(R.string.discovery_failed_recent_modified)
         } finally {
             isLoading = false
         }
@@ -1278,17 +1305,18 @@ fun RecentlyModifiedDiscoveryPage(
     }
 
     ToolPageLayout(
-        title = "Recently Modified",
-        subtitle = "${displayedFiles.size} recent files across device",
+        title = stringResource(R.string.explore_recently_modified_title),
+        subtitle = stringResource(R.string.discovery_recent_sub, displayedFiles.size),
         icon = Icons.Default.Update,
         iconBg = Color(0xFF3B82F6),
         onBack = onBack,
+        pageTagKey = "Recently Modified",
         actions = {
             IconButton(
                 onClick = { reloadNonce++ },
                 modifier = Modifier.testTag("recently_modified_refresh_button")
             ) {
-                Icon(Icons.Default.Refresh, contentDescription = "Refresh Recently Modified")
+                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.discovery_refresh_recent))
             }
         },
         modifier = modifier.testTag("discovery_recently_modified_page")
@@ -1303,10 +1331,10 @@ fun RecentlyModifiedDiscoveryPage(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Sort:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.discovery_sort_label), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 RecentlyModifiedSortOption.entries.forEach { opt ->
                     GlassmorphicLabel(
-                        text = opt.label,
+                        text = stringResource(opt.labelRes),
                         isSelected = sortOption == opt,
                         accentColor = accent,
                         shape = RoundedCornerShape(8.dp),
@@ -1336,7 +1364,7 @@ fun RecentlyModifiedDiscoveryPage(
             )
 
             when {
-                isLoading -> DiscoveryLoadingView("Loading recently modified files...", accent)
+                isLoading -> DiscoveryLoadingView(stringResource(R.string.discovery_loading_recent), accent)
                 errorMessage != null -> DiscoveryErrorView(errorMessage!!) { reloadNonce++ }
                 displayedFiles.isEmpty() -> {
                     if (rawFiles.isNotEmpty() && (externalSearchQuery.isNotBlank() || externalTypeFilter != UnifiedSearchTypeFilter.ALL)) {
@@ -1349,8 +1377,8 @@ fun RecentlyModifiedDiscoveryPage(
                     } else {
                         DiscoveryEmptyView(
                             icon = Icons.Default.AccessTime,
-                            title = "No recently modified files",
-                            message = "Indexed files from your storage will appear here ordered by modification date.",
+                            title = stringResource(R.string.discovery_no_recent_title),
+                            message = stringResource(R.string.discovery_no_recent_msg),
                             iconTint = accent
                         )
                     }
@@ -1372,7 +1400,7 @@ fun RecentlyModifiedDiscoveryPage(
                                 accent = accent,
                                 isDark = isDark,
                                 primaryBadgeText = formatModifiedDate(file.modifiedTime),
-                                secondaryMetaText = "${file.category.displayName} • ${file.formattedSize}",
+                                secondaryMetaText = stringResource(R.string.discovery_type_ext_fmt, stringResource(file.category.displayNameRes), file.formattedSize),
                                 locationText = file.parentDirectory.ifBlank { file.path },
                                 onToggleSelect = {
                                     if (isSelected) selectedIds.remove(file.id) else selectedIds.add(file.id)
@@ -1403,7 +1431,7 @@ fun RecentlyModifiedDiscoveryPage(
             ?: quickFolders.firstOrNull()?.second
             ?: File("/")
         FolderPickerDialog(
-            title = "Move ${targets.size} File(s)",
+            title = stringResource(R.string.discovery_move_n_files_title, targets.size),
             initialDir = initial,
             quickFolders = quickFolders,
             listSubdirectories = listSubdirectories,
@@ -1424,9 +1452,9 @@ fun RecentlyModifiedDiscoveryPage(
 
     deleteTargets?.let { targets ->
         DiscoveryDeleteConfirmDialog(
-            title = "Move ${targets.size} File(s) to Trash?",
-            message = "Selected files (${StorageDevice.formatBytes(targets.sumOf { it.sizeBytes })}) will be moved to Trash.",
-            confirmLabel = "Move to Trash",
+            title = stringResource(R.string.discovery_move_n_trash_title, targets.size),
+            message = stringResource(R.string.discovery_move_n_trash_msg, StorageDevice.formatBytes(targets.sumOf { it.sizeBytes })),
+            confirmLabel = stringResource(R.string.files_move_to_trash),
             onConfirm = {
                 onDeleteFiles(targets)
                 val deleted = targets.map { it.path }.toSet()
@@ -1550,7 +1578,7 @@ private fun DiscoveryFileRowCard(
                     ) {
                         Icon(
                             Icons.Default.MoreVert,
-                            contentDescription = "Actions for ${file.name}",
+                            contentDescription = stringResource(R.string.discovery_actions_for_desc, file.name),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1560,7 +1588,7 @@ private fun DiscoveryFileRowCard(
                         onDismissRequest = { menuExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Open") },
+                            text = { Text(stringResource(R.string.documents_menu_open)) },
                             leadingIcon = { Icon(Icons.Default.OpenInNew, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -1568,7 +1596,7 @@ private fun DiscoveryFileRowCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Share") },
+                            text = { Text(stringResource(R.string.documents_menu_share)) },
                             leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -1576,7 +1604,7 @@ private fun DiscoveryFileRowCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Move") },
+                            text = { Text(stringResource(R.string.documents_menu_move)) },
                             leadingIcon = { Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
@@ -1584,7 +1612,7 @@ private fun DiscoveryFileRowCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Delete", color = Color(0xFFEF4444)) },
+                            text = { Text(stringResource(R.string.documents_menu_delete), color = Color(0xFFEF4444)) },
                             leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFEF4444)) },
                             onClick = {
                                 menuExpanded = false
@@ -1614,7 +1642,7 @@ private fun DiscoverySelectionHeader(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "$selectedCount of $totalCount selected",
+                text = stringResource(R.string.cleaner_selected_of_fmt, selectedCount, totalCount),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -1641,7 +1669,7 @@ private fun DiscoverySelectionHeader(
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = if (selectedCount == totalCount) "Deselect All" else "Select All",
+                    text = if (selectedCount == totalCount) stringResource(R.string.cleaner_deselect_all) else stringResource(R.string.favorites_select_all),
                     fontSize = 11.sp
                 )
             }
@@ -1674,7 +1702,7 @@ private fun DiscoveryBatchActionBar(
             ) {
                 Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Share", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.documents_menu_share), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
                 onClick = onMove,
@@ -1685,7 +1713,7 @@ private fun DiscoveryBatchActionBar(
             ) {
                 Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Move", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.documents_menu_move), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             Button(
                 onClick = onDelete,
@@ -1697,7 +1725,7 @@ private fun DiscoveryBatchActionBar(
             ) {
                 Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Delete ($selectedCount)", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(stringResource(R.string.discovery_delete_count_btn, selectedCount), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
     }
@@ -1723,14 +1751,14 @@ private fun DiscoveryPermissionBanner(onRequestPermission: () -> Unit) {
                 Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Storage permission is limited. Grant access to scan all folders.",
+                    text = stringResource(R.string.discovery_perm_limited),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
             TextButton(onClick = onRequestPermission) {
-                Text("Grant", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(stringResource(R.string.action_grant), fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
         }
     }
@@ -1773,7 +1801,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.DiscoveryErrorView(
             Text(text = message, fontSize = 13.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface)
             Spacer(modifier = Modifier.height(12.dp))
             Button(onClick = onRetry) {
-                Text("Retry")
+                Text(stringResource(R.string.action_retry))
             }
         }
     }
@@ -1849,7 +1877,7 @@ private fun DiscoveryDeleteConfirmDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )
@@ -1868,28 +1896,40 @@ private fun categoryVisual(category: FileCategory): Pair<ImageVector, Color> {
     }
 }
 
+@Composable
 private fun formatFileAge(modifiedMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
-    if (modifiedMillis <= 0L) return "Unknown age"
+    if (modifiedMillis <= 0L) return stringResource(R.string.discovery_age_unknown)
     val diff = (nowMillis - modifiedMillis).coerceAtLeast(0L)
     val dayMs = 24L * 60L * 60L * 1000L
     val days = (diff / dayMs).toInt()
     return when {
-        days <= 0 -> "Today"
-        days == 1 -> "1 day ago"
-        days < 30 -> "$days days ago"
-        days < 365 -> "${days / 30} mo ago"
-        else -> "${days / 365} yr ago"
+        days <= 0 -> stringResource(R.string.tasks_date_today)
+        days == 1 -> stringResource(R.string.discovery_age_one_day)
+        days < 30 -> stringResource(R.string.discovery_age_days_ago, days)
+        days < 365 -> stringResource(R.string.discovery_age_months_ago, days / 30)
+        else -> stringResource(R.string.discovery_age_years_ago, days / 365)
     }
 }
 
+@Composable
 private fun formatModifiedDate(modifiedMillis: Long): String {
-    if (modifiedMillis <= 0L) return "Unknown"
+    if (modifiedMillis <= 0L) return stringResource(R.string.discovery_unknown)
+    val appPrefs = LocalAppPreferences.current
+    val locale = LocaleHelper.toLocale(appPrefs.languageTag)
     val now = System.currentTimeMillis()
     val diff = now - modifiedMillis
     val oneDay = 24L * 60L * 60L * 1000L
     return when {
-        diff in 0 until oneDay -> SimpleDateFormat("'Today,' h:mm a", Locale.getDefault()).format(Date(modifiedMillis))
-        diff in oneDay until (2 * oneDay) -> "Yesterday"
-        else -> SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(modifiedMillis))
+        diff in 0 until oneDay -> {
+            val timePattern = if (appPrefs.is24HourTime) "HH:mm" else "h:mm a"
+            val formattedTime = remember(modifiedMillis, timePattern, locale) {
+                SimpleDateFormat(timePattern, locale).format(Date(modifiedMillis))
+            }
+            stringResource(R.string.time_today_at, formattedTime)
+        }
+        diff in oneDay until (2 * oneDay) -> stringResource(R.string.time_yesterday)
+        else -> remember(modifiedMillis, locale) {
+            SimpleDateFormat("MMM d, yyyy", locale).format(Date(modifiedMillis))
+        }
     }
 }

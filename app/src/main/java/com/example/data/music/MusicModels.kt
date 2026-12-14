@@ -1,35 +1,37 @@
 package com.example.data.music
 
+import androidx.annotation.StringRes
+import com.example.R
 import com.example.data.model.FileItem
 
-enum class MusicSection(val label: String) {
-    ALL_SONGS("All Songs"),
-    PLAYLISTS("Playlists"),
-    FAVORITES("Favorites"),
-    RECENTLY_PLAYED("Recently Played"),
-    SETTINGS("Settings")
+enum class MusicSection(@StringRes val labelRes: Int, val label: String) {
+    ALL_SONGS(R.string.music_tab_all_songs, "All Songs"),
+    PLAYLISTS(R.string.music_tab_playlists, "Playlists"),
+    FAVORITES(R.string.favorites_title, "Favorites"),
+    RECENTLY_PLAYED(R.string.music_tab_recently_played, "Recently Played"),
+    SETTINGS(R.string.nav_settings, "Settings")
 }
 
-enum class AllSongsSubTab(val label: String) {
-    SONGS("Songs"),
-    ARTISTS("Artists"),
-    ALBUMS("Albums"),
-    FOLDERS("Folders")
+enum class AllSongsSubTab(@StringRes val labelRes: Int, val label: String) {
+    SONGS(R.string.music_subtab_songs, "Songs"),
+    ARTISTS(R.string.music_subtab_artists, "Artists"),
+    ALBUMS(R.string.music_subtab_albums, "Albums"),
+    FOLDERS(R.string.music_subtab_folders, "Folders")
 }
 
-enum class MusicSortOption(val label: String) {
-    TITLE("Title"),
-    ARTIST("Artist"),
-    ALBUM("Album"),
-    DATE_ADDED("Date Added"),
-    DURATION("Duration"),
-    SIZE("File Size")
+enum class MusicSortOption(@StringRes val labelRes: Int, val label: String) {
+    TITLE(R.string.music_sort_title, "Title"),
+    ARTIST(R.string.music_sort_artist, "Artist"),
+    ALBUM(R.string.music_sort_album, "Album"),
+    DATE_ADDED(R.string.music_sort_date_added, "Date Added"),
+    DURATION(R.string.music_sort_duration, "Duration"),
+    SIZE(R.string.music_sort_size, "File Size")
 }
 
-enum class MusicRepeatMode(val label: String) {
-    OFF("Repeat Off"),
-    ALL("Repeat All"),
-    ONE("Repeat One")
+enum class MusicRepeatMode(@StringRes val labelRes: Int, val label: String) {
+    OFF(R.string.music_repeat_off, "Repeat Off"),
+    ALL(R.string.music_repeat_all, "Repeat All"),
+    ONE(R.string.music_repeat_one, "Repeat One")
 }
 
 data class MusicTrack(

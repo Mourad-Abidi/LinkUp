@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -118,10 +119,11 @@ fun AccountProfilePage(
     BackHandler { onBack() }
 
     val user = authManager?.currentUser?.collectAsState()?.value
-    var fullName by remember(user) { mutableStateOf(user?.fullName ?: "Guest User") }
-    val email = user?.email ?: "Not signed in"
+    val guestLabel = stringResource(R.string.settings_guest_user)
+    var fullName by remember(user, guestLabel) { mutableStateOf(user?.fullName ?: guestLabel) }
+    val email = user?.email ?: stringResource(R.string.account_not_signed_in)
     var username by remember(user) { mutableStateOf(user?.username ?: "guest") }
-    val dateJoined = user?.dateJoined ?: "Not registered"
+    val dateJoined = user?.dateJoined ?: stringResource(R.string.account_not_registered)
     val userUid = remember(user?.email) {
         user?.email?.let { "LK-${abs(it.hashCode()).toString().take(6)}" } ?: "GUEST"
     }
@@ -156,8 +158,8 @@ fun AccountProfilePage(
     val usedPercent = if (totalBytes > 0) ((usedBytes.toFloat() / totalBytes.toFloat()) * 100).toInt() else 0
 
     ToolPageLayout(
-        title = "Account & Profile",
-        subtitle = "Personal details, subscription & storage analysis",
+        title = stringResource(R.string.subpage_account_title),
+        subtitle = stringResource(R.string.account_subtitle),
         icon = Icons.Default.Person,
         iconBg = Color(0xFF0284C7),
         onBack = onBack
@@ -197,12 +199,12 @@ fun AccountProfilePage(
                                     .size(68.dp)
                                     .clip(CircleShape)
                                     .border(2.dp, primaryColor, CircleShape)
-                                    .clickable { onShowMessage("Avatar picker launched") },
+                                    .clickable { onShowMessage(context.getString(R.string.account_avatar_picker_msg)) },
                                 contentAlignment = Alignment.Center
                             ) {
                                 AsyncImage(
                                     model = R.drawable.img_pic_mountain,
-                                    contentDescription = "User Avatar",
+                                    contentDescription = stringResource(R.string.topbar_avatar_desc),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -222,7 +224,7 @@ fun AccountProfilePage(
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Icon(
                                             imageVector = Icons.Default.CheckCircle,
-                                            contentDescription = "Verified",
+                                            contentDescription = stringResource(R.string.account_verified_desc),
                                             tint = Color(0xFF10B981),
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -237,7 +239,7 @@ fun AccountProfilePage(
                                 )
 
                                 Text(
-                                    text = "@$username • UID: $userUid",
+                                    text = stringResource(R.string.account_uid_label, username, userUid),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -255,7 +257,7 @@ fun AccountProfilePage(
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                     ) {
                                         Text(
-                                            text = if (isPremiumActive) "PRO ACTIVE" else "FREE TIER",
+                                            text = if (isPremiumActive) stringResource(R.string.account_pro_active) else stringResource(R.string.account_free_tier),
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isPremiumActive) Color(0xFF10B981) else Color(0xFF0284C7)
@@ -265,7 +267,7 @@ fun AccountProfilePage(
                                     Spacer(modifier = Modifier.width(6.dp))
 
                                     Text(
-                                        text = if (user != null) "Joined $dateJoined" else "Sign in or create account",
+                                        text = if (user != null) stringResource(R.string.account_joined_date, dateJoined) else stringResource(R.string.account_sign_in_or_create),
                                         fontSize = 10.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -280,7 +282,7 @@ fun AccountProfilePage(
                                 ) {
                                     Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text(if (isEditingProfile) "Done" else "Edit", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (isEditingProfile) stringResource(R.string.action_done) else stringResource(R.string.action_edit), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             } else {
                                 Button(
@@ -290,7 +292,7 @@ fun AccountProfilePage(
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                     modifier = Modifier.testTag("account_profile_header_signin_button")
                                 ) {
-                                    Text("Sign In", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.settings_sign_in), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -308,7 +310,7 @@ fun AccountProfilePage(
                                 OutlinedTextField(
                                     value = fullName,
                                     onValueChange = { fullName = it },
-                                    label = { Text("Full Name", fontSize = 11.sp) },
+                                    label = { Text(stringResource(R.string.account_full_name), fontSize = 11.sp) },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(8.dp)
@@ -316,7 +318,7 @@ fun AccountProfilePage(
                                 OutlinedTextField(
                                     value = username,
                                     onValueChange = { username = it },
-                                    label = { Text("Username", fontSize = 11.sp) },
+                                    label = { Text(stringResource(R.string.account_username), fontSize = 11.sp) },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(8.dp)
@@ -326,16 +328,16 @@ fun AccountProfilePage(
                                         val res = authManager?.updateProfile(fullName, username)
                                         if (res == null || res.isSuccess) {
                                             isEditingProfile = false
-                                            onShowMessage("Profile updated successfully")
+                                            onShowMessage(context.getString(R.string.account_profile_updated))
                                         } else {
-                                            onShowMessage(res.exceptionOrNull()?.message ?: "Profile update failed")
+                                            onShowMessage(res.exceptionOrNull()?.message ?: context.getString(R.string.account_profile_update_failed))
                                         }
                                     },
                                     shape = RoundedCornerShape(8.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = primaryColor),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("Save Changes", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.account_save_changes), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -349,10 +351,10 @@ fun AccountProfilePage(
                                 .padding(10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            AccountMetricItem("Date Joined", dateJoined)
-                            AccountMetricItem("Account", if (user != null) "Verified ✓" else "Guest")
-                            AccountMetricItem("Security", if (twoFactorEnabled) "2FA Active" else "2FA Off")
-                            AccountMetricItem("Storage", "${storageDevices.size + connectedExternalCount} Sources")
+                            AccountMetricItem(stringResource(R.string.account_metric_joined), dateJoined)
+                            AccountMetricItem(stringResource(R.string.account_metric_account), if (user != null) stringResource(R.string.account_metric_verified) else stringResource(R.string.account_metric_guest))
+                            AccountMetricItem(stringResource(R.string.account_metric_security), if (twoFactorEnabled) stringResource(R.string.account_metric_2fa_active) else stringResource(R.string.account_metric_2fa_off))
+                            AccountMetricItem(stringResource(R.string.account_metric_storage), stringResource(R.string.account_metric_sources, storageDevices.size + connectedExternalCount))
                         }
                     }
                 }
@@ -397,9 +399,9 @@ fun AccountProfilePage(
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
-                                    Text("Subscription Status", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.account_sub_status), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                     Text(
-                                        text = if (isExpired) "Expired Plan" else if (isPremiumActive) "LinkUp Pro Suite" else "Free Plan",
+                                        text = if (isExpired) stringResource(R.string.account_expired_plan) else if (isPremiumActive) stringResource(R.string.account_pro_suite) else stringResource(R.string.account_free_plan),
                                         fontSize = 11.sp,
                                         color = if (isPremiumActive) Color(0xFF10B981) else primaryColor,
                                         fontWeight = FontWeight.SemiBold
@@ -418,7 +420,7 @@ fun AccountProfilePage(
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
                                 Text(
-                                    text = if (isExpired) "EXPIRED" else if (isPremiumActive) "ACTIVE" else "FREE",
+                                    text = if (isExpired) stringResource(R.string.account_badge_expired) else if (isPremiumActive) stringResource(R.string.account_badge_active) else stringResource(R.string.account_badge_free),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Black,
                                     color = Color.White
@@ -462,9 +464,9 @@ fun AccountProfilePage(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = if (isTimeOfferActive)
-                                            "Default 7-Day Free Trial Active • $remainingFormatted"
+                                            stringResource(R.string.account_trial_active_fmt, remainingFormatted)
                                         else
-                                            "Offer Expired • All Subscription Offers Reopened",
+                                            stringResource(R.string.account_offer_expired_reopened),
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isTimeOfferActive) Color(0xFF10B981) else Color(0xFFF59E0B)
@@ -473,15 +475,15 @@ fun AccountProfilePage(
                             }
 
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Current Active Plan", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.account_current_active_plan), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(vaultManager.getSelectedPlanTitle(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Subscription Price", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.account_sub_price), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(vaultManager.getSelectedPlanPrice(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = primaryColor)
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Time Remaining", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.account_time_remaining), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
                                     text = remainingFormatted,
                                     fontSize = 11.sp,
@@ -490,13 +492,13 @@ fun AccountProfilePage(
                                 )
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Next Expiry / Renewal", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.account_next_expiry), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(renewalFormatted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Other Offers Status", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.account_other_offers_status), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
-                                    text = if (isTimeOfferActive) "Locked until current offer expires" else "Reopened & Available",
+                                    text = if (isTimeOfferActive) stringResource(R.string.account_locked_until_expiry) else stringResource(R.string.account_reopened_available),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isTimeOfferActive) Color(0xFFF59E0B) else Color(0xFF10B981)
@@ -510,9 +512,9 @@ fun AccountProfilePage(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Subscription Plans", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.account_subscription_plans), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             Text(
-                                text = if (isTimeOfferActive) "Active offer running" else "Offers reopened",
+                                text = if (isTimeOfferActive) stringResource(R.string.account_active_offer_running) else stringResource(R.string.account_offers_reopened),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (isTimeOfferActive) primaryColor else Color(0xFF10B981)
@@ -524,24 +526,24 @@ fun AccountProfilePage(
                             val isP1Active = isTimeOfferActive && (activeOfferId == "PLAN_1_MONTH")
                             val isP1Locked = isTimeOfferActive && (activeOfferId != "PLAN_1_MONTH")
                             ProfilePlanOptionCard(
-                                title = "1 Month",
+                                title = stringResource(R.string.account_plan_1m_title),
                                 price = "$4.99",
-                                duration = "Standard monthly subscription",
-                                trialNote = "First 7 Days Free",
+                                duration = stringResource(R.string.account_plan_1m_desc),
+                                trialNote = stringResource(R.string.account_first_7_days_free),
                                 savingsBadge = null,
                                 isSelected = currentSelectedPlan == "PLAN_1_MONTH",
                                 isCurrentActive = isP1Active,
                                 isLocked = isP1Locked,
-                                lockNotice = "Unavailable until current offer expires",
+                                lockNotice = stringResource(R.string.account_unavailable_until_expiry),
                                 onClick = {
                                     if (isP1Locked) {
-                                        onShowMessage("Unavailable: Other time offers are locked until your current offer expires. (Exception: Multi-Device Offer is always open)")
+                                        onShowMessage(context.getString(R.string.account_other_offers_locked_msg))
                                     } else if (!isTimeOfferActive) {
                                         vaultManager.activateOffer("PLAN_1_MONTH")
                                         refreshAccountSubState()
-                                        onShowMessage("Activated 1 Month ($4.99). Other plans are now locked.")
+                                        onShowMessage(context.getString(R.string.account_plan_1m_activated))
                                     } else {
-                                        onShowMessage("1 Month is your current active offer ($remainingFormatted).")
+                                        onShowMessage(context.getString(R.string.account_plan_1m_active_msg, remainingFormatted))
                                     }
                                 }
                             )
@@ -550,24 +552,24 @@ fun AccountProfilePage(
                             val isP2Active = isTimeOfferActive && (activeOfferId == "PLAN_3_MONTHS")
                             val isP2Locked = isTimeOfferActive && (activeOfferId != "PLAN_3_MONTHS")
                             ProfilePlanOptionCard(
-                                title = "2 Months + 1 Month FREE",
+                                title = stringResource(R.string.account_plan_3m_title),
                                 price = "$9.99",
-                                duration = "3 Months Total Access ($3.33/mo)",
-                                trialNote = "First 7 Days Free",
-                                savingsBadge = "BUY 2 GET 1 FREE (33% OFF)",
+                                duration = stringResource(R.string.account_plan_3m_desc),
+                                trialNote = stringResource(R.string.account_first_7_days_free),
+                                savingsBadge = stringResource(R.string.account_plan_3m_badge),
                                 isSelected = currentSelectedPlan == "PLAN_3_MONTHS",
                                 isCurrentActive = isP2Active,
                                 isLocked = isP2Locked,
-                                lockNotice = "Unavailable until current offer expires",
+                                lockNotice = stringResource(R.string.account_unavailable_until_expiry),
                                 onClick = {
                                     if (isP2Locked) {
-                                        onShowMessage("Unavailable: Other time offers are locked until your current offer expires. (Exception: Multi-Device Offer is always open)")
+                                        onShowMessage(context.getString(R.string.account_other_offers_locked_msg))
                                     } else if (!isTimeOfferActive) {
                                         vaultManager.activateOffer("PLAN_3_MONTHS")
                                         refreshAccountSubState()
-                                        onShowMessage("Activated 2 Months + 1 Free Month ($9.99). Other plans are now locked.")
+                                        onShowMessage(context.getString(R.string.account_plan_3m_activated))
                                     } else {
-                                        onShowMessage("2 Months + 1 Free Month is your current active offer ($remainingFormatted).")
+                                        onShowMessage(context.getString(R.string.account_plan_3m_active_msg, remainingFormatted))
                                     }
                                 }
                             )
@@ -576,24 +578,24 @@ fun AccountProfilePage(
                             val isP3Active = isTimeOfferActive && (activeOfferId == "PLAN_6_MONTHS")
                             val isP3Locked = isTimeOfferActive && (activeOfferId != "PLAN_6_MONTHS")
                             ProfilePlanOptionCard(
-                                title = "6 Months",
+                                title = stringResource(R.string.account_plan_6m_title),
                                 price = "$19.99",
-                                duration = "Half-year pass ($3.33/mo)",
-                                trialNote = "First 7 Days Free",
-                                savingsBadge = "SAVE 33%",
+                                duration = stringResource(R.string.account_plan_6m_desc),
+                                trialNote = stringResource(R.string.account_first_7_days_free),
+                                savingsBadge = stringResource(R.string.account_plan_6m_badge),
                                 isSelected = currentSelectedPlan == "PLAN_6_MONTHS",
                                 isCurrentActive = isP3Active,
                                 isLocked = isP3Locked,
-                                lockNotice = "Unavailable until current offer expires",
+                                lockNotice = stringResource(R.string.account_unavailable_until_expiry),
                                 onClick = {
                                     if (isP3Locked) {
-                                        onShowMessage("Unavailable: Other time offers are locked until your current offer expires. (Exception: Multi-Device Offer is always open)")
+                                        onShowMessage(context.getString(R.string.account_other_offers_locked_msg))
                                     } else if (!isTimeOfferActive) {
                                         vaultManager.activateOffer("PLAN_6_MONTHS")
                                         refreshAccountSubState()
-                                        onShowMessage("Activated 6 Months ($19.99). Other plans are now locked.")
+                                        onShowMessage(context.getString(R.string.account_plan_6m_activated))
                                     } else {
-                                        onShowMessage("6 Months is your current active offer ($remainingFormatted).")
+                                        onShowMessage(context.getString(R.string.account_plan_6m_active_msg, remainingFormatted))
                                     }
                                 }
                             )
@@ -602,35 +604,35 @@ fun AccountProfilePage(
                             val isP4Active = isTimeOfferActive && (activeOfferId == "PLAN_1_YEAR")
                             val isP4Locked = isTimeOfferActive && (activeOfferId != "PLAN_1_YEAR")
                             ProfilePlanOptionCard(
-                                title = "1 Year (Annual)",
+                                title = stringResource(R.string.account_plan_1y_title),
                                 price = "$39.99",
-                                duration = "12 Months Full Pro ($3.33/mo)",
-                                trialNote = "First 7 Days Free",
-                                savingsBadge = "BEST VALUE (SAVE 33%)",
+                                duration = stringResource(R.string.account_plan_1y_desc),
+                                trialNote = stringResource(R.string.account_first_7_days_free),
+                                savingsBadge = stringResource(R.string.account_plan_1y_badge),
                                 isSelected = currentSelectedPlan == "PLAN_1_YEAR",
                                 isCurrentActive = isP4Active,
                                 isLocked = isP4Locked,
-                                lockNotice = "Unavailable until current offer expires",
+                                lockNotice = stringResource(R.string.account_unavailable_until_expiry),
                                 onClick = {
                                     if (isP4Locked) {
-                                        onShowMessage("Unavailable: Other time offers are locked until your current offer expires. (Exception: Multi-Device Offer is always open)")
+                                        onShowMessage(context.getString(R.string.account_other_offers_locked_msg))
                                     } else if (!isTimeOfferActive) {
                                         vaultManager.activateOffer("PLAN_1_YEAR")
                                         refreshAccountSubState()
-                                        onShowMessage("Activated 1 Year ($39.99). Other plans are now locked.")
+                                        onShowMessage(context.getString(R.string.account_plan_1y_activated))
                                     } else {
-                                        onShowMessage("1 Year is your current active offer ($remainingFormatted).")
+                                        onShowMessage(context.getString(R.string.account_plan_1y_active_msg, remainingFormatted))
                                     }
                                 }
                             )
 
                             // Special Offer: Multi-Device (THE EXCEPTION: ALWAYS AVAILABLE)
                             ProfilePlanOptionCard(
-                                title = "Multi-Device Pass",
+                                title = stringResource(R.string.account_plan_multi_title),
                                 price = "$24.99",
-                                duration = "Open account in different devices",
-                                trialNote = "Per new device license",
-                                savingsBadge = "EXCEPTION: ALWAYS AVAILABLE",
+                                duration = stringResource(R.string.account_plan_multi_desc),
+                                trialNote = stringResource(R.string.account_plan_multi_note),
+                                savingsBadge = stringResource(R.string.account_plan_multi_badge),
                                 isSelected = currentSelectedPlan == "PLAN_MULTI_DEVICE",
                                 isCurrentActive = false,
                                 isLocked = false,
@@ -639,19 +641,19 @@ fun AccountProfilePage(
                                     currentSelectedPlan = "PLAN_MULTI_DEVICE"
                                     vaultManager.addDeviceSlot()
                                     refreshAccountSubState()
-                                    onShowMessage("Purchased device pass ($24.99). Account can now be opened on ${vaultManager.getDeviceSlotCount()} devices!")
+                                    onShowMessage(context.getString(R.string.account_plan_multi_msg, vaultManager.getDeviceSlotCount()))
                                 }
                             )
                         }
 
                         // Premium Situations & Unlocked Capabilities
-                        Text("Active Premium Features", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.account_active_premium_features), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            PremiumSituationRow("Scan & Convert", "OCR paper documents & export to PDF/DOCX", isPremiumActive)
-                            PremiumSituationRow("Private Vault Plus", "AES-256 encrypted hardware file safe", isPremiumActive)
-                            PremiumSituationRow("Remote Cloud Sharing", "Internet file exchange with link expiry", isPremiumActive)
-                            PremiumSituationRow("Audio/Video & Image Studio", "Lossless format transcoder & precision trimmer", isPremiumActive)
-                            PremiumSituationRow("Block Note Full Sync", "Digital notebooks with collaborative task list", isPremiumActive)
+                            PremiumSituationRow(stringResource(R.string.account_feat_scan), stringResource(R.string.account_feat_scan_desc), isPremiumActive)
+                            PremiumSituationRow(stringResource(R.string.account_feat_vault), stringResource(R.string.account_feat_vault_desc), isPremiumActive)
+                            PremiumSituationRow(stringResource(R.string.account_feat_remote), stringResource(R.string.account_feat_remote_desc), isPremiumActive)
+                            PremiumSituationRow(stringResource(R.string.account_feat_studio), stringResource(R.string.account_feat_studio_desc), isPremiumActive)
+                            PremiumSituationRow(stringResource(R.string.account_feat_blocknote), stringResource(R.string.account_feat_blocknote_desc), isPremiumActive)
                         }
 
                         Button(
@@ -663,7 +665,7 @@ fun AccountProfilePage(
                         ) {
                             Icon(Icons.Default.Diamond, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Open LinkUp Pro Subscription Page", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.account_open_pro_page), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -704,20 +706,20 @@ fun AccountProfilePage(
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
-                                    Text("General Storage Analysis", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                    Text("Internal disk & category distribution", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(stringResource(R.string.account_general_storage_analysis), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.account_internal_disk_dist), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
 
-                            Text("$usedPercent% Used", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = primaryColor)
+                            Text(stringResource(R.string.account_used_percent, usedPercent), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = primaryColor)
                         }
 
                         // Progress Bar
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${StorageDevice.formatBytes(usedBytes)} Used", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.account_bytes_used, StorageDevice.formatBytes(usedBytes)), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "${StorageDevice.formatBytes(totalBytes)} Total (${StorageDevice.formatBytes(freeBytes)} Free)",
+                                    stringResource(R.string.account_bytes_total_free, StorageDevice.formatBytes(totalBytes), StorageDevice.formatBytes(freeBytes)),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -762,12 +764,12 @@ fun AccountProfilePage(
 
                         // Category items breakdown
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            StorageCategoryItem("Photos & Images", StorageDevice.formatBytes(imgBytes), Color(0xFF10B981), Icons.Default.Image)
-                            StorageCategoryItem("Videos & Movies", StorageDevice.formatBytes(vidBytes), Color(0xFF8B5CF6), Icons.Default.VideoLibrary)
-                            StorageCategoryItem("Music & Audio", StorageDevice.formatBytes(audBytes), Color(0xFFF97316), Icons.Default.MusicNote)
-                            StorageCategoryItem("Documents & PDFs", StorageDevice.formatBytes(docBytes), Color(0xFFEF4444), Icons.Default.PictureAsPdf)
-                            StorageCategoryItem("Archives & Backups", StorageDevice.formatBytes(arcBytes), Color(0xFF0284C7), Icons.Default.FolderZip)
-                            StorageCategoryItem("Apps, Downloads & Other", StorageDevice.formatBytes(appOtherBytes), Color(0xFF64748B), Icons.Default.Storage)
+                            StorageCategoryItem(stringResource(R.string.account_cat_photos), StorageDevice.formatBytes(imgBytes), Color(0xFF10B981), Icons.Default.Image)
+                            StorageCategoryItem(stringResource(R.string.account_cat_videos), StorageDevice.formatBytes(vidBytes), Color(0xFF8B5CF6), Icons.Default.VideoLibrary)
+                            StorageCategoryItem(stringResource(R.string.account_cat_music), StorageDevice.formatBytes(audBytes), Color(0xFFF97316), Icons.Default.MusicNote)
+                            StorageCategoryItem(stringResource(R.string.account_cat_docs), StorageDevice.formatBytes(docBytes), Color(0xFFEF4444), Icons.Default.PictureAsPdf)
+                            StorageCategoryItem(stringResource(R.string.account_cat_archives), StorageDevice.formatBytes(arcBytes), Color(0xFF0284C7), Icons.Default.FolderZip)
+                            StorageCategoryItem(stringResource(R.string.account_cat_other), StorageDevice.formatBytes(appOtherBytes), Color(0xFF64748B), Icons.Default.Storage)
                         }
 
                         // Mounted & External Storage Summary (live stats)
@@ -782,9 +784,9 @@ fun AccountProfilePage(
                             Icon(Icons.Default.Cloud, contentDescription = null, tint = primaryColor, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Storage & External Connections", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.account_storage_ext_conn), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "${storageDevices.size} local volume(s) mounted • $connectedExternalCount external source(s) linked",
+                                    stringResource(R.string.account_storage_ext_summary, storageDevices.size, connectedExternalCount),
                                     fontSize = 10.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -812,7 +814,7 @@ fun AccountProfilePage(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Account Security & Devices", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.account_security_devices), fontSize = 13.sp, fontWeight = FontWeight.Bold)
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -820,14 +822,14 @@ fun AccountProfilePage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Two-Factor Authentication", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Secure login verification on new devices", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.account_two_factor), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.account_two_factor_desc), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(
                                 checked = twoFactorEnabled,
                                 onCheckedChange = { enabled ->
                                     onToggleTwoFactor(enabled)
-                                    onShowMessage(if (enabled) "2FA security enabled" else "2FA security disabled")
+                                    onShowMessage(if (enabled) context.getString(R.string.account_2fa_enabled_msg) else context.getString(R.string.account_2fa_disabled_msg))
                                 },
                                 colors = SwitchDefaults.colors(checkedThumbColor = primaryColor, checkedTrackColor = primaryColor.copy(alpha = 0.4f))
                             )
@@ -845,9 +847,9 @@ fun AccountProfilePage(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Multi-Device License ($24.99/device)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8B5CF6))
+                                Text(stringResource(R.string.account_multi_device_license), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8B5CF6))
                                 Text(
-                                    "Open account on different devices ($activeDeviceSlots slots authorized)",
+                                    stringResource(R.string.account_multi_device_slots, activeDeviceSlots),
                                     fontSize = 10.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -856,7 +858,7 @@ fun AccountProfilePage(
                                 onClick = {
                                     vaultManager.addDeviceSlot()
                                     activeDeviceSlots = vaultManager.getDeviceSlotCount()
-                                    onShowMessage("Added device slot! Account can now be opened on $activeDeviceSlots devices ($24.99).")
+                                    onShowMessage(context.getString(R.string.account_added_device_slot_msg, activeDeviceSlots))
                                 },
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6)),
@@ -864,20 +866,21 @@ fun AccountProfilePage(
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(12.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Add ($24.99)", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.account_add_price_btn), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
 
                         // Current Physical Device (Real Hardware Metadata)
-                        val deviceName = remember {
+                        val fallbackAndroidDevice = stringResource(R.string.account_android_device)
+                        val deviceName = remember(fallbackAndroidDevice) {
                             val mfg = Build.MANUFACTURER.orEmpty().replaceFirstChar { it.uppercase() }
                             val mdl = Build.MODEL.orEmpty()
-                            if (mdl.startsWith(mfg, ignoreCase = true)) mdl else "$mfg $mdl".trim().ifBlank { "Android Device" }
+                            if (mdl.startsWith(mfg, ignoreCase = true)) mdl else "$mfg $mdl".trim().ifBlank { fallbackAndroidDevice }
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             LinkedDeviceRow(
-                                "$deviceName (This device)",
-                                "Active now • Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}) • $activeDeviceSlots slot(s) licensed",
+                                stringResource(R.string.account_this_device_fmt, deviceName),
+                                stringResource(R.string.account_device_details_fmt, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, activeDeviceSlots),
                                 true
                             )
                         }
@@ -888,7 +891,7 @@ fun AccountProfilePage(
                                     coroutineScope.launch {
                                         authManager?.logout()
                                         onLogout()
-                                        onShowMessage("Logged out successfully.")
+                                        onShowMessage(context.getString(R.string.account_logged_out_success))
                                     }
                                 },
                                 shape = RoundedCornerShape(10.dp),
@@ -897,7 +900,7 @@ fun AccountProfilePage(
                                     .fillMaxWidth()
                                     .testTag("account_profile_logout_button")
                             ) {
-                                Text("Log Out", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.settings_logout), fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         } else {
                             Button(
@@ -909,7 +912,7 @@ fun AccountProfilePage(
                                     .height(48.dp)
                                     .testTag("account_profile_signin_button")
                             ) {
-                                Text("Sign In", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.settings_sign_in), fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -945,7 +948,7 @@ private fun PremiumSituationRow(title: String, desc: String, isUnlocked: Boolean
             Text(desc, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(
-            text = if (isUnlocked) "UNLOCKED" else "LOCKED",
+            text = if (isUnlocked) stringResource(R.string.account_unlocked_badge) else stringResource(R.string.explore_locked_badge),
             fontSize = 8.sp,
             fontWeight = FontWeight.Black,
             color = if (isUnlocked) Color(0xFF10B981) else Color(0xFFF59E0B)
@@ -993,7 +996,7 @@ private fun LinkedDeviceRow(name: String, details: String, isCurrent: Boolean) {
                     .background(Color(0xFF10B981).copy(alpha = 0.15f))
                     .padding(horizontal = 5.dp, vertical = 2.dp)
             ) {
-                Text("CURRENT", fontSize = 7.sp, fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
+                Text(stringResource(R.string.lang_current_badge), fontSize = 7.sp, fontWeight = FontWeight.Bold, color = Color(0xFF10B981))
             }
         }
     }
@@ -1012,6 +1015,8 @@ private fun ProfilePlanOptionCard(
     lockNotice: String? = null,
     onClick: () -> Unit
 ) {
+    val isMultiDevice = savingsBadge == stringResource(R.string.account_plan_multi_badge) ||
+        savingsBadge?.contains("MULTI-DEVICE", ignoreCase = true) == true
     Card(
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
@@ -1100,7 +1105,7 @@ private fun ProfilePlanOptionCard(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(4.dp))
-                            .background(if (savingsBadge.contains("MULTI-DEVICE")) Color(0xFF8B5CF6) else Color(0xFF10B981))
+                            .background(if (isMultiDevice) Color(0xFF8B5CF6) else Color(0xFF10B981))
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(savingsBadge, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -1110,7 +1115,7 @@ private fun ProfilePlanOptionCard(
 
             if (isCurrentActive) {
                 Text(
-                    text = "• CURRENT ACTIVE OFFER ($trialNote)",
+                    text = stringResource(R.string.account_current_active_offer_fmt, trialNote),
                     fontSize = 9.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color(0xFF10B981),
@@ -1118,7 +1123,7 @@ private fun ProfilePlanOptionCard(
                 )
             } else if (isLocked) {
                 Text(
-                    text = "• ${lockNotice ?: "Unavailable until current offer expires"}",
+                    text = "• ${lockNotice ?: stringResource(R.string.account_unavailable_until_expiry)}",
                     fontSize = 9.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color(0xFFF59E0B),
@@ -1129,7 +1134,7 @@ private fun ProfilePlanOptionCard(
                     text = "• $trialNote",
                     fontSize = 9.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (savingsBadge?.contains("MULTI-DEVICE") == true) Color(0xFF8B5CF6) else Color(0xFF10B981),
+                    color = if (isMultiDevice) Color(0xFF8B5CF6) else Color(0xFF10B981),
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }

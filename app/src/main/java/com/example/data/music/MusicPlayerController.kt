@@ -21,6 +21,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.example.BuildConfig
+import com.example.R
 import com.example.data.local.AppDatabase
 import com.example.data.local.IndexedFileDao
 import com.example.data.model.FileItem
@@ -133,7 +134,7 @@ class MusicPlayerController(
         _state.value = _state.value.copy(
             currentTrack = snapshot.track,
             queue = listOf(snapshot.track),
-            queueTitle = "Now Playing",
+            queueTitle = context.getString(R.string.status_now_playing),
             currentQueueIndex = 0,
             positionMs = snapshot.positionMs,
             durationMs = snapshot.track.durationMs.coerceAtLeast(0L),
@@ -310,8 +311,12 @@ class MusicPlayerController(
         val filtered = store.applyFilters(tracksWithFav, current.settings)
         val byPath = tracksWithFav.associateBy { it.path }
 
+        val unknownArtist = context.getString(R.string.music_unknown_artist)
+        val unknownAlbum = context.getString(R.string.music_unknown_album)
+        val defaultFolder = context.getString(R.string.music_folder_default)
+
         val artists = filtered
-            .groupBy { it.artist.ifBlank { "Unknown Artist" } }
+            .groupBy { it.artist.ifBlank { unknownArtist } }
             .entries
             .sortedBy { it.key.lowercase() }
             .map { (name, list) ->
@@ -322,14 +327,14 @@ class MusicPlayerController(
             }
 
         val albums = filtered
-            .groupBy { it.album.ifBlank { "Unknown Album" } }
+            .groupBy { it.album.ifBlank { unknownAlbum } }
             .entries
             .sortedBy { it.key.lowercase() }
             .map { (albumName, list) ->
                 val primaryArtist = list
                     .groupingBy { it.artist }
                     .eachCount()
-                    .maxByOrNull { it.value }?.key ?: "Unknown Artist"
+                    .maxByOrNull { it.value }?.key ?: unknownArtist
                 MusicAlbum(
                     name = albumName,
                     artist = primaryArtist,
@@ -343,7 +348,7 @@ class MusicPlayerController(
             .sortedBy { it.value.firstOrNull()?.folderName?.lowercase() ?: "" }
             .map { (folderPath, list) ->
                 MusicFolder(
-                    name = list.firstOrNull()?.folderName ?: File(folderPath).name.ifBlank { "Folder" },
+                    name = list.firstOrNull()?.folderName ?: File(folderPath).name.ifBlank { defaultFolder },
                     path = folderPath,
                     tracks = list.sortedBy { it.title.lowercase() }
                 )
@@ -396,10 +401,12 @@ class MusicPlayerController(
 
     private fun inferQueueTitle(queueSource: List<MusicTrack>): String {
         val st = _state.value
-        if (queueSource.isEmpty()) return "Now Playing"
+        val nowPlayingTitle = context.getString(R.string.status_now_playing)
+        val unknownAlbum = context.getString(R.string.music_unknown_album)
+        if (queueSource.isEmpty()) return nowPlayingTitle
         val sourcePaths = queueSource.map { it.path }
         if (st.favoriteTracks.isNotEmpty() && sourcePaths == st.favoriteTracks.map { it.path }) {
-            return "Favorites"
+            return context.getString(R.string.favorites_title)
         }
         st.playlists.firstOrNull { pl ->
             val resolved = resolvePlaylistTracks(pl).map { it.path }
@@ -415,14 +422,14 @@ class MusicPlayerController(
             folder.tracks.isNotEmpty() && folder.tracks.map { it.path } == sourcePaths
         }?.let { return it.name }
         if (st.recentlyPlayed.isNotEmpty() && sourcePaths == st.recentlyPlayed.map { it.track.path }) {
-            return "Recently Played"
+            return context.getString(R.string.music_tab_recently_played)
         }
         if (st.allTracks.isNotEmpty() && sourcePaths == st.allTracks.map { it.path }) {
-            return "All Songs"
+            return context.getString(R.string.music_tab_all_songs)
         }
         return if (queueSource.size == 1) queueSource.first().album.takeIf {
-            it.isNotBlank() && it != "Unknown Album"
-        } ?: "Now Playing" else "Now Playing"
+            it.isNotBlank() && it != "Unknown Album" && it != unknownAlbum
+        } ?: nowPlayingTitle else nowPlayingTitle
     }
 
     fun playTrack(
@@ -454,7 +461,7 @@ class MusicPlayerController(
         }
         val existing = allRawTracks.firstOrNull { it.path == fileItem.path }
         if (existing != null) {
-            playTrack(existing, _state.value.allTracks.ifEmpty { listOf(existing) }, "All Songs")
+            playTrack(existing, _state.value.allTracks.ifEmpty { listOf(existing) }, context.getString(R.string.music_tab_all_songs))
             return
         }
         val folderFile = File(fileItem.path).parentFile
@@ -462,10 +469,10 @@ class MusicPlayerController(
             path = fileItem.path,
             fileName = fileItem.name,
             title = File(fileItem.path).nameWithoutExtension.ifBlank { fileItem.name },
-            artist = "Unknown Artist",
-            album = "Unknown Album",
+            artist = context.getString(R.string.music_unknown_artist),
+            album = context.getString(R.string.music_unknown_album),
             folderPath = fileItem.parentDirectory.ifBlank { folderFile?.absolutePath ?: "" },
-            folderName = folderFile?.name ?: "Folder",
+            folderName = folderFile?.name ?: context.getString(R.string.music_folder_default),
             durationMs = 0L,
             sizeBytes = fileItem.sizeBytes,
             dateModifiedMs = fileItem.modifiedTime,
@@ -473,7 +480,7 @@ class MusicPlayerController(
             isFavorite = store.getFavoritePaths().contains(fileItem.path),
             contentUriString = fileItem.contentUriString
         )
-        playTrack(fallbackTrack, listOf(fallbackTrack) + _state.value.allTracks, "Now Playing")
+        playTrack(fallbackTrack, listOf(fallbackTrack) + _state.value.allTracks, context.getString(R.string.status_now_playing))
     }
 
     fun playAll(
@@ -504,7 +511,7 @@ class MusicPlayerController(
         _state.value = _state.value.copy(
             currentTrack = track,
             queue = queue,
-            queueTitle = queueTitle.ifBlank { "Now Playing" },
+            queueTitle = queueTitle.ifBlank { context.getString(R.string.status_now_playing) },
             currentQueueIndex = index,
             positionMs = 0L,
             durationMs = track.durationMs.coerceAtLeast(0L),
@@ -569,7 +576,9 @@ class MusicPlayerController(
     private fun fetchOnlineLyricsFromLrcLib(artist: String, title: String): String? {
         val cleanTitle = title.trim()
         if (cleanTitle.isBlank()) return null
-        val cleanArtist = if (artist.equals("Unknown Artist", ignoreCase = true)) "" else artist.trim()
+        val cleanArtist = if (artist.equals("Unknown Artist", ignoreCase = true) ||
+            artist.equals(context.getString(R.string.music_unknown_artist), ignoreCase = true)
+        ) "" else artist.trim()
         var conn: java.net.HttpURLConnection? = null
         return try {
             val encTitle = java.net.URLEncoder.encode(cleanTitle, "UTF-8")
@@ -862,7 +871,7 @@ class MusicPlayerController(
         _state.value = _state.value.copy(
             currentTrack = null,
             queue = emptyList(),
-            queueTitle = "Now Playing",
+            queueTitle = context.getString(R.string.status_now_playing),
             currentQueueIndex = -1,
             isPlaying = false,
             positionMs = 0L,
@@ -1049,7 +1058,11 @@ class MusicPlayerController(
     }
 
     fun checkForUpdates(): String {
-        val msg = "LinkUp Music Engine v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) is up to date."
+        val msg = context.getString(
+            R.string.music_update_up_to_date_fmt,
+            BuildConfig.VERSION_NAME,
+            BuildConfig.VERSION_CODE
+        )
         _state.value = _state.value.copy(updateStatusMessage = msg)
         return msg
     }

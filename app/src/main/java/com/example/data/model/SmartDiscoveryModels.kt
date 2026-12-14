@@ -1,6 +1,8 @@
 package com.example.data.model
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
+import com.example.R
 
 enum class CloudInsightProvider(
     val displayName: String,
@@ -94,20 +96,20 @@ data class EmptyFolderItem(
     val source: StorageSource = StorageSource.LOCAL
 )
 
-enum class LargeFilesSortOption(val label: String) {
-    LARGEST("Largest"),
-    SMALLEST("Smallest"),
-    FILE_TYPE("File Type")
+enum class LargeFilesSortOption(val label: String, @param:StringRes val labelRes: Int) {
+    LARGEST("Largest", R.string.sort_largest),
+    SMALLEST("Smallest", R.string.sort_smallest),
+    FILE_TYPE("File Type", R.string.sort_file_type)
 }
 
-enum class OldDownloadsSortOption(val label: String) {
-    DATE_OLDEST("Oldest First"),
-    DATE_NEWEST("Newest First"),
-    SIZE("Size"),
-    FILE_TYPE("File Type")
+enum class OldDownloadsSortOption(val label: String, @param:StringRes val labelRes: Int) {
+    DATE_OLDEST("Oldest First", R.string.sort_oldest_first),
+    DATE_NEWEST("Newest First", R.string.sort_newest_first),
+    SIZE("Size", R.string.files_sort_size),
+    FILE_TYPE("File Type", R.string.sort_file_type)
 }
 
-enum class RecentlyModifiedSortOption(val label: String) {
-    NEWEST("Newest"),
-    OLDEST("Oldest")
+enum class RecentlyModifiedSortOption(val label: String, @param:StringRes val labelRes: Int) {
+    NEWEST("Newest", R.string.sort_newest),
+    OLDEST("Oldest", R.string.sort_oldest)
 }

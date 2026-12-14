@@ -47,11 +47,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.theme.DarkElectricBlue
 import com.example.ui.theme.DarkPrimaryBackground
 import com.example.ui.theme.LightPrimaryBlue
@@ -60,7 +63,7 @@ import java.io.File
 
 @Composable
 fun FolderPickerDialog(
-    title: String = "Choose Destination Folder",
+    title: String = stringResource(R.string.comp_choose_dest_folder),
     initialDir: File,
     quickFolders: List<Pair<String, File>>,
     listSubdirectories: suspend (String) -> List<File>,
@@ -80,6 +83,7 @@ fun FolderPickerDialog(
     var newFolderName by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
 
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
@@ -118,7 +122,7 @@ fun FolderPickerDialog(
                 ) {
                     Icon(
                         imageVector = Icons.Default.CreateNewFolder,
-                        contentDescription = "New Folder",
+                        contentDescription = stringResource(R.string.files_new_folder),
                         tint = primaryAccent
                     )
                 }
@@ -179,13 +183,13 @@ fun FolderPickerDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Parent folder"
+                                contentDescription = stringResource(R.string.documents_parent_folder_desc)
                             )
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = currentDir.name.ifBlank { "Storage Root" },
+                                text = currentDir.name.ifBlank { stringResource(R.string.comp_storage_root) },
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -214,7 +218,7 @@ fun FolderPickerDialog(
                                 newFolderName = it
                                 errorText = null
                             },
-                            label = { Text("Folder name") },
+                            label = { Text(stringResource(R.string.documents_folder_name_label)) },
                             singleLine = true,
                             modifier = Modifier
                                 .weight(1f)
@@ -225,7 +229,7 @@ fun FolderPickerDialog(
                             onClick = {
                                 val trimmed = newFolderName.trim()
                                 if (trimmed.isEmpty() || trimmed.contains('/')) {
-                                    errorText = "Enter a valid folder name."
+                                    errorText = context.getString(R.string.documents_err_folder_name)
                                     return@Button
                                 }
                                 scope.launch {
@@ -236,14 +240,14 @@ fun FolderPickerDialog(
                                         showCreateFolderRow = false
                                         refreshTick++
                                     } else {
-                                        errorText = "Could not create folder '$trimmed'."
+                                        errorText = context.getString(R.string.comp_err_create_named_folder_fmt, trimmed)
                                     }
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = primaryAccent),
                             modifier = Modifier.height(48.dp)
                         ) {
-                            Text("Create")
+                            Text(stringResource(R.string.documents_create_btn))
                         }
                     }
                 }
@@ -270,7 +274,7 @@ fun FolderPickerDialog(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "No subfolders in this directory",
+                                text = stringResource(R.string.comp_no_subfolders_short),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -328,7 +332,7 @@ fun FolderPickerDialog(
             ) {
                 Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Select This Folder", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.comp_select_this_folder), fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
@@ -336,7 +340,7 @@ fun FolderPickerDialog(
                 onClick = onDismiss,
                 modifier = Modifier.height(48.dp)
             ) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )
