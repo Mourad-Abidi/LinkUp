@@ -429,12 +429,10 @@ class ToolsTasksPremiumTest {
         assertEquals(0, composeRule.onAllNodesWithTag("explore_shortcut_private_vault").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("explore_shortcut_image_studio").fetchSemanticsNodes().size)
 
-        // Tasks widget and My Shortcuts remain clean and interactive
+        // Shortcuts section removed from Explore page; Tasks widget remains clean and interactive
+        assertEquals(0, composeRule.onAllNodesWithTag("explore_my_shortcuts_widget").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("explore_shortcut_storage_analyzer").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("explore_tasks_card").assertIsDisplayed()
-        composeRule.onNodeWithTag("explore_my_shortcuts_widget").assertIsDisplayed()
-        composeRule.onNodeWithTag("explore_shortcut_storage_analyzer").assertIsDisplayed()
-        composeRule.onNodeWithTag("explore_shortcut_compress_zip").assertIsDisplayed()
-        composeRule.onNodeWithTag("explore_shortcut_secure_sharing").assertIsDisplayed()
     }
 
     @Test

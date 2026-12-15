@@ -1227,22 +1227,52 @@ fun MainAppContent(
     }
 
     if (!isIntroCompleted) {
-        if (onboardingStep == 0) {
-            IntroWalkthroughScreen(
-                onCompleteIntro = { onboardingStep = 1 },
-                onNavigateToAuth = { onboardingStep = 1 }
-            )
-        } else {
-            BackHandler { onboardingStep = 0 }
-            com.example.ui.screens.intro.LanguageSelectionOnboardingScreen(
-                selectedLanguageTag = appSettings.languageTag,
-                onSelectLanguage = { tag -> viewModel.setLanguageTag(tag) },
-                onContinue = {
-                    viewModel.setLanguageTag(appSettings.languageTag)
-                    viewModel.authManager.setIntroCompleted(true)
-                },
-                onBack = { onboardingStep = 0 }
-            )
+        val reducedMotion = com.example.util.rememberReducedMotion()
+        AnimatedContent(
+            targetState = onboardingStep,
+            transitionSpec = {
+                if (reducedMotion) {
+                    fadeIn(animationSpec = androidx.compose.animation.core.snap()) togetherWith
+                        fadeOut(animationSpec = androidx.compose.animation.core.snap())
+                } else if (targetState > initialState) {
+                    (fadeIn(animationSpec = androidx.compose.animation.core.tween(240)) +
+                        androidx.compose.animation.slideInHorizontally(
+                            animationSpec = androidx.compose.animation.core.tween(260)
+                        ) { it / 5 }) togetherWith
+                        (fadeOut(animationSpec = androidx.compose.animation.core.tween(180)) +
+                            androidx.compose.animation.slideOutHorizontally(
+                                animationSpec = androidx.compose.animation.core.tween(220)
+                            ) { -it / 5 })
+                } else {
+                    (fadeIn(animationSpec = androidx.compose.animation.core.tween(240)) +
+                        androidx.compose.animation.slideInHorizontally(
+                            animationSpec = androidx.compose.animation.core.tween(260)
+                        ) { -it / 5 }) togetherWith
+                        (fadeOut(animationSpec = androidx.compose.animation.core.tween(180)) +
+                            androidx.compose.animation.slideOutHorizontally(
+                                animationSpec = androidx.compose.animation.core.tween(220)
+                            ) { it / 5 })
+                }
+            },
+            label = "onboarding_step_transition"
+        ) { step ->
+            if (step == 0) {
+                IntroWalkthroughScreen(
+                    onCompleteIntro = { onboardingStep = 1 },
+                    onNavigateToAuth = { onboardingStep = 1 }
+                )
+            } else {
+                BackHandler { onboardingStep = 0 }
+                com.example.ui.screens.intro.LanguageSelectionOnboardingScreen(
+                    selectedLanguageTag = appSettings.languageTag,
+                    onSelectLanguage = { tag -> viewModel.setLanguageTag(tag) },
+                    onContinue = {
+                        viewModel.setLanguageTag(appSettings.languageTag)
+                        viewModel.authManager.setIntroCompleted(true)
+                    },
+                    onBack = { onboardingStep = 0 }
+                )
+            }
         }
         return
     }

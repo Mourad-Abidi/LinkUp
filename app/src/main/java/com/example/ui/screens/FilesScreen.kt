@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -27,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
@@ -49,7 +51,6 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.filled.ViewList
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -90,6 +91,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.cloud.CloudAccount
 import com.example.data.cloud.CloudBrowserUiState
@@ -198,6 +200,7 @@ fun FilesScreen(
     var newFileName by remember { mutableStateOf("") }
     var newFileContent by remember { mutableStateOf("") }
     var showSortMenu by remember { mutableStateOf(false) }
+    var showCreateMenu by remember { mutableStateOf(false) }
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(currentSource) {
@@ -508,8 +511,6 @@ fun FilesScreen(
                     viewMode = viewMode,
                     sortBy = sortBy,
                     showSortMenu = showSortMenu,
-                    showHiddenFiles = showHiddenFiles,
-                    onToggleHiddenFiles = onToggleHiddenFiles,
                     onToggleViewMode = onToggleViewMode,
                     onShowSortMenu = { showSortMenu = true },
                     onDismissSortMenu = { showSortMenu = false },
@@ -714,27 +715,55 @@ fun FilesScreen(
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box {
                     FloatingActionButton(
-                        onClick = { showNewFileDialog = true },
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = primaryAccent,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("fab_new_file")
-                    ) {
-                        Icon(Icons.Default.NoteAdd, contentDescription = stringResource(R.string.files_new_file), modifier = Modifier.size(22.dp))
-                    }
-
-                    FloatingActionButton(
-                        onClick = { showNewFolderDialog = true },
+                        onClick = { showCreateMenu = true },
                         containerColor = primaryAccent,
                         contentColor = Color.White,
                         modifier = Modifier
                             .size(54.dp)
-                            .testTag("fab_new_folder")
+                            .testTag("fab_create_menu")
                     ) {
-                        Icon(Icons.Default.CreateNewFolder, contentDescription = stringResource(R.string.files_new_folder), modifier = Modifier.size(26.dp))
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = stringResource(R.string.action_add),
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showCreateMenu,
+                        onDismissRequest = { showCreateMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.files_new_folder), fontWeight = FontWeight.Medium) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.CreateNewFolder,
+                                    contentDescription = null,
+                                    tint = primaryAccent
+                                )
+                            },
+                            onClick = {
+                                showCreateMenu = false
+                                showNewFolderDialog = true
+                            },
+                            modifier = Modifier.testTag("fab_new_folder")
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.files_new_file), fontWeight = FontWeight.Medium) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.NoteAdd,
+                                    contentDescription = null,
+                                    tint = primaryAccent
+                                )
+                            },
+                            onClick = {
+                                showCreateMenu = false
+                                showNewFileDialog = true
+                            },
+                            modifier = Modifier.testTag("fab_new_file")
+                        )
                     }
                 }
             }
@@ -745,6 +774,11 @@ fun FilesScreen(
     if (showNewFolderDialog) {
         AlertDialog(
             onDismissRequest = { showNewFolderDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .fillMaxWidth()
+                .widthIn(min = 280.dp, max = 560.dp),
             title = { Text(stringResource(R.string.files_new_folder), fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
@@ -780,6 +814,11 @@ fun FilesScreen(
     if (showNewFileDialog) {
         AlertDialog(
             onDismissRequest = { showNewFileDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .fillMaxWidth()
+                .widthIn(min = 280.dp, max = 560.dp),
             title = { Text(stringResource(R.string.files_new_file), fontWeight = FontWeight.Bold) },
             text = {
                 Column {
@@ -1073,8 +1112,6 @@ private fun BreadcrumbAndControlsBar(
     viewMode: ViewMode,
     sortBy: FileSortBy,
     showSortMenu: Boolean,
-    showHiddenFiles: Boolean = false,
-    onToggleHiddenFiles: () -> Unit = {},
     onToggleViewMode: () -> Unit,
     onShowSortMenu: () -> Unit,
     onDismissSortMenu: () -> Unit,
@@ -1133,15 +1170,6 @@ private fun BreadcrumbAndControlsBar(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-            }
-
-            IconButton(onClick = onToggleHiddenFiles, modifier = Modifier.size(32.dp).testTag("toggle_hidden_button")) {
-                Icon(
-                    imageVector = if (showHiddenFiles) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                    contentDescription = if (showHiddenFiles) stringResource(R.string.files_hide_hidden) else stringResource(R.string.files_show_hidden),
-                    tint = if (showHiddenFiles) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
             }
 
             IconButton(onClick = onRefresh, modifier = Modifier.size(32.dp).testTag("rescan_files_button")) {

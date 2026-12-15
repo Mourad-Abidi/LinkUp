@@ -90,6 +90,13 @@ class FilesScreenTest {
         assertTrue(composeRule.onAllNodesWithText("SD Card").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("USB / OTG").fetchSemanticsNodes().isEmpty())
 
+        // Hide icon button is removed from the File page top controls, while other controls stay intact
+        assertTrue(
+            "Expected Hide icon button to be removed from File page",
+            composeRule.onAllNodesWithTag("toggle_hidden_button").fetchSemanticsNodes().isEmpty()
+        )
+        composeRule.onNodeWithTag("rescan_files_button").assertIsDisplayed()
+
         // Category labels ("All Files", "Images", "Videos", "Documents", etc.) are removed
         val removedLabels = listOf(
             "All Files",
@@ -269,5 +276,71 @@ class FilesScreenTest {
         composeRule.onNodeWithTag("unified_search_input").performTextInput("DriveReport")
         composeRule.waitForIdle()
         composeRule.onNodeWithText("DriveReport.pdf").assertIsDisplayed()
+    }
+
+    @Test
+    fun filesScreenCombinesNewFileAndNewFolderIntoSingleAddFab() {
+        composeRule.setContent {
+            LinkUpTheme {
+                FilesScreen(
+                    currentSource = StorageSource.LOCAL,
+                    availableSources = listOf(StorageSource.LOCAL),
+                    currentPath = "/storage/emulated/0",
+                    files = emptyList(),
+                    viewMode = ViewMode.LIST,
+                    sortBy = FileSortBy.NAME,
+                    sortAscending = true,
+                    selectedCategory = FileCategory.ALL,
+                    selectedFiles = emptySet(),
+                    isMultiSelectMode = false,
+                    hasClipboard = false,
+                    onSourceChange = {},
+                    onNavigateTo = {},
+                    onNavigateUp = {},
+                    onToggleViewMode = {},
+                    onSortChange = {},
+                    onCategoryChange = {},
+                    onFileClick = {},
+                    onFileLongClick = {},
+                    onFileFavoriteToggle = {},
+                    onFileMoreClick = {},
+                    onSelectAll = {},
+                    onClearSelection = {},
+                    onDeleteSelected = {},
+                    onCopySelected = {},
+                    onCutSelected = {},
+                    onPasteClipboard = {},
+                    onCompressSelected = {},
+                    onCreateFolder = {},
+                    onCreateTextFile = { _, _ -> }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Single '+' FAB is visible, while separate file/folder FABs are not directly displayed
+        composeRule.onNodeWithTag("fab_create_menu").assertIsDisplayed()
+        assertTrue(composeRule.onAllNodesWithTag("fab_new_folder").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("fab_new_file").fetchSemanticsNodes().isEmpty())
+
+        // Opening the '+' FAB shows both New Folder and New Text File options
+        composeRule.onNodeWithTag("fab_create_menu").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("fab_new_folder").assertIsDisplayed()
+        composeRule.onNodeWithTag("fab_new_file").assertIsDisplayed()
+
+        // Clicking New Folder opens the folder creation dialog
+        composeRule.onNodeWithTag("fab_new_folder").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("New Folder").assertIsDisplayed()
+        composeRule.onNodeWithText("Cancel").performClick()
+        composeRule.waitForIdle()
+
+        // Re-opening '+' FAB and clicking New Text File opens the text file creation dialog
+        composeRule.onNodeWithTag("fab_create_menu").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("fab_new_file").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("New Text File").assertIsDisplayed()
     }
 }

@@ -29,6 +29,8 @@ import com.example.R
 import com.example.ui.theme.DarkPrimaryBackground
 import com.example.util.LocalAppPreferences
 import com.example.util.LocalDevicePerformanceProfile
+import com.example.util.rememberAllowAmbientMotion
+import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
@@ -36,6 +38,7 @@ fun BackgroundAtmosphere(modifier: Modifier = Modifier) {
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val prefs = LocalAppPreferences.current
     val perfProfile = LocalDevicePerformanceProfile.current
+    val allowAmbientMotion = rememberAllowAmbientMotion()
     val accentColor = prefs.accentColor
     val bgDrawable = if (isDark) R.drawable.bg_linkup_dark else R.drawable.bg_linkup_light
 
@@ -75,7 +78,7 @@ fun BackgroundAtmosphere(modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxSize()
         )
 
-        if (prefs.animatedWavesEnabled && prefs.animationsEnabled && perfProfile.enableComplexAnimations) {
+        if (allowAmbientMotion) {
             val transition = rememberInfiniteTransition(label = "bg_waves")
             val phase by transition.animateFloat(
                 initialValue = 0f,
@@ -140,4 +143,82 @@ fun BackgroundAtmosphere(modifier: Modifier = Modifier) {
                 .background(overlayBrush)
         )
     }
+}
+
+/**
+ * Lightweight GPU-friendly ambient radial aura overlay for LinkUp onboarding screens.
+ * Uses cached brushes and skips continuous motion on low-end devices or when reduced motion is active.
+ */
+@Composable
+fun OnboardingAmbientOverlay(
+    accentColor: Color,
+    isDark: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val allowAmbientMotion = rememberAllowAmbientMotion()
+    val secondaryColor = MaterialTheme.colorScheme.secondary
+    val tertiaryColor = MaterialTheme.colorScheme.tertiary
+
+    val driftPhase = if (allowAmbientMotion) {
+        val transition = rememberInfiniteTransition(label = "onboarding_ambient_drift")
+        val value by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * Math.PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 9000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "onboarding_drift_phase"
+        )
+        value
+    } else {
+        0f
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val w = size.width.coerceAtLeast(1f)
+                val h = size.height.coerceAtLeast(1f)
+                val topRadius = (w * 0.62f).coerceAtLeast(1f)
+                val bottomRadius = (w * 0.56f).coerceAtLeast(1f)
+                val topGlowColors = listOf(
+                    accentColor.copy(alpha = if (isDark) 0.16f else 0.11f),
+                    Color.Transparent
+                )
+                val bottomGlowColors = listOf(
+                    tertiaryColor.copy(alpha = if (isDark) 0.12f else 0.08f),
+                    secondaryColor.copy(alpha = if (isDark) 0.05f else 0.03f),
+                    Color.Transparent
+                )
+
+                onDrawBehind {
+                    val driftX = if (allowAmbientMotion) cos(driftPhase) * (w * 0.05f) else 0f
+                    val driftY = if (allowAmbientMotion) sin(driftPhase) * (h * 0.025f) else 0f
+
+                    val topCenter = Offset(w * 0.80f + driftX, h * 0.16f + driftY)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = topGlowColors,
+                            center = topCenter,
+                            radius = topRadius
+                        ),
+                        radius = topRadius,
+                        center = topCenter
+                    )
+
+                    val bottomCenter = Offset(w * 0.20f - driftX, h * 0.82f - driftY)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = bottomGlowColors,
+                            center = bottomCenter,
+                            radius = bottomRadius
+                        ),
+                        radius = bottomRadius,
+                        center = bottomCenter
+                    )
+                }
+            }
+    )
 }

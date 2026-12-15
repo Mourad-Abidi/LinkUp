@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -401,10 +402,11 @@ class ExploreAndSmartDiscoveryTest {
         // Removed widgets must NOT exist
         assertEquals(0, composeRule.onAllNodesWithText("Latest Pictures", ignoreCase = true).fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithText("Video Player", ignoreCase = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("explore_my_shortcuts_widget").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("My Shortcuts", ignoreCase = true).fetchSemanticsNodes().size)
 
-        // Verify strict top-to-bottom order of the 5 sections
+        // Verify strict top-to-bottom order of the 4 remaining sections
         val tasksTop = composeRule.onNodeWithTag("explore_tasks_card").fetchSemanticsNode().boundsInRoot.top
-        val shortcutsTop = composeRule.onNodeWithTag("explore_my_shortcuts_widget").fetchSemanticsNode().boundsInRoot.top
         composeRule.onNodeWithTag("explore_screen").performScrollToNode(hasTestTag("explore_music_player_card"))
         val musicTop = composeRule.onNodeWithTag("explore_music_player_card").fetchSemanticsNode().boundsInRoot.top
 
@@ -419,8 +421,7 @@ class ExploreAndSmartDiscoveryTest {
         composeRule.onNodeWithTag("explore_screen").performScrollToNode(hasTestTag("explore_smart_discovery_card"))
         composeRule.waitForIdle()
 
-        assertTrue("Tasks must precede My Shortcuts", tasksTop < shortcutsTop)
-        assertTrue("My Shortcuts must precede Music Player", shortcutsTop <= musicTop || musicTop >= 0f)
+        assertTrue("Tasks must precede Music Player", tasksTop <= musicTop || musicTop >= 0f)
 
         // Tap each of the 5 independent discovery buttons and verify distinct callbacks
         composeRule.onNodeWithTag("explore_discovery_large_files").performClick()

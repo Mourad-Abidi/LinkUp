@@ -6,6 +6,11 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PermissionInfo
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
@@ -25,6 +30,8 @@ import com.example.data.model.InstalledAppSort
 import com.example.data.model.InstalledAppsCatalogUtils
 import com.example.ui.screens.ToolsScreen
 import com.example.ui.screens.apps.ApplicationsManagerScreen
+import com.example.ui.search.UnifiedSearchBarStrip
+import com.example.ui.search.UnifiedSearchTypeFilter
 import com.example.ui.theme.LinkUpTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -263,19 +270,36 @@ class ApplicationsManagerTest {
 
         composeRule.setContent {
             LinkUpTheme {
-                ApplicationsManagerScreen(
-                    repository = repository,
-                    apps = listOf(userApp, systemApp),
-                    isLoading = false,
-                    onRefreshApps = {},
-                    onBack = {},
-                    onShowMessage = {}
-                )
+                var query by remember { mutableStateOf("") }
+                Column {
+                    UnifiedSearchBarStrip(
+                        query = query,
+                        onQueryChange = { query = it },
+                        onClearQuery = { query = "" },
+                        onClose = { query = "" },
+                        placeholder = "Search apps",
+                        showTypeFilters = false,
+                        selectedFilter = UnifiedSearchTypeFilter.ALL,
+                        onSelectFilter = {},
+                        requestFocusOnMount = false
+                    )
+                    ApplicationsManagerScreen(
+                        repository = repository,
+                        apps = listOf(userApp, systemApp),
+                        isLoading = false,
+                        onRefreshApps = {},
+                        onBack = {},
+                        onShowMessage = {},
+                        externalSearchQuery = query,
+                        onClearExternalSearch = { query = "" }
+                    )
+                }
             }
         }
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("applications_manager_screen").assertIsDisplayed()
+        composeRule.onAllNodesWithTag("apps_search_input").assertCountEquals(0)
         composeRule.onNodeWithTag("app_item_com.demo.notes").assertIsDisplayed()
         composeRule.onNodeWithTag("app_item_com.android.calculator2").assertIsDisplayed()
 
@@ -285,10 +309,10 @@ class ApplicationsManagerTest {
         composeRule.onAllNodesWithTag("app_item_com.demo.notes").assertCountEquals(0)
         composeRule.onNodeWithTag("app_item_com.android.calculator2").assertIsDisplayed()
 
-        // Filter back to All and search for Notes
+        // Filter back to All and search via top-bar unified search for Notes
         composeRule.onNodeWithTag("apps_filter_all").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("apps_search_input").performTextInput("Notes")
+        composeRule.onNodeWithTag("unified_search_input").performTextInput("Notes")
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("app_item_com.demo.notes").assertIsDisplayed()
         composeRule.onAllNodesWithTag("app_item_com.android.calculator2").assertCountEquals(0)

@@ -2,6 +2,8 @@ package com.example.ui.screens.auth
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -82,8 +84,10 @@ import com.example.R
 import com.example.data.local.AuthManager
 import com.example.data.local.AuthSessionState
 import com.example.ui.components.BackgroundAtmosphere
+import com.example.ui.components.OnboardingAmbientOverlay
 import com.example.ui.theme.DarkPrimaryBackground
 import com.example.util.LocalAppPreferences
+import com.example.util.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -95,6 +99,7 @@ fun AuthContainerPage(
     val authState by authManager.authState.collectAsState()
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val primaryAccent = LocalAppPreferences.current.accentColor
+    val reducedMotion = rememberReducedMotion()
 
     Box(
         modifier = Modifier
@@ -102,6 +107,7 @@ fun AuthContainerPage(
             .testTag("auth_root_container")
     ) {
         BackgroundAtmosphere()
+        OnboardingAmbientOverlay(accentColor = primaryAccent, isDark = isDark)
 
         Column(
             modifier = Modifier
@@ -120,7 +126,13 @@ fun AuthContainerPage(
             ) {
                 AnimatedContent(
                     targetState = authState,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    transitionSpec = {
+                        if (reducedMotion) {
+                            fadeIn(snap()) togetherWith fadeOut(snap())
+                        } else {
+                            fadeIn(tween(220)) togetherWith fadeOut(tween(180))
+                        }
+                    },
                     label = "linkup_auth_state_transition"
                 ) { state ->
                     when (state) {

@@ -16,30 +16,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Assignment
-import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DriveFileRenameOutline
-import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FolderOff
-import androidx.compose.material.icons.filled.FolderZip
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
@@ -48,29 +38,21 @@ import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SdStorage
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.TaskAlt
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Update
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -88,16 +70,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.local.ExploreRepository
 import com.example.data.local.VaultManager
 import com.example.data.model.CloudStorageInsight
-import com.example.data.model.ExploreShortcutConfig
 import com.example.data.model.FileCategory
 import com.example.data.model.FileItem
 import com.example.data.model.InternalStorageInsight
@@ -134,31 +113,15 @@ private data class SmartDiscoveryEntry(
     val onClick: () -> Unit
 )
 
-@androidx.annotation.StringRes
-private fun shortcutTitleRes(shortcutId: String): Int? = when (shortcutId) {
-    "storage_analyzer" -> R.string.explore_shortcut_storage_analyzer
-    "compress_zip" -> R.string.explore_shortcut_compress_zip
-    "secure_sharing" -> R.string.explore_shortcut_linkup_share
-    "tasks_tool" -> R.string.explore_shortcut_tasks
-    "hidden_files" -> R.string.explore_shortcut_hidden_items
-    "pdf_converter" -> R.string.explore_shortcut_files_converter
-    "batch_rename" -> R.string.explore_shortcut_batch_rename
-    "block_note" -> R.string.explore_shortcut_block_note
-    "ai_file_assistant" -> R.string.explore_shortcut_ai_assistant
-    else -> null
-}
-
 /**
  * LinkUp Explore Page
  *
  * Exact widget order:
  * 1. Tasks
- * 2. My Shortcuts
- * 3. Music Player (standalone)
- * 4. Storage Insights (Internal Storage, SD Card, Cloud Storage — separate sources)
- * 5. Smart File Discovery (5 dedicated tool entry points)
+ * 2. Music Player (standalone)
+ * 3. Storage Insights (Internal Storage, SD Card, Cloud Storage — separate sources)
+ * 4. Smart File Discovery (5 dedicated tool entry points)
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExploreScreen(
     storageDevice: StorageDevice?,
@@ -226,9 +189,6 @@ fun ExploreScreen(
         actualVaultManager.getSubscriptionStatus() == "FREE"
     }
 
-    val exploreRepo = remember { ExploreRepository(context) }
-    var currentShortcuts by remember { mutableStateOf(exploreRepo.getSavedShortcuts()) }
-
     // Theme tokens matching LinkUp Glassmorphism / Modern Design
     val cardBg = if (isDark) Color(0xFF071426).copy(alpha = 0.94f) else Color(0xFFFFFFFF)
     val innerTileBg = if (isDark) Color(0xFF0F2038) else Color(0xFFF8FAFC)
@@ -240,7 +200,6 @@ fun ExploreScreen(
     val proEmerald = Color(0xFF10B981)
     val warnAmber = Color(0xFFF59E0B)
 
-    var showShortcutsSheet by remember { mutableStateOf(false) }
     var showCreateTaskDialog by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(isPremiumActive) {
         if (!isPremiumActive) {
@@ -335,7 +294,7 @@ fun ExploreScreen(
         )
     }
 
-    // Unified Search filtering across the 5 widgets
+    // Unified Search filtering across the 4 widgets
     val isSearchFiltering = externalSearchQuery.isNotBlank() || externalTypeFilter != UnifiedSearchTypeFilter.ALL
 
     val matchingTasks = remember(tasks, externalSearchQuery, externalTypeFilter, isSearchFiltering) {
@@ -359,22 +318,6 @@ fun ExploreScreen(
     val tasksTitleStr = stringResource(R.string.tasks_title)
     val showTasksCard = !isSearchFiltering || matchingTasks.isNotEmpty() ||
         (externalTypeFilter == UnifiedSearchTypeFilter.ALL && UnifiedSearchMatcher.matchesQuery(tasksTitleStr, externalSearchQuery))
-
-    val shortcutLabels = currentShortcuts.associate { sc ->
-        val resId = shortcutTitleRes(sc.id)
-        sc.id to (if (resId != null) stringResource(resId) else sc.title)
-    }
-    val matchingShortcuts = remember(currentShortcuts, shortcutLabels, externalSearchQuery, externalTypeFilter, isSearchFiltering) {
-        if (!isSearchFiltering) currentShortcuts
-        else if (externalTypeFilter == UnifiedSearchTypeFilter.ALL) {
-            currentShortcuts.filter {
-                UnifiedSearchMatcher.matchesAnyField(externalSearchQuery, shortcutLabels[it.id].orEmpty(), it.title, it.toolId)
-            }
-        } else emptyList()
-    }
-    val myShortcutsTitleStr = stringResource(R.string.explore_my_shortcuts)
-    val showShortcutsCard = !isSearchFiltering || matchingShortcuts.isNotEmpty() ||
-        (externalTypeFilter == UnifiedSearchTypeFilter.ALL && UnifiedSearchMatcher.matchesQuery(myShortcutsTitleStr, externalSearchQuery))
 
     val musicPlayerStr = stringResource(R.string.tool_music_player)
     val showMusicCard = !isSearchFiltering || (
@@ -415,14 +358,14 @@ fun ExploreScreen(
     }
     val showSmartDiscoveryCard = !isSearchFiltering || matchingDiscovery.isNotEmpty()
 
-    val hasAnySearchMatch = showTasksCard || showShortcutsCard || showMusicCard || showStorageInsightsCard || showSmartDiscoveryCard
+    val hasAnySearchMatch = showTasksCard || showMusicCard || showStorageInsightsCard || showSmartDiscoveryCard
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .testTag("explore_screen"),
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         if (isSearchFiltering && !hasAnySearchMatch) {
             item(key = "explore_search_empty") {
@@ -899,190 +842,7 @@ fun ExploreScreen(
         }
 
         // =========================================================================
-        // 2. MY SHORTCUTS WIDGET
-        // =========================================================================
-        if (showShortcutsCard) {
-            item(key = "explore_shortcuts_widget") {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = cardBg),
-                    border = CardDefaults.outlinedCardBorder().copy(
-                        brush = Brush.linearGradient(listOf(cardBorder, cardBorder.copy(alpha = 0.6f)))
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("explore_my_shortcuts_widget")
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(26.dp)
-                                        .clip(CircleShape)
-                                        .background(brandBlue),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Shield,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.explore_my_shortcuts),
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = sectionHeaderColor
-                                )
-                            }
-
-                            IconButton(
-                                onClick = {
-                                    ShareSoundManager.playClick()
-                                    showShortcutsSheet = true
-                                },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("explore_shortcuts_customize_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Tune,
-                                    contentDescription = stringResource(R.string.explore_manage_shortcuts),
-                                    tint = brandBlue,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            contentPadding = PaddingValues(horizontal = 2.dp)
-                        ) {
-                            items(matchingShortcuts, key = { it.id }) { shortcut ->
-                                val isLocked = shortcut.isPremium && isSubscriptionExpired
-                                val iconVector = getIconForShortcut(shortcut.iconName)
-                                val scTitle = shortcutTitleRes(shortcut.id)?.let { stringResource(it) } ?: shortcut.title
-
-                                Column(
-                                    modifier = Modifier
-                                        .width(72.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(innerTileBg)
-                                        .border(0.8.dp, innerBorder, RoundedCornerShape(14.dp))
-                                        .clickable {
-                                            ShareSoundManager.playClick()
-                                            val lockedNow = shortcut.isPremium && !actualVaultManager.isPremiumActive()
-                                            if (lockedNow) {
-                                                onOpenPremium?.invoke()
-                                            } else {
-                                                onOpenTool?.invoke(shortcut.toolId)
-                                            }
-                                        }
-                                        .padding(vertical = 10.dp, horizontal = 4.dp)
-                                        .testTag("explore_shortcut_${shortcut.id}"),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(Color(shortcut.badgeColorHex)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = iconVector,
-                                            contentDescription = scTitle.replace("\n", " "),
-                                            tint = Color.White,
-                                            modifier = Modifier.size(19.dp)
-                                        )
-                                        if (isLocked) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(Color.Black.copy(alpha = 0.5f)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Lock,
-                                                    contentDescription = stringResource(R.string.tools_locked),
-                                                    tint = warnAmber,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(6.dp))
-
-                                    Text(
-                                        text = scTitle,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isLocked) subtextColor else sectionHeaderColor,
-                                        textAlign = TextAlign.Center,
-                                        lineHeight = 12.sp,
-                                        maxLines = 2
-                                    )
-                                }
-                            }
-
-                            item(key = "add_shortcut_tile") {
-                                Column(
-                                    modifier = Modifier
-                                        .width(72.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(innerTileBg.copy(alpha = 0.72f))
-                                        .border(1.dp, innerBorder, RoundedCornerShape(14.dp))
-                                        .clickable {
-                                            ShareSoundManager.playClick()
-                                            showShortcutsSheet = true
-                                        }
-                                        .padding(vertical = 10.dp, horizontal = 4.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(brandBlue.copy(alpha = 0.15f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Add,
-                                            contentDescription = stringResource(R.string.explore_add_shortcut_desc),
-                                            tint = brandBlue,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = stringResource(R.string.explore_add_tool_multiline),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = brandBlue,
-                                        textAlign = TextAlign.Center,
-                                        lineHeight = 12.sp,
-                                        maxLines = 2
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // =========================================================================
-        // 3. MUSIC PLAYER (Standalone — Video Player & Latest Pictures removed)
+        // 2. MUSIC PLAYER (Standalone — Video Player & Latest Pictures removed)
         // =========================================================================
         if (showMusicCard) {
             item(key = "explore_music_player_widget") {
@@ -1266,7 +1026,7 @@ fun ExploreScreen(
         }
 
         // =========================================================================
-        // 4. STORAGE INSIGHTS (Internal, SD Card, Cloud Storage — NEVER combined)
+        // 3. STORAGE INSIGHTS (Internal, SD Card, Cloud Storage — NEVER combined)
         // =========================================================================
         if (showStorageInsightsCard) {
             item(key = "explore_storage_insights_widget") {
@@ -1295,7 +1055,7 @@ fun ExploreScreen(
         }
 
         // =========================================================================
-        // 5. SMART FILE DISCOVERY (5 Independent Pages)
+        // 4. SMART FILE DISCOVERY (5 Independent Pages)
         // =========================================================================
         if (showSmartDiscoveryCard) {
             item(key = "explore_smart_discovery_widget") {
@@ -1439,130 +1199,6 @@ fun ExploreScreen(
                 showCreateTaskDialog = false
             }
         )
-    }
-
-    // =========================================================================
-    // MODAL: SHORTCUT MANAGEMENT SHEET
-    // =========================================================================
-    if (showShortcutsSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = { showShortcutsSheet = false },
-            sheetState = sheetState,
-            containerColor = if (isDark) Color(0xFF071426) else Color.White
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = stringResource(R.string.explore_manage_shortcuts),
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = sectionHeaderColor
-                        )
-                        Text(
-                            text = stringResource(R.string.explore_manage_shortcuts_desc),
-                            fontSize = 11.sp,
-                            color = subtextColor
-                        )
-                    }
-
-                    IconButton(onClick = { showShortcutsSheet = false }) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close), tint = subtextColor)
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                LazyColumn(
-                    modifier = Modifier.height(300.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(exploreRepo.allAvailableShortcuts, key = { it.id }) { shortcut ->
-                        val isAdded = currentShortcuts.any { it.id == shortcut.id }
-                        val isLocked = shortcut.isPremium && isSubscriptionExpired
-                        val scTitle = (shortcutTitleRes(shortcut.id)?.let { stringResource(it) } ?: shortcut.title).replace("\n", " ")
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(innerTileBg)
-                                .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(shortcut.badgeColorHex)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = getIconForShortcut(shortcut.iconName),
-                                        contentDescription = scTitle,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column {
-                                    Text(
-                                        text = scTitle,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = sectionHeaderColor
-                                    )
-                                    if (shortcut.isPremium) {
-                                        Text(
-                                            text = if (isLocked) stringResource(R.string.explore_locked_badge)
-                                            else if (isPremiumActive) stringResource(R.string.explore_pro_active_badge)
-                                            else stringResource(R.string.explore_pro_badge),
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isLocked) warnAmber else proEmerald
-                                        )
-                                    }
-                                }
-                            }
-
-                            TextButton(
-                                onClick = {
-                                    ShareSoundManager.playClick()
-                                    val updated = if (isAdded) {
-                                        currentShortcuts.filter { it.id != shortcut.id }
-                                    } else {
-                                        currentShortcuts + shortcut
-                                    }
-                                    currentShortcuts = updated
-                                    exploreRepo.saveShortcuts(updated)
-                                }
-                            ) {
-                                Text(
-                                    text = if (isAdded) stringResource(R.string.action_remove) else stringResource(R.string.action_add),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isAdded) Color(0xFFEF4444) else brandBlue
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-        }
     }
 }
 
@@ -2089,23 +1725,6 @@ private fun categoryColor(category: FileCategory): Color {
         FileCategory.APK, FileCategory.APPLICATIONS -> Color(0xFF10B981)
         FileCategory.DOWNLOADS -> Color(0xFF14B8A6)
         else -> Color(0xFF64748B)
-    }
-}
-
-private fun getIconForShortcut(iconName: String): ImageVector {
-    return when (iconName) {
-        "PIE" -> Icons.Default.PieChart
-        "ARCHIVE" -> Icons.Default.FolderZip
-        "LOCK" -> Icons.Default.Lock
-        "DOC" -> Icons.Default.Description
-        "EDIT" -> Icons.Default.DriveFileRenameOutline
-        "SHARE" -> Icons.Default.Share
-        "NOTE" -> Icons.Default.EventNote
-        "IMAGE" -> Icons.Default.Image
-        "AI" -> Icons.Default.AutoFixHigh
-        "TASKS" -> Icons.Default.TaskAlt
-        "HIDDEN" -> Icons.Default.VisibilityOff
-        else -> Icons.Default.Shield
     }
 }
 

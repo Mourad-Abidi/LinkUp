@@ -30,12 +30,10 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -51,8 +49,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -119,7 +115,6 @@ fun ApplicationsManagerScreen(
 
     var selectedFilter by rememberSaveable { mutableStateOf(InstalledAppFilter.ALL) }
     var selectedSort by rememberSaveable { mutableStateOf(InstalledAppSort.NAME_ASC) }
-    var localSearchQuery by rememberSaveable { mutableStateOf("") }
     var showSortMenu by remember { mutableStateOf(false) }
     var selectedPackageName by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -147,20 +142,12 @@ fun ApplicationsManagerScreen(
         }
     }
 
-    val effectiveQuery = remember(localSearchQuery, externalSearchQuery) {
-        when {
-            localSearchQuery.isNotBlank() -> localSearchQuery
-            externalSearchQuery.isNotBlank() -> externalSearchQuery
-            else -> ""
-        }
-    }
-
-    val filteredApps = remember(apps, selectedFilter, selectedSort, effectiveQuery) {
+    val filteredApps = remember(apps, selectedFilter, selectedSort, externalSearchQuery) {
         InstalledAppsCatalogUtils.filterAndSort(
             apps = apps,
             filter = selectedFilter,
             sort = selectedSort,
-            query = effectiveQuery
+            query = externalSearchQuery
         )
     }
 
@@ -215,56 +202,6 @@ fun ApplicationsManagerScreen(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Search Input
-            OutlinedTextField(
-                value = localSearchQuery,
-                onValueChange = { localSearchQuery = it },
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.apps_search_placeholder),
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = stringResource(R.string.apps_search_placeholder),
-                        tint = accentColor
-                    )
-                },
-                trailingIcon = {
-                    if (localSearchQuery.isNotEmpty() || externalSearchQuery.isNotEmpty()) {
-                        IconButton(
-                            onClick = {
-                                localSearchQuery = ""
-                                onClearExternalSearch()
-                            },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("apps_search_clear")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = stringResource(R.string.search_clear_desc)
-                            )
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = accentColor,
-                    unfocusedBorderColor = if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFCBD5E1),
-                    focusedContainerColor = if (isDark) Color(0xFF0A1D37).copy(alpha = 0.65f) else Color.White.copy(alpha = 0.85f),
-                    unfocusedContainerColor = if (isDark) Color(0xFF0A1D37).copy(alpha = 0.50f) else Color.White.copy(alpha = 0.72f)
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("apps_search_input")
-            )
-
             // Filter Pills
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -466,11 +403,10 @@ fun ApplicationsManagerScreen(
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                if (selectedFilter != InstalledAppFilter.ALL || effectiveQuery.isNotBlank()) {
+                                if (selectedFilter != InstalledAppFilter.ALL || externalSearchQuery.isNotBlank()) {
                                     Button(
                                         onClick = {
                                             selectedFilter = InstalledAppFilter.ALL
-                                            localSearchQuery = ""
                                             onClearExternalSearch()
                                         },
                                         colors = ButtonDefaults.buttonColors(containerColor = accentColor),
