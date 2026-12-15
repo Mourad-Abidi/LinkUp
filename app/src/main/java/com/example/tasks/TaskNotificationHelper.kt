@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -13,6 +14,7 @@ import com.example.MainActivity
 import com.example.R
 import com.example.data.model.TaskDateTimeHelper
 import com.example.data.model.TaskItem
+import com.example.data.model.TaskNotificationSound
 import com.example.data.model.TaskPriority
 import com.example.util.LocaleHelper
 import com.example.util.NotificationHelper
@@ -30,19 +32,77 @@ object TaskNotificationHelper {
         return NOTIFICATION_ID_BASE + ((taskId and 0x7FFFL).toInt())
     }
 
-    fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val locCtx = LocaleHelper.withPersistedLocale(context.applicationContext)
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+    fun reminderChannelIdFor(
+        sound: TaskNotificationSound,
+        vibrationEnabled: Boolean,
+        isOverdue: Boolean = false
+    ): String {
+        val kind = if (isOverdue) "overdue" else "rem"
+        val vib = if (vibrationEnabled) "vib1" else "vib0"
+        return "linkup_tasks_${kind}_${sound.id}_$vib"
+    }
+
+    fun ensureChannel(
+        context: Context,
+        sound: TaskNotificationSound = TaskNotificationPrefs.getSettings(context).normalReminderSound,
+        vibrationEnabled: Boolean = TaskNotificationPrefs.getSettings(context).vibrationEnabled,
+        isOverdue: Boolean = false
+    ): String {
+        val channelId = reminderChannelIdFor(sound, vibrationEnabled, isOverdue)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return channelId
+
+        val appContext = context.applicationContext
+        val locCtx = LocaleHelper.withPersistedLocale(appContext)
+        val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return channelId
+
+        val soundLabel = locCtx.getString(sound.labelRes)
+        val baseTitle = if (isOverdue) {
+            locCtx.getString(R.string.tasks_notif_overdue_channel_name)
+        } else {
+            locCtx.getString(R.string.tasks_notif_channel_name)
+        }
+        val channelDesc = if (isOverdue) {
+            locCtx.getString(R.string.tasks_notif_overdue_channel_desc)
+        } else {
+            locCtx.getString(R.string.tasks_notif_channel_desc)
+        }
+
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+
         val channel = NotificationChannel(
-            CHANNEL_TASK_REMINDERS,
-            locCtx.getString(R.string.tasks_notif_channel_name),
+            channelId,
+            "$baseTitle ($soundLabel)",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = locCtx.getString(R.string.tasks_notif_channel_desc)
-            enableVibration(true)
+            description = channelDesc
+            enableVibration(vibrationEnabled)
+            val soundUri = TaskSoundPlayer.soundUri(appContext, sound)
+            if (sound != TaskNotificationSound.SILENT && soundUri != null) {
+                setSound(soundUri, audioAttributes)
+            } else {
+                setSound(null, null)
+            }
         }
         manager.createNotificationChannel(channel)
+        return channelId
+    }
+
+    fun resolveSoundForTask(
+        context: Context,
+        task: TaskItem,
+        isOverdue: Boolean
+    ): TaskNotificationSound {
+        val settings = TaskNotificationPrefs.getSettings(context)
+        val overrideSound = TaskNotificationSound.fromId(task.customSoundId)
+        if (overrideSound != null) return overrideSound
+        return when {
+            isOverdue && settings.overdueAlertsEnabled -> settings.overdueAlertSound
+            task.priority == TaskPriority.HIGH && settings.priorityEscalationEnabled -> settings.importantTaskSound
+            else -> settings.normalReminderSound
+        }
     }
 
     fun createOpenTaskIntent(context: Context, taskId: Long): Intent {
@@ -82,16 +142,29 @@ object TaskNotificationHelper {
         )
     }
 
-    fun showTaskReminder(context: Context, task: TaskItem): Boolean {
+    fun showTaskReminder(
+        context: Context,
+        task: TaskItem,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Boolean {
         val appContext = context.applicationContext
         val locCtx = LocaleHelper.withPersistedLocale(appContext)
         val locale = LocaleHelper.toLocale(LocaleHelper.getPersistedLanguageTag(appContext))
-        ensureChannel(appContext)
+        val settings = TaskNotificationPrefs.getSettings(appContext)
+        val isOverdue = TaskDateTimeHelper.isOverdue(task, nowMillis)
+        val selectedSound = resolveSoundForTask(appContext, task, isOverdue)
+        val channelId = ensureChannel(
+            context = appContext,
+            sound = selectedSound,
+            vibrationEnabled = settings.vibrationEnabled,
+            isOverdue = isOverdue
+        )
+
         if (!NotificationHelper.hasNotificationPermission(appContext)) {
             return false
         }
 
-        val dueSummary = TaskDateTimeHelper.formatDueSummary(locCtx, task, locale = locale)
+        val dueSummary = TaskDateTimeHelper.formatDueSummary(locCtx, task, nowMillis, locale)
         val priorityPrefix = if (task.priority == TaskPriority.HIGH) locCtx.getString(R.string.tasks_notif_high_priority) else ""
         val contentLine = buildString {
             append(priorityPrefix)
@@ -102,10 +175,16 @@ object TaskNotificationHelper {
                 append(task.description.trim())
             }
         }
+        val titleText = task.title.ifBlank { locCtx.getString(R.string.tasks_title) }
+        val displayTitle = if (isOverdue) {
+            locCtx.getString(R.string.tasks_notif_overdue_title_fmt, titleText)
+        } else {
+            titleText
+        }
 
-        val builder = NotificationCompat.Builder(appContext, CHANNEL_TASK_REMINDERS)
+        val builder = NotificationCompat.Builder(appContext, channelId)
             .setSmallIcon(R.drawable.ic_widget_tasks_logo)
-            .setContentTitle(task.title.ifBlank { locCtx.getString(R.string.tasks_title) })
+            .setContentTitle(displayTitle)
             .setContentText(contentLine)
             .setStyle(NotificationCompat.BigTextStyle().bigText(contentLine))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -117,6 +196,13 @@ object TaskNotificationHelper {
                 locCtx.getString(R.string.tasks_notif_action_done),
                 createCompleteActionPendingIntent(appContext, task.id)
             )
+
+        val soundUri = TaskSoundPlayer.soundUri(appContext, selectedSound)
+        if (selectedSound != TaskNotificationSound.SILENT && soundUri != null) {
+            builder.setSound(soundUri)
+        } else {
+            builder.setSilent(true)
+        }
 
         return try {
             NotificationManagerCompat.from(appContext)

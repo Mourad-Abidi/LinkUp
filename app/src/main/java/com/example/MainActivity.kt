@@ -2838,7 +2838,25 @@ fun MainAppContent(
                             onOpenRecentlyModified = { activeToolId = "discovery_recently_modified" },
                             externalSearchQuery = searchQuery,
                             externalTypeFilter = searchTypeFilter,
-                            onClearExternalSearch = { viewModel.clearSearchQuery() }
+                            onClearExternalSearch = { viewModel.clearSearchQuery() },
+                            onCreateTaskFull = { item ->
+                                if (!viewModel.vaultManager.isPremiumActive()) {
+                                    activeToolId = "subscription_page"
+                                } else {
+                                    viewModel.createTask(
+                                        title = item.title,
+                                        description = item.description,
+                                        dueAtMillis = item.dueAtMillis,
+                                        hasDueTime = item.hasDueTime,
+                                        priority = item.priority,
+                                        reminderEnabled = item.reminderEnabled,
+                                        reminderAtMillis = item.reminderAtMillis,
+                                        repeatRule = item.repeatRule,
+                                        repeatIntervalDays = item.repeatIntervalDays,
+                                        customSoundId = item.customSoundId
+                                    )
+                                }
+                            }
                         )
 
                         1 -> {
@@ -4037,7 +4055,24 @@ private fun TasksToolRoute(
         externalSearchQuery = searchQuery,
         onClearExternalSearch = { viewModel.clearSearchQuery() },
         isPremiumActive = isPremiumActive,
-        onOpenPremiumPaywall = onOpenPremiumPaywall
+        onOpenPremiumPaywall = onOpenPremiumPaywall,
+        onCreateTaskFull = { item ->
+            viewModel.createTask(
+                title = item.title,
+                description = item.description,
+                dueAtMillis = item.dueAtMillis,
+                hasDueTime = item.hasDueTime,
+                priority = item.priority,
+                reminderEnabled = item.reminderEnabled,
+                reminderAtMillis = item.reminderAtMillis,
+                repeatRule = item.repeatRule,
+                repeatIntervalDays = item.repeatIntervalDays,
+                customSoundId = item.customSoundId
+            )
+        },
+        onMoveTaskToDate = { task, targetDate ->
+            viewModel.moveTaskToDate(task.id, targetDate)
+        }
     )
 }
 

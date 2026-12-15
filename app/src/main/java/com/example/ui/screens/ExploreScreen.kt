@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,10 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CloudOff
@@ -91,6 +96,9 @@ import com.example.data.model.TaskRepeatRule
 import com.example.data.music.MusicUiState
 import com.example.ui.screens.music.MusicArtworkImage
 import com.example.ui.screens.music.formatMusicDuration
+import com.example.ui.screens.tasks.CompletedTasksDialog
+import com.example.ui.screens.tasks.DailyTaskStatsDialog
+import com.example.ui.screens.tasks.TaskDateNavigatorBar
 import com.example.ui.screens.tasks.TaskEditorDialog
 import com.example.share.util.ShareSoundManager
 import com.example.ui.search.UnifiedSearchEmptyState
@@ -99,7 +107,9 @@ import com.example.ui.search.UnifiedSearchTypeFilter
 import com.example.ui.theme.DarkPrimaryBackground
 import com.example.util.LocalAppPreferences
 import com.example.util.LocaleHelper
+import com.example.util.rememberReducedMotion
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 
@@ -173,11 +183,13 @@ fun ExploreScreen(
     externalSearchQuery: String = "",
     externalTypeFilter: UnifiedSearchTypeFilter = UnifiedSearchTypeFilter.ALL,
     onClearExternalSearch: () -> Unit = {},
+    onCreateTaskFull: ((TaskItem) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val activeLocale = LocaleHelper.toLocale(LocalAppPreferences.current.languageTag)
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val reducedMotion = rememberReducedMotion()
 
     val actualVaultManager = remember(vaultManager) { vaultManager ?: VaultManager(context) }
     val entitlementVersion by VaultManager.entitlementVersion.collectAsState()
@@ -200,10 +212,15 @@ fun ExploreScreen(
     val proEmerald = Color(0xFF10B981)
     val warnAmber = Color(0xFFF59E0B)
 
+    var selectedTaskDate by remember { mutableStateOf(LocalDate.now()) }
     var showCreateTaskDialog by remember { mutableStateOf(false) }
+    var showDailyStatsDialog by remember { mutableStateOf(false) }
+    var showCompletedTasksDialog by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(isPremiumActive) {
         if (!isPremiumActive) {
             showCreateTaskDialog = false
+            showDailyStatsDialog = false
+            showCompletedTasksDialog = false
         }
     }
 
@@ -309,8 +326,11 @@ fun ExploreScreen(
     val taskSummary = remember(matchingTasks, nowMillis) {
         TaskDateTimeHelper.summarize(matchingTasks, nowMillis)
     }
-    val todayDashboardTasks = remember(matchingTasks, nowMillis) {
-        TaskDateTimeHelper.selectTodayDashboardTasks(matchingTasks, maxItems = 4, nowMillis = nowMillis)
+    val selectedDateStats = remember(matchingTasks, selectedTaskDate, nowMillis) {
+        TaskDateTimeHelper.summarizeForDate(matchingTasks, selectedTaskDate, nowMillis)
+    }
+    val selectedDateTasks = remember(matchingTasks, selectedTaskDate) {
+        TaskDateTimeHelper.selectTasksForDate(matchingTasks, selectedTaskDate)
     }
     val upcomingPreviewTasks = remember(matchingTasks, nowMillis) {
         TaskDateTimeHelper.selectUpcomingPreviewTasks(matchingTasks, maxItems = 2, nowMillis = nowMillis)
@@ -405,7 +425,8 @@ fun ExploreScreen(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Header Row: Branding + Today's Date + Daily % + Pending Badge + Quick Add
+                        // Header Row: Branding + Today's Date + Daily % + Pending Badge + All Done + Quick Add
+                        val isSelectedDateToday = selectedTaskDate == LocalDate.now()
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -451,7 +472,7 @@ fun ExploreScreen(
                                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                                         ) {
                                             Text(
-                                                text = "${taskSummary.dailyCompletionPercent}%",
+                                                text = "${selectedDateStats.completionPercent}%",
                                                 fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (isSubscriptionExpired) warnAmber else proEmerald,
@@ -459,64 +480,151 @@ fun ExploreScreen(
                                             )
                                         }
                                         Text(
-                                            text = stringResource(R.string.explore_tasks_pending, taskSummary.pendingCount),
+                                            text = stringResource(R.string.explore_tasks_pending, selectedDateStats.remainingCount),
                                             fontSize = 11.sp,
                                             color = subtextColor,
                                             modifier = Modifier.testTag("explore_tasks_pending_count")
                                         )
                                     }
-                                    Text(
-                                        text = TaskDateTimeHelper.formatTodayHeader(nowMillis, activeLocale),
-                                        fontSize = 11.sp,
-                                        color = subtextColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.testTag("explore_tasks_today_date")
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = TaskDateTimeHelper.formatTodayHeader(nowMillis, activeLocale),
+                                            fontSize = 11.sp,
+                                            color = subtextColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.testTag("explore_tasks_today_date")
+                                        )
+                                        if (taskSummary.overdueCount > 0) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(999.dp))
+                                                    .background(Color(0xFFEF4444).copy(alpha = 0.16f))
+                                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                                                    .testTag("explore_tasks_overdue_badge")
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.tasks_overdue_count_fmt, taskSummary.overdueCount),
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFFEF4444)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
 
-                            IconButton(
-                                enabled = isPremiumActive,
-                                onClick = {
-                                    ShareSoundManager.playClick()
-                                    if (!actualVaultManager.isPremiumActive()) {
-                                        onOpenPremium?.invoke()
-                                    } else if (onCreateTask != null || onAddTask != null) {
-                                        showCreateTaskDialog = true
-                                    } else {
-                                        onNewNote()
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (selectedDateStats.isAllDone) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(proEmerald.copy(alpha = 0.16f))
+                                            .clickable {
+                                                ShareSoundManager.playClick()
+                                                if (!actualVaultManager.isPremiumActive()) {
+                                                    onOpenPremium?.invoke()
+                                                } else {
+                                                    showCompletedTasksDialog = true
+                                                }
+                                            }
+                                            .padding(horizontal = 7.dp, vertical = 4.dp)
+                                            .testTag("explore_tasks_all_done_chip")
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Default.CheckCircle,
+                                                contentDescription = null,
+                                                tint = proEmerald,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(3.dp))
+                                            Text(
+                                                text = stringResource(R.string.tasks_all_done_badge),
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = proEmerald
+                                            )
+                                        }
                                     }
-                                },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .alpha(if (isPremiumActive) 1f else 0.45f)
-                                    .testTag("explore_add_task_button")
-                            ) {
-                                Box(
+                                }
+
+                                IconButton(
+                                    enabled = isPremiumActive,
+                                    onClick = {
+                                        ShareSoundManager.playClick()
+                                        if (!actualVaultManager.isPremiumActive()) {
+                                            onOpenPremium?.invoke()
+                                        } else if (onCreateTask != null || onAddTask != null) {
+                                            showCreateTaskDialog = true
+                                        } else {
+                                            onNewNote()
+                                        }
+                                    },
                                     modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (isPremiumActive) brandBlue.copy(alpha = 0.16f)
-                                            else warnAmber.copy(alpha = 0.18f)
-                                        ),
-                                    contentAlignment = Alignment.Center
+                                        .size(48.dp)
+                                        .alpha(if (isPremiumActive) 1f else 0.45f)
+                                        .testTag("explore_add_task_button")
                                 ) {
-                                    Icon(
-                                        imageVector = if (isPremiumActive) Icons.Default.Add else Icons.Default.Lock,
-                                        contentDescription = if (isPremiumActive) stringResource(R.string.tasks_add_task) else stringResource(R.string.explore_premium_locked),
-                                        tint = if (isPremiumActive) brandBlue else warnAmber,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isPremiumActive) brandBlue.copy(alpha = 0.16f)
+                                                else warnAmber.copy(alpha = 0.18f)
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isPremiumActive) Icons.Default.Add else Icons.Default.Lock,
+                                            contentDescription = if (isPremiumActive) stringResource(R.string.tasks_add_task) else stringResource(R.string.explore_premium_locked),
+                                            tint = if (isPremiumActive) brandBlue else warnAmber,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        // Daily Progress Bar + Completed & Remaining Counts
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        // Pinned Date Selector directly below Tasks header
+                        TaskDateNavigatorBar(
+                            selectedDate = selectedTaskDate,
+                            locale = activeLocale,
+                            isDark = isDark,
+                            brandBlue = brandBlue,
+                            titleColor = sectionHeaderColor,
+                            subtextColor = subtextColor,
+                            borderColor = innerBorder,
+                            onPreviousDay = { selectedTaskDate = selectedTaskDate.minusDays(1) },
+                            onNextDay = { selectedTaskDate = selectedTaskDate.plusDays(1) },
+                            onSelectDate = { selectedTaskDate = it },
+                            onJumpToToday = { selectedTaskDate = LocalDate.now() },
+                            tagPrefix = "explore_tasks"
+                        )
+
+                        // Daily Progress Bar (clickable -> Daily Statistics) + Completed & Remaining Counts
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    ShareSoundManager.playClick()
+                                    if (!actualVaultManager.isPremiumActive()) {
+                                        onOpenPremium?.invoke()
+                                    } else {
+                                        showDailyStatsDialog = true
+                                    }
+                                }
+                                .padding(vertical = 2.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
                             LinearProgressIndicator(
-                                progress = { taskSummary.dailyCompletionProgress },
+                                progress = { selectedDateStats.completionProgress },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(6.dp)
@@ -531,13 +639,17 @@ fun ExploreScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = stringResource(R.string.explore_tasks_today_counts, taskSummary.todayCompletedCount, taskSummary.todayRemainingCount),
+                                    text = if (isSelectedDateToday) {
+                                        stringResource(R.string.explore_tasks_today_counts, selectedDateStats.completedCount, selectedDateStats.remainingCount)
+                                    } else {
+                                        stringResource(R.string.tasks_widget_done_left, selectedDateStats.completedCount, selectedDateStats.remainingCount)
+                                    },
                                     fontSize = 11.sp,
                                     color = subtextColor,
                                     modifier = Modifier.testTag("explore_tasks_today_counts")
                                 )
                                 Text(
-                                    text = "${taskSummary.completedCount}/${taskSummary.totalCount}",
+                                    text = "${selectedDateStats.completedCount}/${selectedDateStats.totalCount}",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = subtextColor,
@@ -594,21 +706,33 @@ fun ExploreScreen(
                             }
                         }
 
-                        // Today's Tasks Section
+                        // Selected Date Scrollable Tasks Section (NO display limit)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("explore_today_tasks_section"),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text(
-                                text = stringResource(R.string.explore_today),
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = subtextColor
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = TaskDateTimeHelper.formatSelectedDateShort(context, selectedTaskDate, LocalDate.now(), activeLocale),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = subtextColor
+                                )
+                                Text(
+                                    text = "${selectedDateTasks.size}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = brandBlue
+                                )
+                            }
 
-                            if (todayDashboardTasks.isEmpty()) {
+                            if (selectedDateTasks.isEmpty()) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -618,123 +742,153 @@ fun ExploreScreen(
                                         .padding(horizontal = 12.dp, vertical = 10.dp)
                                 ) {
                                     Text(
-                                        text = if (taskSummary.totalCount > 0 && taskSummary.pendingCount == 0) {
-                                            stringResource(R.string.explore_all_tasks_completed)
-                                        } else {
+                                        text = if (isSelectedDateToday) {
                                             stringResource(R.string.explore_no_tasks_today)
+                                        } else {
+                                            stringResource(R.string.tasks_empty_for_date)
                                         },
                                         fontSize = 12.sp,
                                         color = subtextColor
                                     )
                                 }
                             } else {
-                                todayDashboardTasks.forEach { task ->
-                                    val isOverdue = TaskDateTimeHelper.isOverdue(task, nowMillis)
-                                    val dotColor = when (task.priority) {
-                                        TaskPriority.HIGH -> Color(0xFFEF4444)
-                                        TaskPriority.MEDIUM -> warnAmber
-                                        TaskPriority.LOW -> proEmerald
-                                    }
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(innerTileBg)
-                                            .border(
-                                                0.8.dp,
-                                                if (isOverdue) Color(0xFFEF4444).copy(alpha = 0.5f) else innerBorder,
-                                                RoundedCornerShape(12.dp)
-                                            )
-                                            .clickable {
-                                                ShareSoundManager.playClick()
-                                                if (!actualVaultManager.isPremiumActive()) {
-                                                    onOpenPremium?.invoke()
-                                                } else {
-                                                    onOpenTaskDetails(task)
-                                                }
-                                            }
-                                            .padding(end = 10.dp, top = 4.dp, bottom = 4.dp)
-                                            .alpha(if (isPremiumActive) 1f else 0.65f)
-                                            .testTag("explore_task_row_${task.id}"),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        IconButton(
-                                            enabled = isPremiumActive,
-                                            onClick = {
-                                                ShareSoundManager.playClick()
-                                                if (!actualVaultManager.isPremiumActive()) {
-                                                    onOpenPremium?.invoke()
-                                                } else {
-                                                    onToggleTaskComplete?.invoke(task)
-                                                }
-                                            },
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .testTag("explore_task_checkbox_${task.id}")
-                                        ) {
-                                            Icon(
-                                                imageVector = if (task.isCompleted) {
-                                                    Icons.Default.CheckBox
-                                                } else {
-                                                    Icons.Default.CheckBoxOutlineBlank
-                                                },
-                                                contentDescription = if (task.isCompleted) {
-                                                    stringResource(R.string.explore_mark_task_incomplete)
-                                                } else {
-                                                    stringResource(R.string.explore_mark_task_complete)
-                                                },
-                                                tint = if (task.isCompleted) proEmerald else brandBlue,
-                                                modifier = Modifier.size(20.dp)
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 52.dp, max = 310.dp)
+                                        .testTag("explore_tasks_list"),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    items(selectedDateTasks, key = { it.id }) { task ->
+                                        val isOverdue = TaskDateTimeHelper.isOverdue(task, nowMillis)
+                                        val dotColor = when (task.priority) {
+                                            TaskPriority.HIGH -> Color(0xFFEF4444)
+                                            TaskPriority.MEDIUM -> warnAmber
+                                            TaskPriority.LOW -> proEmerald
+                                        }
+                                        val animModifier = if (reducedMotion) {
+                                            Modifier
+                                        } else {
+                                            Modifier.animateItem(
+                                                placementSpec = spring(
+                                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                                    stiffness = Spring.StiffnessMediumLow
+                                                )
                                             )
                                         }
+                                        val rowAlpha = when {
+                                            !isPremiumActive -> 0.65f
+                                            task.isCompleted -> 0.72f
+                                            else -> 1f
+                                        }
+                                        Row(
+                                            modifier = animModifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(innerTileBg)
+                                                .border(
+                                                    0.8.dp,
+                                                    if (isOverdue) Color(0xFFEF4444).copy(alpha = 0.5f) else innerBorder,
+                                                    RoundedCornerShape(12.dp)
+                                                )
+                                                .clickable {
+                                                    ShareSoundManager.playClick()
+                                                    if (!actualVaultManager.isPremiumActive()) {
+                                                        onOpenPremium?.invoke()
+                                                    } else {
+                                                        onOpenTaskDetails(task)
+                                                    }
+                                                }
+                                                .padding(end = 10.dp, top = 4.dp, bottom = 4.dp)
+                                                .alpha(rowAlpha)
+                                                .testTag("explore_task_row_${task.id}"),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            IconButton(
+                                                enabled = isPremiumActive,
+                                                onClick = {
+                                                    ShareSoundManager.playClick()
+                                                    if (!actualVaultManager.isPremiumActive()) {
+                                                        onOpenPremium?.invoke()
+                                                    } else {
+                                                        onToggleTaskComplete?.invoke(task)
+                                                    }
+                                                },
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .testTag("explore_task_checkbox_${task.id}")
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (task.isCompleted) {
+                                                        Icons.Default.CheckBox
+                                                    } else {
+                                                        Icons.Default.CheckBoxOutlineBlank
+                                                    },
+                                                    contentDescription = if (task.isCompleted) {
+                                                        stringResource(R.string.explore_mark_task_incomplete)
+                                                    } else {
+                                                        stringResource(R.string.explore_mark_task_complete)
+                                                    },
+                                                    tint = if (task.isCompleted) proEmerald else brandBlue,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
 
-                                        Box(
-                                            modifier = Modifier
-                                                .size(7.dp)
-                                                .clip(CircleShape)
-                                                .background(dotColor)
-                                                .testTag("explore_task_priority_${task.id}")
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(dotColor)
+                                                    .testTag("explore_task_priority_${task.id}")
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
 
-                                        Text(
-                                            text = task.title,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (task.isCompleted) subtextColor else sectionHeaderColor,
-                                            textDecoration = if (task.isCompleted) {
-                                                TextDecoration.LineThrough
-                                            } else {
-                                                TextDecoration.None
-                                            },
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                            Text(
+                                                text = task.title,
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (task.isCompleted) subtextColor else sectionHeaderColor,
+                                                textDecoration = if (task.isCompleted) {
+                                                    TextDecoration.LineThrough
+                                                } else {
+                                                    TextDecoration.None
+                                                },
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
 
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        val timeLabel = TaskDateTimeHelper.formatTimeOnly(task, activeLocale)
-                                        Text(
-                                            text = if (isOverdue) {
-                                                stringResource(R.string.explore_overdue_time, timeLabel)
-                                            } else {
-                                                timeLabel
-                                            },
-                                            fontSize = 10.5.sp,
-                                            fontWeight = if (isOverdue) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = if (isOverdue) Color(0xFFEF4444) else subtextColor,
-                                            maxLines = 1
-                                        )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            val timeLabel = TaskDateTimeHelper.formatTimeOnly(context, task, activeLocale)
+                                            Text(
+                                                text = if (isOverdue) {
+                                                    stringResource(R.string.explore_overdue_time, timeLabel)
+                                                } else {
+                                                    timeLabel
+                                                },
+                                                fontSize = 10.5.sp,
+                                                fontWeight = if (isOverdue) FontWeight.SemiBold else FontWeight.Normal,
+                                                color = if (isOverdue) Color(0xFFEF4444) else subtextColor,
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
                                 }
 
-                                if (taskSummary.totalCount > 0 && taskSummary.pendingCount == 0) {
+                                if (selectedDateStats.isAllDone) {
                                     Text(
                                         text = stringResource(R.string.explore_all_tasks_completed),
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = proEmerald,
-                                        modifier = Modifier.padding(top = 2.dp)
+                                        modifier = Modifier
+                                            .clickable {
+                                                ShareSoundManager.playClick()
+                                                if (actualVaultManager.isPremiumActive()) {
+                                                    showCompletedTasksDialog = true
+                                                }
+                                            }
+                                            .padding(top = 2.dp)
                                     )
                                 }
                             }
@@ -1175,11 +1329,12 @@ fun ExploreScreen(
     }
 
     // =========================================================================
-    // DIALOG: QUICK CREATE TASK
+    // DIALOG: QUICK CREATE TASK + DAILY STATS + COMPLETED VIEW
     // =========================================================================
     if (showCreateTaskDialog) {
         TaskEditorDialog(
             initialTask = null,
+            initialDate = selectedTaskDate,
             onDismiss = { showCreateTaskDialog = false },
             onSave = { title, description, dueAtMillis, hasDueTime, priority, reminderEnabled, reminderAtMillis, repeatRule ->
                 if (onCreateTask != null) {
@@ -1197,7 +1352,45 @@ fun ExploreScreen(
                     onAddTask?.invoke(title, description)
                 }
                 showCreateTaskDialog = false
+            },
+            onSaveFull = { item ->
+                if (onCreateTaskFull != null) {
+                    onCreateTaskFull(item)
+                } else if (onCreateTask != null) {
+                    onCreateTask(
+                        item.title,
+                        item.description,
+                        item.dueAtMillis,
+                        item.hasDueTime,
+                        item.priority,
+                        item.reminderEnabled,
+                        item.reminderAtMillis,
+                        item.repeatRule
+                    )
+                } else {
+                    onAddTask?.invoke(item.title, item.description)
+                }
+                showCreateTaskDialog = false
             }
+        )
+    }
+
+    if (showDailyStatsDialog) {
+        DailyTaskStatsDialog(
+            stats = selectedDateStats,
+            locale = activeLocale,
+            onDismiss = { showDailyStatsDialog = false }
+        )
+    }
+
+    if (showCompletedTasksDialog) {
+        CompletedTasksDialog(
+            selectedDate = selectedTaskDate,
+            completedTasks = selectedDateTasks.filter { it.isCompleted },
+            locale = activeLocale,
+            onDismiss = { showCompletedTasksDialog = false },
+            onToggleComplete = { target -> onToggleTaskComplete?.invoke(target) },
+            onOpenTask = { target -> onOpenTaskDetails(target) }
         )
     }
 }

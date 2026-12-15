@@ -8,6 +8,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,12 +33,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -73,12 +77,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,9 +95,11 @@ import com.example.R
 import com.example.data.model.TaskCategoryTab
 import com.example.data.model.TaskDateTimeHelper
 import com.example.data.model.TaskItem
+import com.example.data.model.TaskNotificationSound
 import com.example.data.model.TaskPriority
 import com.example.data.model.TaskRepeatRule
 import com.example.share.util.ShareSoundManager
+import com.example.tasks.TaskSoundPlayer
 import com.example.ui.screens.toolpages.ToolPageLayout
 import com.example.ui.search.UnifiedSearchEmptyState
 import com.example.ui.search.UnifiedSearchMatcher
@@ -99,6 +107,7 @@ import com.example.ui.theme.DarkPrimaryBackground
 import com.example.util.LocalAppPreferences
 import com.example.util.LocaleHelper
 import com.example.util.NotificationHelper
+import com.example.util.rememberReducedMotion
 import com.example.widget.TasksWidgetPrefs
 import com.example.widget.TasksWidgetUpdater
 import kotlinx.coroutines.launch
@@ -136,12 +145,15 @@ fun TasksScreen(
     onClearExternalSearch: () -> Unit = {},
     isPremiumActive: Boolean = true,
     onOpenPremiumPaywall: () -> Unit = {},
+    onCreateTaskFull: ((TaskItem) -> Unit)? = null,
+    onMoveTaskToDate: ((TaskItem, LocalDate) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val reducedMotion = rememberReducedMotion()
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val cardBg = if (isDark) Color(0xFF071426).copy(alpha = 0.94f) else Color(0xFFFFFFFF)
     val tileBg = if (isDark) Color(0xFF0F2038) else Color(0xFFF8FAFC)
@@ -154,8 +166,15 @@ fun TasksScreen(
     val dangerRed = Color(0xFFEF4444)
 
     var selectedCategory by remember { mutableStateOf(initialCategory ?: TaskCategoryTab.ALL) }
+    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var dateFilterActive by remember { mutableStateOf(false) }
     var overdueOnlyFilter by remember { mutableStateOf(false) }
+
     var showEditorDialog by remember { mutableStateOf(false) }
+    var detailTaskId by remember { mutableStateOf<Long?>(null) }
+    var showDailyStatsDialog by remember { mutableStateOf(false) }
+    var showCompletedDialog by remember { mutableStateOf(false) }
+    var showNotifSettingsDialog by remember { mutableStateOf(false) }
     var showWidgetSettingsDialog by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<TaskItem?>(null) }
     var highlightedTaskId by remember { mutableStateOf<Long?>(null) }
@@ -172,6 +191,7 @@ fun TasksScreen(
     LaunchedEffect(initialCategory) {
         if (initialCategory != null) {
             overdueOnlyFilter = false
+            dateFilterActive = false
             selectedCategory = initialCategory
             onConsumeInitialCategory()
         }
@@ -202,6 +222,10 @@ fun TasksScreen(
         if (!isPremiumActive) {
             showEditorDialog = false
             showWidgetSettingsDialog = false
+            showNotifSettingsDialog = false
+            showDailyStatsDialog = false
+            showCompletedDialog = false
+            detailTaskId = null
             editingTask = null
         }
     }
@@ -210,24 +234,30 @@ fun TasksScreen(
     val summary = remember(tasks, nowMillis) {
         TaskDateTimeHelper.summarize(tasks, nowMillis)
     }
+    val selectedDateStats = remember(tasks, selectedDate, nowMillis) {
+        TaskDateTimeHelper.summarizeForDate(tasks, selectedDate, nowMillis)
+    }
 
     val filteredTasks = remember(
         tasks,
         selectedCategory,
+        selectedDate,
+        dateFilterActive,
         overdueOnlyFilter,
         externalSearchQuery,
         nowMillis
     ) {
-        val byCategory = TaskDateTimeHelper.filterByCategory(tasks, selectedCategory, nowMillis)
-        val byOverdue = if (overdueOnlyFilter) {
-            byCategory.filter { TaskDateTimeHelper.isOverdue(it, nowMillis) }
-        } else {
-            byCategory
+        val baseList = when {
+            overdueOnlyFilter -> TaskDateTimeHelper.organizeTasks(
+                tasks.filter { TaskDateTimeHelper.isOverdue(it, nowMillis) }
+            )
+            dateFilterActive -> TaskDateTimeHelper.selectTasksForDate(tasks, selectedDate)
+            else -> TaskDateTimeHelper.filterByCategory(tasks, selectedCategory, nowMillis)
         }
         if (externalSearchQuery.isBlank()) {
-            byOverdue
+            baseList
         } else {
-            byOverdue.filter {
+            baseList.filter {
                 UnifiedSearchMatcher.matchesAnyField(externalSearchQuery, it.title, it.description)
             }
         }
@@ -240,10 +270,32 @@ fun TasksScreen(
         title = stringResource(R.string.tasks_title),
         icon = Icons.Default.TaskAlt,
         iconBg = brandBlue,
-        subtitle = TaskDateTimeHelper.formatTodayHeader(nowMillis, activeLocale),
+        subtitle = if (dateFilterActive) {
+            TaskDateTimeHelper.formatSelectedDateLabel(context, selectedDate, LocalDate.now(), activeLocale)
+        } else {
+            TaskDateTimeHelper.formatTodayHeader(nowMillis, activeLocale)
+        },
         onBack = onBack,
         modifier = modifier.testTag("tasks_screen"),
         actions = {
+            IconButton(
+                enabled = isPremiumActive,
+                onClick = {
+                    ShareSoundManager.playClick()
+                    if (isPremiumActive) showNotifSettingsDialog = true else onOpenPremiumPaywall()
+                },
+                modifier = Modifier
+                    .size(48.dp)
+                    .alpha(if (isPremiumActive) 1f else 0.45f)
+                    .testTag("tasks_notif_settings_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.NotificationsActive,
+                    contentDescription = stringResource(R.string.tasks_notif_settings_desc),
+                    tint = brandBlue,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
             IconButton(
                 enabled = isPremiumActive,
                 onClick = {
@@ -302,6 +354,38 @@ fun TasksScreen(
                 .align(Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // Pinned Date Selector directly below header
+            TaskDateNavigatorBar(
+                selectedDate = selectedDate,
+                locale = activeLocale,
+                isDark = isDark,
+                brandBlue = brandBlue,
+                titleColor = titleColor,
+                subtextColor = subtextColor,
+                borderColor = cardBorder,
+                onPreviousDay = {
+                    overdueOnlyFilter = false
+                    dateFilterActive = true
+                    selectedDate = selectedDate.minusDays(1)
+                },
+                onNextDay = {
+                    overdueOnlyFilter = false
+                    dateFilterActive = true
+                    selectedDate = selectedDate.plusDays(1)
+                },
+                onSelectDate = { picked ->
+                    overdueOnlyFilter = false
+                    dateFilterActive = true
+                    selectedDate = picked
+                },
+                onJumpToToday = {
+                    overdueOnlyFilter = false
+                    dateFilterActive = true
+                    selectedDate = LocalDate.now()
+                },
+                tagPrefix = "tasks"
+            )
+
             if (!isPremiumActive) {
                 Card(
                     shape = RoundedCornerShape(18.dp),
@@ -370,12 +454,23 @@ fun TasksScreen(
                     }
                 }
             }
-            // Summary Header Card (Today's Date + Pending/Completed Counts + Progress)
+
+            // Summary Header Card (Date Counts + Overdue Pill + All Done Chip + Clickable Progress Bar)
+            val activePending = if (dateFilterActive) selectedDateStats.remainingCount else summary.pendingCount
+            val activeCompleted = if (dateFilterActive) selectedDateStats.completedCount else summary.completedCount
+            val activeProgress = if (dateFilterActive) selectedDateStats.completionProgress else summary.completionProgress
+            val activePercent = if (dateFilterActive) selectedDateStats.completionPercent else (summary.completionProgress * 100f).toInt()
+            val showAllDoneBadge = if (dateFilterActive) {
+                selectedDateStats.isAllDone
+            } else {
+                summary.totalCount > 0 && summary.pendingCount == 0
+            }
+
             Card(
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = cardBg),
                 border = CardDefaults.outlinedCardBorder().copy(
-                    brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                    brush = Brush.linearGradient(
                         listOf(cardBorder, cardBorder.copy(alpha = 0.6f))
                     )
                 ),
@@ -392,63 +487,131 @@ fun TasksScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = TaskDateTimeHelper.formatTodayHeader(nowMillis, activeLocale),
+                                text = if (dateFilterActive) {
+                                    TaskDateTimeHelper.formatSelectedDateLabel(context, selectedDate, LocalDate.now(), activeLocale)
+                                } else {
+                                    TaskDateTimeHelper.formatTodayHeader(nowMillis, activeLocale)
+                                },
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = titleColor,
                                 modifier = Modifier.testTag("tasks_today_date_text")
                             )
                             Text(
-                                text = stringResource(R.string.tasks_counts_fmt, summary.pendingCount, summary.completedCount),
+                                text = stringResource(R.string.tasks_counts_fmt, activePending, activeCompleted),
                                 fontSize = 12.sp,
                                 color = subtextColor,
                                 modifier = Modifier.testTag("tasks_counts_text")
                             )
                         }
 
-                        if (summary.overdueCount > 0) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(
-                                        if (overdueOnlyFilter) dangerRed else dangerRed.copy(alpha = 0.14f)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (showAllDoneBadge) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(emerald.copy(alpha = 0.16f))
+                                        .clickable {
+                                            ShareSoundManager.playClick()
+                                            showCompletedDialog = true
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                        .testTag("tasks_all_done_chip"),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CheckCircle,
+                                        contentDescription = null,
+                                        tint = emerald,
+                                        modifier = Modifier.size(14.dp)
                                     )
-                                    .clickable {
-                                        ShareSoundManager.playClick()
-                                        overdueOnlyFilter = !overdueOnlyFilter
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
-                                    .testTag("tasks_overdue_filter_pill"),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.WarningAmber,
-                                    contentDescription = null,
-                                    tint = if (overdueOnlyFilter) Color.White else dangerRed,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = stringResource(R.string.tasks_overdue_count_fmt, summary.overdueCount),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (overdueOnlyFilter) Color.White else dangerRed
-                                )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = stringResource(R.string.tasks_all_done_badge),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = emerald
+                                    )
+                                }
+                            }
+
+                            if (summary.overdueCount > 0) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(
+                                            if (overdueOnlyFilter) dangerRed else dangerRed.copy(alpha = 0.14f)
+                                        )
+                                        .clickable {
+                                            ShareSoundManager.playClick()
+                                            overdueOnlyFilter = !overdueOnlyFilter
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                        .testTag("tasks_overdue_filter_pill"),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.WarningAmber,
+                                        contentDescription = null,
+                                        tint = if (overdueOnlyFilter) Color.White else dangerRed,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = stringResource(R.string.tasks_overdue_count_fmt, summary.overdueCount),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (overdueOnlyFilter) Color.White else dangerRed
+                                    )
+                                }
                             }
                         }
                     }
 
-                    LinearProgressIndicator(
-                        progress = { summary.completionProgress },
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(CircleShape),
-                        color = emerald,
-                        trackColor = cardBorder.copy(alpha = 0.6f)
-                    )
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                ShareSoundManager.playClick()
+                                showDailyStatsDialog = true
+                            }
+                            .padding(vertical = 2.dp)
+                            .testTag("tasks_summary_progress_bar"),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        LinearProgressIndicator(
+                            progress = { activeProgress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(CircleShape),
+                            color = emerald,
+                            trackColor = cardBorder.copy(alpha = 0.6f)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = stringResource(R.string.tasks_daily_stats_title),
+                                fontSize = 10.5.sp,
+                                color = brandBlue,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "$activePercent%",
+                                fontSize = 10.5.sp,
+                                color = emerald,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
 
@@ -504,13 +667,17 @@ fun TasksScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 TaskCategoryTab.entries.forEach { tab ->
-                    val isSelected = selectedCategory == tab && !overdueOnlyFilter
+                    val isSelected = selectedCategory == tab && !overdueOnlyFilter && !dateFilterActive
                     FilterChip(
                         selected = isSelected,
                         onClick = {
                             ShareSoundManager.playClick()
                             overdueOnlyFilter = false
+                            dateFilterActive = false
                             selectedCategory = tab
+                            if (tab == TaskCategoryTab.TODAY) {
+                                selectedDate = LocalDate.now()
+                            }
                         },
                         label = {
                             Text(
@@ -528,7 +695,7 @@ fun TasksScreen(
                 }
             }
 
-            // Task List
+            // Task List (unlimited vertical LazyColumn)
             if (filteredTasks.isEmpty()) {
                 if (externalSearchQuery.isNotBlank()) {
                     UnifiedSearchEmptyState(
@@ -540,7 +707,7 @@ fun TasksScreen(
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(containerColor = cardBg),
                         border = CardDefaults.outlinedCardBorder().copy(
-                            brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                            brush = Brush.linearGradient(
                                 listOf(cardBorder, cardBorder.copy(alpha = 0.6f))
                             )
                         ),
@@ -564,6 +731,7 @@ fun TasksScreen(
                             Text(
                                 text = when {
                                     overdueOnlyFilter -> stringResource(R.string.tasks_empty_overdue)
+                                    dateFilterActive -> stringResource(R.string.tasks_empty_for_date)
                                     selectedCategory == TaskCategoryTab.COMPLETED -> stringResource(R.string.tasks_empty_completed)
                                     selectedCategory == TaskCategoryTab.TODAY -> stringResource(R.string.tasks_empty_today)
                                     selectedCategory == TaskCategoryTab.UPCOMING -> stringResource(R.string.tasks_empty_upcoming)
@@ -603,7 +771,8 @@ fun TasksScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
+                        .weight(1f)
                         .testTag("tasks_list"),
                     contentPadding = PaddingValues(bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -611,6 +780,16 @@ fun TasksScreen(
                     items(filteredTasks, key = { it.id }) { task ->
                         val isOverdue = TaskDateTimeHelper.isOverdue(task, nowMillis)
                         val isHighlighted = highlightedTaskId == task.id
+                        val itemAnimModifier = if (reducedMotion) {
+                            Modifier
+                        } else {
+                            Modifier.animateItem(
+                                placementSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                )
+                            )
+                        }
                         TaskCardRow(
                             task = task,
                             isOverdue = isOverdue,
@@ -625,6 +804,7 @@ fun TasksScreen(
                             emerald = emerald,
                             amber = amber,
                             dangerRed = dangerRed,
+                            modifier = itemAnimModifier,
                             onToggleComplete = {
                                 ShareSoundManager.playClick()
                                 if (isPremiumActive) onToggleComplete(task) else onOpenPremiumPaywall()
@@ -632,8 +812,7 @@ fun TasksScreen(
                             onClick = {
                                 ShareSoundManager.playClick()
                                 if (isPremiumActive) {
-                                    editingTask = task
-                                    showEditorDialog = true
+                                    detailTaskId = task.id
                                 } else {
                                     onOpenPremiumPaywall()
                                 }
@@ -649,9 +828,66 @@ fun TasksScreen(
         }
     }
 
+    val activeDetailTask = detailTaskId?.let { id -> tasks.firstOrNull { it.id == id } }
+    if (activeDetailTask != null) {
+        TaskDetailDialog(
+            task = activeDetailTask,
+            nowMillis = nowMillis,
+            locale = activeLocale,
+            onDismiss = { detailTaskId = null },
+            onToggleComplete = { target -> onToggleComplete(target) },
+            onEdit = { target ->
+                editingTask = target
+                showEditorDialog = true
+            },
+            onMoveToDate = { target, newDate ->
+                if (onMoveTaskToDate != null) {
+                    onMoveTaskToDate(target, newDate)
+                } else {
+                    onUpdateTask(TaskDateTimeHelper.moveTaskDueToDate(target, newDate))
+                }
+            },
+            onDelete = { target -> onDeleteTask(target) }
+        )
+    }
+
+    if (showDailyStatsDialog) {
+        DailyTaskStatsDialog(
+            stats = selectedDateStats,
+            locale = activeLocale,
+            onDismiss = { showDailyStatsDialog = false }
+        )
+    }
+
+    if (showCompletedDialog) {
+        val completedForView = remember(tasks, selectedDate, dateFilterActive) {
+            val base = if (dateFilterActive) {
+                TaskDateTimeHelper.selectTasksForDate(tasks, selectedDate)
+            } else {
+                TaskDateTimeHelper.organizeTasks(tasks)
+            }
+            base.filter { it.isCompleted }
+        }
+        CompletedTasksDialog(
+            selectedDate = selectedDate,
+            completedTasks = completedForView,
+            locale = activeLocale,
+            onDismiss = { showCompletedDialog = false },
+            onToggleComplete = { target -> onToggleComplete(target) },
+            onOpenTask = { target -> detailTaskId = target.id }
+        )
+    }
+
+    if (showNotifSettingsDialog) {
+        TaskNotificationSettingsDialog(
+            onDismiss = { showNotifSettingsDialog = false }
+        )
+    }
+
     if (showEditorDialog) {
         TaskEditorDialog(
             initialTask = editingTask,
+            initialDate = if (editingTask == null) selectedDate else null,
             onDismiss = {
                 showEditorDialog = false
                 editingTask = null
@@ -693,6 +929,42 @@ fun TasksScreen(
                 showEditorDialog = false
                 editingTask = null
             },
+            onSaveFull = { item ->
+                val current = editingTask
+                if (current == null) {
+                    if (onCreateTaskFull != null) {
+                        onCreateTaskFull(item)
+                    } else {
+                        onCreateTask(
+                            item.title,
+                            item.description,
+                            item.dueAtMillis,
+                            item.hasDueTime,
+                            item.priority,
+                            item.reminderEnabled,
+                            item.reminderAtMillis,
+                            item.repeatRule
+                        )
+                    }
+                } else {
+                    onUpdateTask(
+                        current.copy(
+                            title = item.title,
+                            description = item.description,
+                            dueAtMillis = item.dueAtMillis,
+                            hasDueTime = item.hasDueTime,
+                            priority = item.priority,
+                            reminderEnabled = item.reminderEnabled,
+                            reminderAtMillis = item.reminderAtMillis,
+                            repeatRule = item.repeatRule,
+                            repeatIntervalDays = item.repeatIntervalDays,
+                            customSoundId = item.customSoundId
+                        )
+                    )
+                }
+                showEditorDialog = false
+                editingTask = null
+            },
             onDelete = editingTask?.let { target ->
                 {
                     onDeleteTask(target)
@@ -705,8 +977,8 @@ fun TasksScreen(
 
     if (showWidgetSettingsDialog) {
         val currentConfig = remember { TasksWidgetPrefs.getConfig(context) }
-        var taskCount by remember { mutableIntStateOf(currentConfig.taskCount) }
         var showProgressBar by remember { mutableStateOf(currentConfig.showProgressBar) }
+        var compactDensity by remember { mutableStateOf(currentConfig.compactDensity) }
 
         Dialog(
             onDismissRequest = { showWidgetSettingsDialog = false },
@@ -718,7 +990,7 @@ fun TasksScreen(
                 color = MaterialTheme.colorScheme.surface,
                 modifier = Modifier
                     .fillMaxWidth(0.9f)
-                    .widthIn(max = 420.dp)
+                    .widthIn(min = 280.dp, max = 420.dp)
                     .testTag("tasks_widget_settings_dialog")
             ) {
                 Column(
@@ -731,20 +1003,10 @@ fun TasksScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = stringResource(R.string.tasks_displayed_home_widget),
+                        text = stringResource(R.string.tasks_widget_unlimited_hint),
                         fontSize = 12.5.sp,
                         color = subtextColor
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(3, 4, 5).forEach { count ->
-                            FilterChip(
-                                selected = taskCount == count,
-                                onClick = { taskCount = count },
-                                label = { Text(stringResource(R.string.tasks_widget_config_count_chip, count)) },
-                                modifier = Modifier.testTag("tasks_widget_count_$count")
-                            )
-                        }
-                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -759,6 +1021,18 @@ fun TasksScreen(
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(stringResource(R.string.tasks_widget_compact_density), fontSize = 13.sp)
+                        Switch(
+                            checked = compactDensity,
+                            onCheckedChange = { compactDensity = it },
+                            modifier = Modifier.testTag("tasks_widget_compact_density_switch")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
                     ) {
                         TextButton(onClick = { showWidgetSettingsDialog = false }) {
@@ -767,7 +1041,12 @@ fun TasksScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Button(
                             onClick = {
-                                TasksWidgetPrefs.setGlobalConfig(context, taskCount, showProgressBar)
+                                TasksWidgetPrefs.setGlobalConfig(
+                                    context = context,
+                                    taskCount = currentConfig.taskCount,
+                                    showProgressBar = showProgressBar,
+                                    compactDensity = compactDensity
+                                )
                                 scope.launch {
                                     TasksWidgetUpdater.updateAllWidgetsSync(context)
                                 }
@@ -800,6 +1079,7 @@ private fun TaskCardRow(
     emerald: Color,
     amber: Color,
     dangerRed: Color,
+    modifier: Modifier = Modifier,
     onToggleComplete: () -> Unit,
     onClick: () -> Unit,
     onDelete: () -> Unit
@@ -817,15 +1097,20 @@ private fun TaskCardRow(
         },
         label = "task_card_border"
     )
+    val rowAlpha = when {
+        !isInteractive -> 0.65f
+        task.isCompleted -> 0.72f
+        else -> 1f
+    }
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(tileBg)
             .border(1.dp, borderColor, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .alpha(if (isInteractive) 1f else 0.65f)
+            .alpha(rowAlpha)
             .padding(horizontal = 8.dp, vertical = 8.dp)
             .testTag("task_item_card_${task.id}"),
         verticalAlignment = Alignment.CenterVertically
@@ -949,7 +1234,7 @@ private fun TaskCardRow(
                         )
                         Spacer(modifier = Modifier.width(2.dp))
                         Text(
-                            text = stringResource(task.repeatRule.labelRes),
+                            text = TaskDateTimeHelper.formatRepeatLabel(context, task),
                             fontSize = 10.5.sp,
                             color = brandBlue
                         )
@@ -978,6 +1263,7 @@ private fun TaskCardRow(
 @Composable
 fun TaskEditorDialog(
     initialTask: TaskItem? = null,
+    initialDate: LocalDate? = null,
     onDismiss: () -> Unit,
     onRequestNotifPermission: () -> Unit = {},
     onSave: (
@@ -990,24 +1276,33 @@ fun TaskEditorDialog(
         reminderAtMillis: Long?,
         repeatRule: TaskRepeatRule
     ) -> Unit,
+    onSaveFull: ((TaskItem) -> Unit)? = null,
     onDelete: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val zoneId = remember { ZoneId.systemDefault() }
-    val initialDue = remember(initialTask) {
-        val millis = initialTask?.dueAtMillis ?: TaskDateTimeHelper.defaultDueAtMillisForToday()
+    val initialDue = remember(initialTask, initialDate) {
+        val millis = when {
+            initialTask != null -> initialTask.dueAtMillis
+            initialDate != null -> TaskDateTimeHelper.defaultDueAtMillisForDate(initialDate, zoneId = zoneId)
+            else -> TaskDateTimeHelper.defaultDueAtMillisForToday(zoneId = zoneId)
+        }
         Instant.ofEpochMilli(millis).atZone(zoneId)
     }
 
     var title by remember(initialTask) { mutableStateOf(initialTask?.title.orEmpty()) }
     var description by remember(initialTask) { mutableStateOf(initialTask?.description.orEmpty()) }
-    var selectedDate by remember(initialTask) { mutableStateOf(initialDue.toLocalDate()) }
-    var selectedHour by remember(initialTask) { mutableIntStateOf(initialDue.hour) }
-    var selectedMinute by remember(initialTask) { mutableIntStateOf(initialDue.minute) }
+    var selectedDate by remember(initialTask, initialDate) { mutableStateOf(initialDue.toLocalDate()) }
+    var selectedHour by remember(initialTask, initialDate) { mutableIntStateOf(initialDue.hour) }
+    var selectedMinute by remember(initialTask, initialDate) { mutableIntStateOf(initialDue.minute) }
     var hasDueTime by remember(initialTask) { mutableStateOf(initialTask?.hasDueTime ?: true) }
     var priority by remember(initialTask) { mutableStateOf(initialTask?.priority ?: TaskPriority.MEDIUM) }
     var reminderEnabled by remember(initialTask) { mutableStateOf(initialTask?.reminderEnabled ?: false) }
     var repeatRule by remember(initialTask) { mutableStateOf(initialTask?.repeatRule ?: TaskRepeatRule.NONE) }
+    var customIntervalText by remember(initialTask) {
+        mutableStateOf((initialTask?.repeatIntervalDays ?: 3).coerceAtLeast(1).toString())
+    }
+    var customSoundId by remember(initialTask) { mutableStateOf(initialTask?.customSoundId) }
 
     val activeLanguageTag = LocalAppPreferences.current.languageTag
     val activeLocale = remember(activeLanguageTag) { LocaleHelper.toLocale(activeLanguageTag) }
@@ -1024,8 +1319,8 @@ fun TaskEditorDialog(
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
-                .widthIn(max = 520.dp)
-                .heightIn(max = 640.dp)
+                .widthIn(min = 280.dp, max = 520.dp)
+                .heightIn(max = 660.dp)
                 .testTag("task_editor_dialog")
         ) {
             Column(
@@ -1046,259 +1341,322 @@ fun TaskEditorDialog(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text(stringResource(R.string.tasks_field_title)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("task_editor_title_input")
-                )
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text(stringResource(R.string.tasks_field_title)) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("task_editor_title_input")
+                    )
 
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text(stringResource(R.string.tasks_field_description_optional)) },
-                    maxLines = 3,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("task_editor_desc_input")
-                )
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text(stringResource(R.string.tasks_field_description_optional)) },
+                        maxLines = 3,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("task_editor_desc_input")
+                    )
 
-                Text(stringResource(R.string.tasks_due_date_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val today = LocalDate.now()
-                    FilterChip(
-                        selected = selectedDate == today,
-                        onClick = { selectedDate = today },
-                        label = { Text(stringResource(R.string.tasks_date_today)) }
-                    )
-                    FilterChip(
-                        selected = selectedDate == today.plusDays(1),
-                        onClick = { selectedDate = today.plusDays(1) },
-                        label = { Text(stringResource(R.string.tasks_date_tomorrow)) }
-                    )
-                    FilterChip(
-                        selected = selectedDate == today.plusWeeks(1),
-                        onClick = { selectedDate = today.plusWeeks(1) },
-                        label = { Text(stringResource(R.string.tasks_chip_next_week)) }
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            DatePickerDialog(
-                                context,
-                                { _, year, month, dayOfMonth ->
-                                    selectedDate = LocalDate.of(year, month + 1, dayOfMonth)
-                                },
-                                selectedDate.year,
-                                selectedDate.monthValue - 1,
-                                selectedDate.dayOfMonth
-                            ).show()
-                        },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    Text(stringResource(R.string.tasks_due_date_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(selectedDate.format(dateFormatter), fontSize = 11.sp)
-                    }
-                }
-
-                Text(stringResource(R.string.tasks_time_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    FilterChip(
-                        selected = !hasDueTime,
-                        onClick = { hasDueTime = false },
-                        label = { Text(stringResource(R.string.tasks_time_anytime)) }
-                    )
-                    FilterChip(
-                        selected = hasDueTime && selectedHour == 9 && selectedMinute == 0,
-                        onClick = {
-                            hasDueTime = true
-                            selectedHour = 9
-                            selectedMinute = 0
-                        },
-                        label = { Text(stringResource(R.string.tasks_chip_9am)) }
-                    )
-                    FilterChip(
-                        selected = hasDueTime && selectedHour == 14 && selectedMinute == 0,
-                        onClick = {
-                            hasDueTime = true
-                            selectedHour = 14
-                            selectedMinute = 0
-                        },
-                        label = { Text(stringResource(R.string.tasks_chip_2pm)) }
-                    )
-                    FilterChip(
-                        selected = hasDueTime && selectedHour == 18 && selectedMinute == 0,
-                        onClick = {
-                            hasDueTime = true
-                            selectedHour = 18
-                            selectedMinute = 0
-                        },
-                        label = { Text(stringResource(R.string.tasks_chip_6pm)) }
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            TimePickerDialog(
-                                context,
-                                { _, hourOfDay, minute ->
-                                    hasDueTime = true
-                                    selectedHour = hourOfDay
-                                    selectedMinute = minute
-                                },
-                                selectedHour,
-                                selectedMinute,
-                                false
-                            ).show()
-                        },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            if (hasDueTime) {
-                                val cal = Calendar.getInstance().apply {
-                                    set(Calendar.HOUR_OF_DAY, selectedHour)
-                                    set(Calendar.MINUTE, selectedMinute)
-                                }
-                                timeFormatter.format(cal.time)
-                            } else {
-                                stringResource(R.string.tasks_pick_time)
-                            },
-                            fontSize = 11.sp
-                        )
-                    }
-                }
-
-                Text(stringResource(R.string.tasks_priority_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TaskPriority.entries.forEach { p ->
+                        val today = LocalDate.now()
                         FilterChip(
-                            selected = priority == p,
-                            onClick = { priority = p },
-                            label = { Text(stringResource(p.labelRes)) },
-                            modifier = Modifier.testTag("task_priority_${p.name.lowercase()}")
+                            selected = selectedDate == today,
+                            onClick = { selectedDate = today },
+                            label = { Text(stringResource(R.string.tasks_date_today)) }
+                        )
+                        FilterChip(
+                            selected = selectedDate == today.plusDays(1),
+                            onClick = { selectedDate = today.plusDays(1) },
+                            label = { Text(stringResource(R.string.tasks_date_tomorrow)) }
+                        )
+                        FilterChip(
+                            selected = selectedDate == today.plusWeeks(1),
+                            onClick = { selectedDate = today.plusWeeks(1) },
+                            label = { Text(stringResource(R.string.tasks_chip_next_week)) }
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                DatePickerDialog(
+                                    context,
+                                    { _, year, month, dayOfMonth ->
+                                        selectedDate = LocalDate.of(year, month + 1, dayOfMonth)
+                                    },
+                                    selectedDate.year,
+                                    selectedDate.monthValue - 1,
+                                    selectedDate.dayOfMonth
+                                ).show()
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(selectedDate.format(dateFormatter), fontSize = 11.sp)
+                        }
+                    }
+
+                    Text(stringResource(R.string.tasks_time_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = !hasDueTime,
+                            onClick = { hasDueTime = false },
+                            label = { Text(stringResource(R.string.tasks_time_anytime)) },
+                            modifier = Modifier.testTag("task_time_anytime")
+                        )
+                        FilterChip(
+                            selected = hasDueTime && selectedHour == 9 && selectedMinute == 0,
+                            onClick = {
+                                hasDueTime = true
+                                selectedHour = 9
+                                selectedMinute = 0
+                            },
+                            label = { Text(stringResource(R.string.tasks_chip_9am)) }
+                        )
+                        FilterChip(
+                            selected = hasDueTime && selectedHour == 14 && selectedMinute == 0,
+                            onClick = {
+                                hasDueTime = true
+                                selectedHour = 14
+                                selectedMinute = 0
+                            },
+                            label = { Text(stringResource(R.string.tasks_chip_2pm)) }
+                        )
+                        FilterChip(
+                            selected = hasDueTime && selectedHour == 18 && selectedMinute == 0,
+                            onClick = {
+                                hasDueTime = true
+                                selectedHour = 18
+                                selectedMinute = 0
+                            },
+                            label = { Text(stringResource(R.string.tasks_chip_6pm)) }
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                TimePickerDialog(
+                                    context,
+                                    { _, hourOfDay, minute ->
+                                        hasDueTime = true
+                                        selectedHour = hourOfDay
+                                        selectedMinute = minute
+                                    },
+                                    selectedHour,
+                                    selectedMinute,
+                                    false
+                                ).show()
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                if (hasDueTime) {
+                                    val cal = Calendar.getInstance().apply {
+                                        set(Calendar.HOUR_OF_DAY, selectedHour)
+                                        set(Calendar.MINUTE, selectedMinute)
+                                    }
+                                    timeFormatter.format(cal.time)
+                                } else {
+                                    stringResource(R.string.tasks_pick_time)
+                                },
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+
+                    Text(stringResource(R.string.tasks_priority_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TaskPriority.entries.forEach { p ->
+                            FilterChip(
+                                selected = priority == p,
+                                onClick = { priority = p },
+                                label = { Text(stringResource(p.labelRes)) },
+                                modifier = Modifier.testTag("task_priority_${p.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.NotificationsActive,
+                                contentDescription = null,
+                                tint = Color(0xFF0284C7),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.tasks_reminder_notification), fontSize = 13.sp)
+                        }
+                        Switch(
+                            checked = reminderEnabled,
+                            onCheckedChange = { enabled ->
+                                reminderEnabled = enabled
+                                if (enabled) {
+                                    onRequestNotifPermission()
+                                }
+                            },
+                            modifier = Modifier.testTag("task_editor_reminder_switch")
                         )
                     }
-                }
 
+                    if (reminderEnabled) {
+                        Text(stringResource(R.string.tasks_task_sound_override), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(
+                                selected = customSoundId == null,
+                                onClick = { customSoundId = null },
+                                label = { Text(stringResource(R.string.tasks_task_sound_default), fontSize = 11.sp) }
+                            )
+                            TaskNotificationSound.entries.forEach { sound ->
+                                FilterChip(
+                                    selected = customSoundId == sound.id,
+                                    onClick = {
+                                        customSoundId = sound.id
+                                        if (sound != TaskNotificationSound.SILENT) {
+                                            TaskSoundPlayer.playSound(context, sound)
+                                        }
+                                    },
+                                    label = { Text(stringResource(sound.labelRes), fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                    }
+
+                    Text(stringResource(R.string.tasks_repeat_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TaskRepeatRule.entries.forEach { rule ->
+                            FilterChip(
+                                selected = repeatRule == rule,
+                                onClick = { repeatRule = rule },
+                                label = { Text(stringResource(rule.labelRes), fontSize = 11.5.sp) },
+                                modifier = Modifier.testTag("task_repeat_${rule.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    if (repeatRule == TaskRepeatRule.CUSTOM) {
+                        OutlinedTextField(
+                            value = customIntervalText,
+                            onValueChange = { raw ->
+                                customIntervalText = raw.filter { it.isDigit() }.take(3)
+                            },
+                            label = { Text(stringResource(R.string.tasks_repeat_interval_days_label)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("task_repeat_custom_days_input")
+                        )
+                    }
+
+                    if (onDelete != null) {
+                        TextButton(
+                            onClick = onDelete,
+                            colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFEF4444)),
+                            modifier = Modifier.testTag("task_editor_delete_button")
+                        ) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(stringResource(R.string.tasks_delete_task))
+                        }
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.NotificationsActive,
-                            contentDescription = null,
-                            tint = Color(0xFF0284C7),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.tasks_reminder_notification), fontSize = 13.sp)
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.action_cancel))
                     }
-                    Switch(
-                        checked = reminderEnabled,
-                        onCheckedChange = { enabled ->
-                            reminderEnabled = enabled
-                            if (enabled) {
-                                onRequestNotifPermission()
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        enabled = title.isNotBlank(),
+                        onClick = {
+                            val effectiveHour = if (hasDueTime) selectedHour else 23
+                            val effectiveMinute = if (hasDueTime) selectedMinute else 59
+                            val dueAtMillis = TaskDateTimeHelper.combineLocalDateAndTime(
+                                date = selectedDate,
+                                hour = effectiveHour,
+                                minute = effectiveMinute,
+                                zoneId = zoneId
+                            )
+                            val reminderMillis = if (reminderEnabled) {
+                                if (hasDueTime) {
+                                    dueAtMillis
+                                } else {
+                                    TaskDateTimeHelper.combineLocalDateAndTime(selectedDate, 9, 0, zoneId)
+                                }
+                            } else {
+                                null
+                            }
+                            val intervalDays = customIntervalText.toIntOrNull()?.coerceIn(1, 365) ?: 1
+                            if (onSaveFull != null) {
+                                onSaveFull(
+                                    TaskItem(
+                                        id = initialTask?.id ?: 0L,
+                                        title = title.trim(),
+                                        description = description.trim(),
+                                        dueAtMillis = dueAtMillis,
+                                        hasDueTime = hasDueTime,
+                                        priority = priority,
+                                        reminderEnabled = reminderEnabled,
+                                        reminderAtMillis = reminderMillis,
+                                        repeatRule = repeatRule,
+                                        repeatIntervalDays = intervalDays,
+                                        customSoundId = if (reminderEnabled) customSoundId else null
+                                    )
+                                )
+                            } else {
+                                onSave(
+                                    title.trim(),
+                                    description.trim(),
+                                    dueAtMillis,
+                                    hasDueTime,
+                                    priority,
+                                    reminderEnabled,
+                                    reminderMillis,
+                                    repeatRule
+                                )
                             }
                         },
-                        modifier = Modifier.testTag("task_editor_reminder_switch")
-                    )
-                }
-
-                Text(stringResource(R.string.tasks_repeat_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    TaskRepeatRule.entries.forEach { rule ->
-                        FilterChip(
-                            selected = repeatRule == rule,
-                            onClick = { repeatRule = rule },
-                            label = { Text(stringResource(rule.labelRes), fontSize = 11.5.sp) },
-                            modifier = Modifier.testTag("task_repeat_${rule.name.lowercase()}")
-                        )
-                    }
-                }
-
-                if (onDelete != null) {
-                    TextButton(
-                        onClick = onDelete,
-                        colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFEF4444)),
-                        modifier = Modifier.testTag("task_editor_delete_button")
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                        modifier = Modifier.testTag("task_editor_save_button")
                     ) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.tasks_delete_task))
+                        Text(if (initialTask == null) stringResource(R.string.tasks_create_task_btn) else stringResource(R.string.account_save_changes))
                     }
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(
-                    enabled = title.isNotBlank(),
-                    onClick = {
-                        val effectiveHour = if (hasDueTime) selectedHour else 23
-                        val effectiveMinute = if (hasDueTime) selectedMinute else 59
-                        val dueAtMillis = TaskDateTimeHelper.combineLocalDateAndTime(
-                            date = selectedDate,
-                            hour = effectiveHour,
-                            minute = effectiveMinute,
-                            zoneId = zoneId
-                        )
-                        val reminderMillis = if (reminderEnabled) {
-                            if (hasDueTime) {
-                                dueAtMillis
-                            } else {
-                                TaskDateTimeHelper.combineLocalDateAndTime(selectedDate, 9, 0, zoneId)
-                            }
-                        } else {
-                            null
-                        }
-                        onSave(
-                            title.trim(),
-                            description.trim(),
-                            dueAtMillis,
-                            hasDueTime,
-                            priority,
-                            reminderEnabled,
-                            reminderMillis,
-                            repeatRule
-                        )
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
-                    modifier = Modifier.testTag("task_editor_save_button")
-                ) {
-                    Text(if (initialTask == null) stringResource(R.string.tasks_create_task_btn) else stringResource(R.string.account_save_changes))
-                }
-            }
-        }
         }
     }
 }

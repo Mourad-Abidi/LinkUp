@@ -31,6 +31,7 @@ import com.example.tasks.TaskQuickAddActivity
 import com.example.tasks.TaskReminderReceiver
 import com.example.tasks.TaskReminderScheduler
 import com.example.widget.TasksWidgetProvider
+import com.example.widget.TasksWidgetRemoteViewsFactory
 import com.example.widget.TasksWidgetUpdater
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -125,8 +126,14 @@ class TasksSystemTest {
 
         waitUntil {
             val view = shadowManager.getViewFor(widgetIds.first())
-            view?.findViewById<TextView>(R.id.tasks_widget_item_title_0)?.text?.toString() == "Buy SSD cable"
+            view?.findViewById<TextView>(R.id.tasks_widget_pending_badge)?.text?.toString() == "1 pending"
         }
+        val quickAddFactory = TasksWidgetRemoteViewsFactory(
+            context,
+            Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetIds.first())
+        )
+        quickAddFactory.onCreate()
+        assertEquals(1, quickAddFactory.count)
 
         // Open Complete Tasks page via widget header intent and confirm sync
         ActivityScenario.launch<MainActivity>(
@@ -243,10 +250,19 @@ class TasksSystemTest {
         waitUntil { shadowAlarmManager.scheduledAlarms.size >= 2 }
         waitUntil {
             shadowManager.getViewFor(widgetIds.first())
-                ?.findViewById<TextView>(R.id.tasks_widget_item_title_0)
+                ?.findViewById<TextView>(R.id.tasks_widget_pending_badge)
                 ?.text
-                ?.toString() == "Morning backup check"
+                ?.toString() == "2 pending"
         }
+        val bootFactory = TasksWidgetRemoteViewsFactory(
+            context,
+            Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetIds.first())
+        )
+        bootFactory.onCreate()
+        assertEquals(3, bootFactory.count)
+        assertEquals(pending1.id, bootFactory.getItemId(0))
+        assertEquals(pending2.id, bootFactory.getItemId(1))
+        assertEquals(completedTask.id, bootFactory.getItemId(2))
 
         // Verify exact request codes / task IDs restored cleanly and completed task omitted
         val scheduledTaskIds = shadowAlarmManager.scheduledAlarms.mapNotNull { alarm ->

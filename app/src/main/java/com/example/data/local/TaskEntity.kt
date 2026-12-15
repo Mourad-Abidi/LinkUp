@@ -21,6 +21,8 @@ data class TaskEntity(
     val reminderAtMillis: Long? = null,
     val lastNotifiedTriggerMillis: Long? = null,
     val repeatRule: String = TaskRepeatRule.NONE.name,
+    val repeatIntervalDays: Int = 1,
+    val customSoundId: String? = null,
     val createdAtMillis: Long = System.currentTimeMillis(),
     val updatedAtMillis: Long = System.currentTimeMillis()
 ) {
@@ -38,6 +40,8 @@ data class TaskEntity(
             reminderAtMillis = reminderAtMillis,
             lastNotifiedTriggerMillis = lastNotifiedTriggerMillis,
             repeatRule = TaskRepeatRule.fromRaw(repeatRule),
+            repeatIntervalDays = repeatIntervalDays.coerceAtLeast(1),
+            customSoundId = customSoundId,
             createdAtMillis = createdAtMillis,
             updatedAtMillis = updatedAtMillis
         )
@@ -58,6 +62,8 @@ data class TaskEntity(
                 reminderAtMillis = item.reminderAtMillis,
                 lastNotifiedTriggerMillis = item.lastNotifiedTriggerMillis,
                 repeatRule = item.repeatRule.name,
+                repeatIntervalDays = item.repeatIntervalDays.coerceAtLeast(1),
+                customSoundId = item.customSoundId,
                 createdAtMillis = item.createdAtMillis,
                 updatedAtMillis = item.updatedAtMillis
             )

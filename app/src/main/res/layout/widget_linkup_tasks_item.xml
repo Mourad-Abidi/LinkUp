@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tasks_widget_item_row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_tasks_widget_row"
+    android:gravity="center_vertical"
+    android:minHeight="38dp"
+    android:orientation="horizontal"
+    android:paddingHorizontal="8dp"
+    android:paddingVertical="5dp">
+
+    <ImageView
+        android:id="@+id/tasks_widget_item_checkbox"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:contentDescription="@string/tasks_toggle_completion_desc"
+        android:padding="4dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_widget_task_unchecked" />
+
+    <ImageView
+        android:id="@+id/tasks_widget_item_priority"
+        android:layout_width="7dp"
+        android:layout_height="7dp"
+        android:layout_marginStart="4dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_widget_priority_medium" />
+
+    <TextView
+        android:id="@+id/tasks_widget_item_title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="1"
+        android:textColor="@color/tasks_widget_text_primary"
+        android:textSize="12.5sp" />
+
+    <TextView
+        android:id="@+id/tasks_widget_item_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:maxLines="1"
+        android:textColor="@color/tasks_widget_text_secondary"
+        android:textSize="10.5sp" />
+</LinearLayout>

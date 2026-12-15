@@ -7,7 +7,7 @@
     android:orientation="vertical"
     android:padding="12dp">
 
-    <!-- Header Row: LinkUp Tasks Branding + Date + Pending Count + Quick Add -->
+    <!-- Header Row: LinkUp Tasks Branding + Date + Pending/All Done Badge + Refresh + Quick Add -->
     <LinearLayout
         android:id="@+id/tasks_widget_header_row"
         android:layout_width="match_parent"
@@ -56,7 +56,7 @@
             android:id="@+id/tasks_widget_pending_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
+            android:layout_marginEnd="6dp"
             android:background="@drawable/bg_tasks_widget_badge"
             android:fontFamily="sans-serif-medium"
             android:maxLines="1"
@@ -68,9 +68,20 @@
             android:textStyle="bold" />
 
         <ImageButton
+            android:id="@+id/tasks_widget_refresh_button"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_tasks_widget_row"
+            android:contentDescription="@string/tasks_widget_refresh_desc"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_refresh" />
+
+        <ImageButton
             android:id="@+id/tasks_widget_add_button"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:background="@drawable/bg_tasks_widget_add_btn"
             android:contentDescription="@string/tasks_add_task"
             android:padding="7dp"
@@ -78,7 +89,69 @@
             android:src="@drawable/ic_widget_add_plus" />
     </LinearLayout>
 
-    <!-- Optional Daily Progress Bar + Percentage + Done/Left Summary -->
+    <!-- Date Selector Row directly below Tasks title -->
+    <LinearLayout
+        android:id="@+id/tasks_widget_date_nav_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="7dp"
+        android:background="@drawable/bg_tasks_widget_row"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="4dp"
+        android:paddingVertical="2dp">
+
+        <ImageButton
+            android:id="@+id/tasks_widget_prev_date_btn"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/tasks_nav_prev_day_desc"
+            android:padding="4dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_chevron_left" />
+
+        <TextView
+            android:id="@+id/tasks_widget_selected_date_label"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/tasks_widget_default_date"
+            android:textColor="@color/tasks_widget_text_primary"
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tasks_widget_today_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_tasks_widget_badge"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:paddingHorizontal="7dp"
+            android:paddingVertical="2dp"
+            android:text="@string/tasks_nav_today_btn"
+            android:textColor="@color/tasks_widget_badge_text"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/tasks_widget_next_date_btn"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/tasks_nav_next_day_desc"
+            android:padding="4dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_chevron_right" />
+    </LinearLayout>
+
+    <!-- Daily Progress Bar + Percentage + Done/Left Summary -->
     <LinearLayout
         android:id="@+id/tasks_widget_progress_container"
         android:layout_width="match_parent"
@@ -161,7 +234,18 @@
         android:background="@color/tasks_widget_divider"
         android:contentDescription="@null" />
 
-    <!-- Empty State -->
+    <!-- Scrollable Unlimited Tasks ListView -->
+    <ListView
+        android:id="@+id/tasks_widget_listview"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="4dp"
+        android:scrollbars="vertical" />
+
+    <!-- Empty State (attached via setEmptyView) -->
     <LinearLayout
         android:id="@+id/tasks_widget_empty_state"
         android:layout_width="match_parent"
@@ -193,284 +277,6 @@
             android:text="@string/tasks_widget_empty_subtitle"
             android:textColor="@color/tasks_widget_text_secondary"
             android:textSize="11sp" />
-    </LinearLayout>
-
-    <!-- Prioritized Task Rows (up to 5 configurable) -->
-    <LinearLayout
-        android:id="@+id/tasks_widget_list_container"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="vertical">
-
-        <!-- Row 0 -->
-        <LinearLayout
-            android:id="@+id/tasks_widget_row_0"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="4dp"
-            android:background="@drawable/bg_tasks_widget_row"
-            android:gravity="center_vertical"
-            android:minHeight="36dp"
-            android:orientation="horizontal"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="4dp"
-            android:visibility="gone">
-
-            <ImageButton
-                android:id="@+id/tasks_widget_checkbox_0"
-                android:layout_width="30dp"
-                android:layout_height="30dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/tasks_toggle_completion_desc"
-                android:padding="4dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_widget_task_unchecked" />
-
-            <ImageView
-                android:id="@+id/tasks_widget_priority_0"
-                android:layout_width="7dp"
-                android:layout_height="7dp"
-                android:layout_marginStart="4dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_widget_priority_medium" />
-
-            <TextView
-                android:id="@+id/tasks_widget_item_title_0"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:textColor="@color/tasks_widget_text_primary"
-                android:textSize="12.5sp" />
-
-            <TextView
-                android:id="@+id/tasks_widget_item_time_0"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:maxLines="1"
-                android:textColor="@color/tasks_widget_text_secondary"
-                android:textSize="10.5sp" />
-        </LinearLayout>
-
-        <!-- Row 1 -->
-        <LinearLayout
-            android:id="@+id/tasks_widget_row_1"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="4dp"
-            android:background="@drawable/bg_tasks_widget_row"
-            android:gravity="center_vertical"
-            android:minHeight="36dp"
-            android:orientation="horizontal"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="4dp"
-            android:visibility="gone">
-
-            <ImageButton
-                android:id="@+id/tasks_widget_checkbox_1"
-                android:layout_width="30dp"
-                android:layout_height="30dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/tasks_toggle_completion_desc"
-                android:padding="4dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_widget_task_unchecked" />
-
-            <ImageView
-                android:id="@+id/tasks_widget_priority_1"
-                android:layout_width="7dp"
-                android:layout_height="7dp"
-                android:layout_marginStart="4dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_widget_priority_medium" />
-
-            <TextView
-                android:id="@+id/tasks_widget_item_title_1"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:textColor="@color/tasks_widget_text_primary"
-                android:textSize="12.5sp" />
-
-            <TextView
-                android:id="@+id/tasks_widget_item_time_1"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:maxLines="1"
-                android:textColor="@color/tasks_widget_text_secondary"
-                android:textSize="10.5sp" />
-        </LinearLayout>
-
-        <!-- Row 2 -->
-        <LinearLayout
-            android:id="@+id/tasks_widget_row_2"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="4dp"
-            android:background="@drawable/bg_tasks_widget_row"
-            android:gravity="center_vertical"
-            android:minHeight="36dp"
-            android:orientation="horizontal"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="4dp"
-            android:visibility="gone">
-
-            <ImageButton
-                android:id="@+id/tasks_widget_checkbox_2"
-                android:layout_width="30dp"
-                android:layout_height="30dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/tasks_toggle_completion_desc"
-                android:padding="4dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_widget_task_unchecked" />
-
-            <ImageView
-                android:id="@+id/tasks_widget_priority_2"
-                android:layout_width="7dp"
-                android:layout_height="7dp"
-                android:layout_marginStart="4dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_widget_priority_medium" />
-
-            <TextView
-                android:id="@+id/tasks_widget_item_title_2"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:textColor="@color/tasks_widget_text_primary"
-                android:textSize="12.5sp" />
-
-            <TextView
-                android:id="@+id/tasks_widget_item_time_2"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:maxLines="1"
-                android:textColor="@color/tasks_widget_text_secondary"
-                android:textSize="10.5sp" />
-        </LinearLayout>
-
-        <!-- Row 3 -->
-        <LinearLayout
-            android:id="@+id/tasks_widget_row_3"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="4dp"
-            android:background="@drawable/bg_tasks_widget_row"
-            android:gravity="center_vertical"
-            android:minHeight="36dp"
-            android:orientation="horizontal"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="4dp"
-            android:visibility="gone">
-
-            <ImageButton
-                android:id="@+id/tasks_widget_checkbox_3"
-                android:layout_width="30dp"
-                android:layout_height="30dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/tasks_toggle_completion_desc"
-                android:padding="4dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_widget_task_unchecked" />
-
-            <ImageView
-                android:id="@+id/tasks_widget_priority_3"
-                android:layout_width="7dp"
-                android:layout_height="7dp"
-                android:layout_marginStart="4dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_widget_priority_medium" />
-
-            <TextView
-                android:id="@+id/tasks_widget_item_title_3"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:textColor="@color/tasks_widget_text_primary"
-                android:textSize="12.5sp" />
-
-            <TextView
-                android:id="@+id/tasks_widget_item_time_3"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:maxLines="1"
-                android:textColor="@color/tasks_widget_text_secondary"
-                android:textSize="10.5sp" />
-        </LinearLayout>
-
-        <!-- Row 4 -->
-        <LinearLayout
-            android:id="@+id/tasks_widget_row_4"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_tasks_widget_row"
-            android:gravity="center_vertical"
-            android:minHeight="36dp"
-            android:orientation="horizontal"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="4dp"
-            android:visibility="gone">
-
-            <ImageButton
-                android:id="@+id/tasks_widget_checkbox_4"
-                android:layout_width="30dp"
-                android:layout_height="30dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/tasks_toggle_completion_desc"
-                android:padding="4dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_widget_task_unchecked" />
-
-            <ImageView
-                android:id="@+id/tasks_widget_priority_4"
-                android:layout_width="7dp"
-                android:layout_height="7dp"
-                android:layout_marginStart="4dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_widget_priority_medium" />
-
-            <TextView
-                android:id="@+id/tasks_widget_item_title_4"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:textColor="@color/tasks_widget_text_primary"
-                android:textSize="12.5sp" />
-
-            <TextView
-                android:id="@+id/tasks_widget_item_time_4"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:maxLines="1"
-                android:textColor="@color/tasks_widget_text_secondary"
-                android:textSize="10.5sp" />
-        </LinearLayout>
     </LinearLayout>
 
     <!-- Footer Hint -->

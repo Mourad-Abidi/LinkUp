@@ -24,7 +24,7 @@ import com.example.data.model.SecureVaultItem
         VideoMetadataEntity::class,
         TaskEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -76,6 +76,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN repeatIntervalDays INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN customSoundId TEXT")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             val appCtx = context.applicationContext
             val existing = INSTANCE
@@ -96,7 +103,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "linkup_database"
                 )
                     .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-                    .addMigrations(MIGRATION_10_11, MIGRATION_11_12)
+                    .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                     .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance

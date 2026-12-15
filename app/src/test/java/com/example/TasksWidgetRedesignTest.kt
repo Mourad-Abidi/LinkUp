@@ -11,7 +11,7 @@ import android.net.ConnectivityManager
 import android.os.Bundle
 import android.os.Looper
 import android.view.View
-import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.compose.runtime.collectAsState
@@ -50,6 +50,7 @@ import com.example.ui.theme.LinkUpTheme
 import com.example.widget.TasksWidgetConfigActivity
 import com.example.widget.TasksWidgetPrefs
 import com.example.widget.TasksWidgetProvider
+import com.example.widget.TasksWidgetRemoteViewsFactory
 import com.example.widget.TasksWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -156,11 +157,9 @@ class TasksWidgetRedesignTest {
             }
         }
 
-        // Configure 5 tasks with progress bar enabled
-        TasksWidgetPrefs.setWidgetConfig(context, widgetId, taskCount = 5, showProgressBar = true)
         val provider = TasksWidgetProvider()
 
-        // 1. SMALL size -> hides date & footer, shows progress bar (no counts), caps at 3 tasks
+        // 1. SMALL size -> hides date & footer, shows progress bar (no counts), ListView remains unlimited
         val smallOptions = Bundle().apply {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 150)
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
@@ -169,8 +168,7 @@ class TasksWidgetRedesignTest {
         provider.onAppWidgetOptionsChanged(context, widgetManager, widgetId, smallOptions)
         waitUntil {
             val view = shadowManager.getViewFor(widgetId)
-            view?.findViewById<LinearLayout>(R.id.tasks_widget_row_2)?.visibility == View.VISIBLE &&
-                view.findViewById<LinearLayout>(R.id.tasks_widget_row_3)?.visibility == View.GONE &&
+            view?.findViewById<ListView>(R.id.tasks_widget_listview) != null &&
                 view.findViewById<TextView>(R.id.tasks_widget_date)?.visibility == View.GONE
         }
         val smallView = shadowManager.getViewFor(widgetId)!!
@@ -178,7 +176,7 @@ class TasksWidgetRedesignTest {
         assertEquals(View.GONE, smallView.findViewById<View>(R.id.tasks_widget_progress_counts).visibility)
         assertEquals(View.GONE, smallView.findViewById<View>(R.id.tasks_widget_footer_hint).visibility)
 
-        // 2. MEDIUM size -> shows date & footer & counts, caps at 4 tasks
+        // 2. MEDIUM size -> shows date, date nav, footer & counts
         val mediumOptions = Bundle().apply {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)
@@ -187,15 +185,14 @@ class TasksWidgetRedesignTest {
         provider.onAppWidgetOptionsChanged(context, widgetManager, widgetId, mediumOptions)
         waitUntil {
             val view = shadowManager.getViewFor(widgetId)
-            view?.findViewById<LinearLayout>(R.id.tasks_widget_row_3)?.visibility == View.VISIBLE &&
-                view.findViewById<LinearLayout>(R.id.tasks_widget_row_4)?.visibility == View.GONE
+            view?.findViewById<TextView>(R.id.tasks_widget_date)?.visibility == View.VISIBLE &&
+                view.findViewById<View>(R.id.tasks_widget_footer_hint)?.visibility == View.VISIBLE
         }
         val mediumView = shadowManager.getViewFor(widgetId)!!
-        assertEquals(View.VISIBLE, mediumView.findViewById<View>(R.id.tasks_widget_date).visibility)
+        assertEquals(View.VISIBLE, mediumView.findViewById<View>(R.id.tasks_widget_date_nav_row).visibility)
         assertEquals(View.VISIBLE, mediumView.findViewById<View>(R.id.tasks_widget_progress_counts).visibility)
-        assertEquals(View.VISIBLE, mediumView.findViewById<View>(R.id.tasks_widget_footer_hint).visibility)
 
-        // 3. LARGE size -> shows all 5 configured tasks & full progress bar
+        // 3. LARGE size + RemoteViewsFactory displays ALL 6 tasks without cap
         val largeOptions = Bundle().apply {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 320)
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 280)
@@ -204,33 +201,35 @@ class TasksWidgetRedesignTest {
         provider.onAppWidgetOptionsChanged(context, widgetManager, widgetId, largeOptions)
         waitUntil {
             val view = shadowManager.getViewFor(widgetId)
-            view?.findViewById<LinearLayout>(R.id.tasks_widget_row_4)?.visibility == View.VISIBLE
+            view?.findViewById<TextView>(R.id.tasks_widget_footer_hint)?.text?.toString()?.startsWith("6 •") == true
         }
-        val largeView = shadowManager.getViewFor(widgetId)!!
-        assertEquals("Task Item 5", largeView.findViewById<TextView>(R.id.tasks_widget_item_title_4).text.toString())
-        assertEquals("+1 more • Open Tasks", largeView.findViewById<TextView>(R.id.tasks_widget_footer_hint).text.toString())
+        val factory = TasksWidgetRemoteViewsFactory(
+            context,
+            Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+        )
+        factory.onCreate()
+        assertEquals(6, factory.count)
 
-        // 4. Optional progress bar disabled + 3-task config via TasksWidgetConfigActivity
+        // 4. Optional progress bar disabled + compact density via TasksWidgetConfigActivity
         val configIntent = Intent(context, TasksWidgetConfigActivity::class.java).apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
         }
         ActivityScenario.launch<TasksWidgetConfigActivity>(configIntent).use {
             composeRule.waitForIdle()
-            composeRule.onNodeWithTag("widget_config_count_3").performClick()
+            composeRule.onNodeWithTag("widget_config_compact_switch").performClick()
             composeRule.onNodeWithTag("widget_config_progress_switch").performClick()
             composeRule.onNodeWithTag("widget_config_save_button").performClick()
 
             waitUntil {
                 val cfg = TasksWidgetPrefs.getConfig(context, widgetId)
-                cfg.taskCount == 3 && !cfg.showProgressBar
+                cfg.compactDensity && !cfg.showProgressBar
             }
         }
 
         waitUntil {
             val view = shadowManager.getViewFor(widgetId)
             view?.findViewById<View>(R.id.tasks_widget_progress_container)?.visibility == View.GONE &&
-                view.findViewById<LinearLayout>(R.id.tasks_widget_row_2)?.visibility == View.VISIBLE &&
-                view.findViewById<LinearLayout>(R.id.tasks_widget_row_3)?.visibility == View.GONE
+                view.findViewById<ListView>(R.id.tasks_widget_listview) != null
         }
     }
 
@@ -445,10 +444,16 @@ class TasksWidgetRedesignTest {
         waitUntil { shadowAlarmManager.scheduledAlarms.size == 1 }
         waitUntil {
             shadowManager.getViewFor(widgetIds.first())
-                ?.findViewById<TextView>(R.id.tasks_widget_item_title_0)
+                ?.findViewById<TextView>(R.id.tasks_widget_pending_badge)
                 ?.text
-                ?.toString() == "Offline persistence check"
+                ?.toString() == "1 pending"
         }
+        val rebootFactory = TasksWidgetRemoteViewsFactory(
+            context,
+            Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetIds.first())
+        )
+        rebootFactory.onCreate()
+        assertEquals(1, rebootFactory.count)
     }
 
     @Test

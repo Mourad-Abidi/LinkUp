@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 class TasksWidgetProvider : AppWidgetProvider() {
 
@@ -73,6 +74,10 @@ class TasksWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         val appContext = context.applicationContext
+        val widgetId = intent.getIntExtra(
+            TasksWidgetUpdater.EXTRA_APPWIDGET_ID,
+            AppWidgetManager.INVALID_APPWIDGET_ID
+        )
         when (intent.action) {
             TasksWidgetUpdater.ACTION_TOGGLE_TASK_FROM_WIDGET -> {
                 val taskId = intent.getLongExtra(TasksWidgetUpdater.EXTRA_TASK_ID, -1L)
@@ -90,6 +95,46 @@ class TasksWidgetProvider : AppWidgetProvider() {
                         }
                     }
                 }
+            }
+            TasksWidgetUpdater.ACTION_WIDGET_ITEM_CLICK -> {
+                val taskId = intent.getLongExtra(TasksWidgetUpdater.EXTRA_TASK_ID, -1L)
+                val itemAction = intent.getStringExtra(TasksWidgetUpdater.EXTRA_ITEM_ACTION)
+                if (!VaultManager(appContext).isPremiumActive()) {
+                    runCatching {
+                        appContext.startActivity(TasksWidgetUpdater.createOpenSubscriptionIntent(appContext))
+                    }
+                    refreshAsync(appContext)
+                    return
+                }
+                if (itemAction == TasksWidgetUpdater.ITEM_ACTION_TOGGLE && taskId > 0L) {
+                    val pendingResult = goAsync()
+                    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                        try {
+                            TaskRepository.getInstance(appContext).toggleTaskCompletion(taskId)
+                        } finally {
+                            pendingResult?.finish()
+                        }
+                    }
+                } else if (taskId > 0L) {
+                    runCatching {
+                        appContext.startActivity(TasksWidgetUpdater.createOpenTasksIntent(appContext, taskId))
+                    }
+                }
+            }
+            TasksWidgetUpdater.ACTION_WIDGET_PREV_DATE -> {
+                TasksWidgetPrefs.shiftSelectedDate(appContext, widgetId, -1L)
+                refreshAsync(appContext)
+            }
+            TasksWidgetUpdater.ACTION_WIDGET_NEXT_DATE -> {
+                TasksWidgetPrefs.shiftSelectedDate(appContext, widgetId, 1L)
+                refreshAsync(appContext)
+            }
+            TasksWidgetUpdater.ACTION_WIDGET_TODAY_DATE -> {
+                TasksWidgetPrefs.setSelectedDate(appContext, widgetId, LocalDate.now())
+                refreshAsync(appContext)
+            }
+            TasksWidgetUpdater.ACTION_WIDGET_REFRESH -> {
+                refreshAsync(appContext)
             }
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_LOCKED_BOOT_COMPLETED,

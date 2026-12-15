@@ -21,6 +21,13 @@ object TaskReminderScheduler {
         return REQUEST_CODE_BASE + ((taskId and 0x3FFFL).toInt())
     }
 
+    fun computeTriggerMillis(context: Context, task: TaskItem): Long {
+        val baseTrigger = task.reminderAtMillis ?: task.dueAtMillis
+        if (baseTrigger <= 0L) return 0L
+        val leadMinutes = TaskNotificationPrefs.getSettings(context).reminderLeadMinutes.coerceAtLeast(0)
+        return (baseTrigger - leadMinutes * 60_000L).coerceAtLeast(1L)
+    }
+
     fun buildAlarmIntent(
         context: Context,
         taskId: Long,
@@ -49,7 +56,7 @@ object TaskReminderScheduler {
             return
         }
 
-        val targetTrigger = (task.reminderAtMillis ?: task.dueAtMillis)
+        val targetTrigger = computeTriggerMillis(appContext, task)
         if (targetTrigger <= 0L) return
 
         // Avoid re-scheduling an alarm whose exact trigger was already delivered.

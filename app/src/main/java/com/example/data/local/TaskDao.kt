@@ -22,8 +22,14 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE isCompleted = 0 AND reminderEnabled = 1 ORDER BY reminderAtMillis ASC, dueAtMillis ASC")
     suspend fun getPendingReminderTasks(): List<TaskEntity>
 
+    @Query("SELECT * FROM tasks WHERE isCompleted = 0 AND dueAtMillis < :nowMillis ORDER BY dueAtMillis ASC")
+    suspend fun getOverdueTasksSync(nowMillis: Long): List<TaskEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTask(task: TaskEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTasks(tasks: List<TaskEntity>): List<Long>
 
     @Update
     suspend fun updateTask(task: TaskEntity)

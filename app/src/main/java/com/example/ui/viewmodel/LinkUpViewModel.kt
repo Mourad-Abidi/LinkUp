@@ -1879,7 +1879,9 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         priority: TaskPriority = TaskPriority.MEDIUM,
         reminderEnabled: Boolean = false,
         reminderAtMillis: Long? = null,
-        repeatRule: TaskRepeatRule = TaskRepeatRule.NONE
+        repeatRule: TaskRepeatRule = TaskRepeatRule.NONE,
+        repeatIntervalDays: Int = 1,
+        customSoundId: String? = null
     ) {
         viewModelScope.launch {
             taskRepository.createTask(
@@ -1890,7 +1892,9 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
                 priority = priority,
                 reminderEnabled = reminderEnabled,
                 reminderAtMillis = reminderAtMillis,
-                repeatRule = repeatRule
+                repeatRule = repeatRule,
+                repeatIntervalDays = repeatIntervalDays,
+                customSoundId = customSoundId
             )
             showSnackbar("Task saved")
         }
@@ -1900,6 +1904,13 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             taskRepository.updateTask(task)
             showSnackbar("Task updated")
+        }
+    }
+
+    fun moveTaskToDate(taskId: Long, targetDate: java.time.LocalDate) {
+        viewModelScope.launch {
+            taskRepository.moveTaskToDate(taskId, targetDate)
+            showSnackbar("Task moved")
         }
     }
 

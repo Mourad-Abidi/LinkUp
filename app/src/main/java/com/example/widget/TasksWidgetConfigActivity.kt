@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +24,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -32,13 +32,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -76,13 +76,14 @@ class TasksWidgetConfigActivity : ComponentActivity() {
                 TasksWidgetConfigContent(
                     initialConfig = initialConfig,
                     onCancel = { finish() },
-                    onApply = { count, showProgress ->
+                    onApply = { showProgress, compactDensity ->
                         scope.launch {
                             TasksWidgetPrefs.setWidgetConfig(
                                 context = applicationContext,
                                 appWidgetId = appWidgetId,
-                                taskCount = count,
-                                showProgressBar = showProgress
+                                taskCount = initialConfig.taskCount,
+                                showProgressBar = showProgress,
+                                compactDensity = compactDensity
                             )
                             TasksWidgetUpdater.updateAllWidgetsSync(applicationContext)
                             val resultValue = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
@@ -100,10 +101,10 @@ class TasksWidgetConfigActivity : ComponentActivity() {
 private fun TasksWidgetConfigContent(
     initialConfig: TasksWidgetConfig,
     onCancel: () -> Unit,
-    onApply: (taskCount: Int, showProgressBar: Boolean) -> Unit
+    onApply: (showProgressBar: Boolean, compactDensity: Boolean) -> Unit
 ) {
-    var selectedCount by remember { mutableIntStateOf(initialConfig.taskCount) }
     var showProgress by remember { mutableStateOf(initialConfig.showProgressBar) }
+    var compactDensity by remember { mutableStateOf(initialConfig.compactDensity) }
 
     Box(
         modifier = Modifier
@@ -114,7 +115,7 @@ private fun TasksWidgetConfigContent(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 420.dp)
+                .widthIn(min = 280.dp, max = 420.dp)
                 .testTag("tasks_widget_config_card"),
             shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -138,20 +139,19 @@ private fun TasksWidgetConfigContent(
                     )
                 }
 
-                Text(
-                    text = stringResource(R.string.tasks_widget_config_count_label),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(3, 4, 5).forEach { count ->
-                        FilterChip(
-                            selected = selectedCount == count,
-                            onClick = { selectedCount = count },
-                            label = { Text(stringResource(R.string.tasks_widget_config_count_chip, count)) },
-                            modifier = Modifier.testTag("widget_config_count_$count")
-                        )
-                    }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF0284C7).copy(alpha = 0.12f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.tasks_widget_all_tasks_scroll),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF0284C7)
+                    )
                 }
 
                 Row(
@@ -172,6 +172,22 @@ private fun TasksWidgetConfigContent(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.tasks_widget_compact_density),
+                        fontSize = 13.5.sp
+                    )
+                    Switch(
+                        checked = compactDensity,
+                        onCheckedChange = { compactDensity = it },
+                        modifier = Modifier.testTag("widget_config_compact_switch")
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onCancel) {
@@ -179,7 +195,7 @@ private fun TasksWidgetConfigContent(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
-                        onClick = { onApply(selectedCount, showProgress) },
+                        onClick = { onApply(showProgress, compactDensity) },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
                         modifier = Modifier.testTag("widget_config_save_button")
                     ) {

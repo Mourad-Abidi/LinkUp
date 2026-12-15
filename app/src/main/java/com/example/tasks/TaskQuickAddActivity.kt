@@ -77,6 +77,16 @@ class TaskQuickAddActivity : ComponentActivity() {
         val vaultManager = VaultManager(applicationContext)
         val settingsRepo = SettingsRepository(applicationContext, vaultManager)
 
+        val preselectedEpochDay = intent?.getLongExtra(
+            TasksWidgetUpdater.EXTRA_PRESELECTED_DATE_EPOCH_DAY,
+            Long.MIN_VALUE
+        ) ?: Long.MIN_VALUE
+        val preselectedDate = if (preselectedEpochDay != Long.MIN_VALUE) {
+            runCatching { LocalDate.ofEpochDay(preselectedEpochDay) }.getOrNull()
+        } else {
+            null
+        }
+
         setContent {
             val appSettings by settingsRepo.settingsFlow.collectAsState(initial = AppSettings())
             val entitlementVersion by VaultManager.entitlementVersion.collectAsState()
@@ -95,6 +105,7 @@ class TaskQuickAddActivity : ComponentActivity() {
                     )
                 } else {
                     QuickAddTaskOverlay(
+                        initialDate = preselectedDate ?: LocalDate.now(),
                         onDismiss = { finish() },
                         onSaveTask = { title, description, dueAtMillis, priority, reminderEnabled, repeatRule ->
                             TaskRepository.getInstance(applicationContext).createTask(
@@ -197,6 +208,7 @@ private fun QuickAddLockedOverlay(
 
 @Composable
 private fun QuickAddTaskOverlay(
+    initialDate: LocalDate = LocalDate.now(),
     onDismiss: () -> Unit,
     onSaveTask: suspend (
         title: String,
@@ -209,13 +221,14 @@ private fun QuickAddTaskOverlay(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val today = remember { LocalDate.now() }
 
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var useTomorrow by remember { mutableStateOf(false) }
+    var selectedDate by remember(initialDate) { mutableStateOf(initialDate) }
     var selectedHour by remember { mutableStateOf(18) }
     var selectedMinute by remember { mutableStateOf(0) }
-    var useDefaultSoon by remember { mutableStateOf(true) }
+    var useDefaultSoon by remember(initialDate) { mutableStateOf(initialDate == today) }
     var priority by remember { mutableStateOf(TaskPriority.MEDIUM) }
     var reminderEnabled by remember { mutableStateOf(true) }
     var repeatRule by remember { mutableStateOf(TaskRepeatRule.NONE) }
@@ -311,17 +324,17 @@ private fun QuickAddTaskOverlay(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilterChip(
-                        selected = !useTomorrow,
-                        onClick = { useTomorrow = false },
+                        selected = selectedDate == today,
+                        onClick = { selectedDate = today },
                         label = { Text(stringResource(R.string.tasks_date_today)) },
                         leadingIcon = {
                             Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
                     )
                     FilterChip(
-                        selected = useTomorrow,
+                        selected = selectedDate == today.plusDays(1),
                         onClick = {
-                            useTomorrow = true
+                            selectedDate = today.plusDays(1)
                             useDefaultSoon = false
                         },
                         label = { Text(stringResource(R.string.tasks_chip_tomorrow)) }
@@ -396,11 +409,10 @@ private fun QuickAddTaskOverlay(
                         enabled = title.isNotBlank() && !isSaving,
                         onClick = {
                             isSaving = true
-                            val dueMillis = if (!useTomorrow && useDefaultSoon) {
+                            val dueMillis = if (selectedDate == today && useDefaultSoon) {
                                 TaskDateTimeHelper.defaultDueAtMillisForToday()
                             } else {
-                                val date = if (useTomorrow) LocalDate.now().plusDays(1) else LocalDate.now()
-                                TaskDateTimeHelper.combineLocalDateAndTime(date, selectedHour, selectedMinute)
+                                TaskDateTimeHelper.combineLocalDateAndTime(selectedDate, selectedHour, selectedMinute)
                             }
                             scope.launch {
                                 onSaveTask(

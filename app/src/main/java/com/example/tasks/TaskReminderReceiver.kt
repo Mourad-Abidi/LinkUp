@@ -59,10 +59,13 @@ class TaskReminderReceiver : BroadcastReceiver() {
         val task = repository.getTaskById(taskId) ?: return
         if (task.isCompleted || !task.reminderEnabled) return
 
-        val currentTrigger = task.reminderAtMillis ?: task.dueAtMillis
+        val baseTrigger = task.reminderAtMillis ?: task.dueAtMillis
+        val currentTrigger = TaskReminderScheduler.computeTriggerMillis(context, task)
         // Prevent duplicate firing for the same trigger timestamp.
         if (task.lastNotifiedTriggerMillis == currentTrigger) return
-        if (scheduledTrigger > 0L && currentTrigger > 0L && scheduledTrigger != currentTrigger) {
+        if (scheduledTrigger > 0L && currentTrigger > 0L &&
+            scheduledTrigger != currentTrigger && scheduledTrigger != baseTrigger
+        ) {
             // Stale alarm from before an edit; ensure latest trigger is scheduled.
             TaskReminderScheduler.scheduleReminder(context, task)
             return

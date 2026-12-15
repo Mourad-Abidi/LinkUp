@@ -1,6 +1,7 @@
 package com.example.data.model
 
 import android.content.Context
+import androidx.annotation.RawRes
 import androidx.annotation.StringRes
 import com.example.R
 import java.text.SimpleDateFormat
@@ -9,6 +10,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
@@ -28,11 +30,35 @@ enum class TaskRepeatRule(val label: String, @StringRes val labelRes: Int) {
     NONE("No repeat", R.string.tasks_repeat_none),
     DAILY("Daily", R.string.tasks_repeat_daily),
     WEEKLY("Weekly", R.string.tasks_repeat_weekly),
-    MONTHLY("Monthly", R.string.tasks_repeat_monthly);
+    MONTHLY("Monthly", R.string.tasks_repeat_monthly),
+    CUSTOM("Custom", R.string.tasks_repeat_custom);
 
     companion object {
         fun fromRaw(raw: String?): TaskRepeatRule {
             return entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: NONE
+        }
+    }
+}
+
+enum class TaskNotificationSound(
+    val id: String,
+    @StringRes val labelRes: Int,
+    @RawRes val rawResId: Int
+) {
+    AURORA_PING("aurora_ping", R.string.tasks_notif_sound_aurora, R.raw.aurora_ping),
+    NEON_PULSE("neon_pulse", R.string.tasks_notif_sound_neon, R.raw.neon_pulse),
+    GOLDEN_BELL("golden_bell", R.string.tasks_notif_sound_golden, R.raw.golden_bell),
+    PRIORITY_ALERT("priority_alert", R.string.tasks_notif_sound_priority, R.raw.priority_alert),
+    SILENT("silent", R.string.tasks_notif_sound_silent, 0);
+
+    companion object {
+        fun fromId(raw: String?): TaskNotificationSound? {
+            if (raw.isNullOrBlank()) return null
+            return entries.firstOrNull { it.id.equals(raw, ignoreCase = true) || it.name.equals(raw, ignoreCase = true) }
+        }
+
+        fun fromIdOrDefault(raw: String?, fallback: TaskNotificationSound): TaskNotificationSound {
+            return fromId(raw) ?: fallback
         }
     }
 }
@@ -57,6 +83,8 @@ data class TaskItem(
     val reminderAtMillis: Long? = null,
     val lastNotifiedTriggerMillis: Long? = null,
     val repeatRule: TaskRepeatRule = TaskRepeatRule.NONE,
+    val repeatIntervalDays: Int = 1,
+    val customSoundId: String? = null,
     val createdAtMillis: Long = System.currentTimeMillis(),
     val updatedAtMillis: Long = System.currentTimeMillis()
 )
@@ -66,6 +94,20 @@ enum class TasksWidgetSizeClass {
     MEDIUM,
     LARGE
 }
+
+data class DailyTaskStats(
+    val date: LocalDate,
+    val totalCount: Int = 0,
+    val completedCount: Int = 0,
+    val remainingCount: Int = 0,
+    val overdueCount: Int = 0,
+    val completionProgress: Float = 0f,
+    val completionPercent: Int = 0,
+    val highPriorityRemaining: Int = 0,
+    val mediumPriorityRemaining: Int = 0,
+    val lowPriorityRemaining: Int = 0,
+    val isAllDone: Boolean = false
+)
 
 data class TaskSummaryStats(
     val totalCount: Int = 0,
@@ -84,11 +126,128 @@ data class TaskSummaryStats(
 
 object TaskDateTimeHelper {
 
+    private val canonicalTaskComparator = Comparator<TaskItem> { a, b ->
+        // 1. Incomplete tasks ALWAYS above completed tasks
+        if (a.isCompleted != b.isCompleted) {
+            return@Comparator if (a.isCompleted) 1 else -1
+        }
+        if (!a.isCompleted) {
+            // 2. Incomplete: Priority DESC (HIGH -> MEDIUM -> LOW)
+            val priorityCmp = b.priority.sortWeight.compareTo(a.priority.sortWeight)
+            if (priorityCmp != 0) return@Comparator priorityCmp
+            // 3. Timed tasks before Anytime tasks
+            if (a.hasDueTime != b.hasDueTime) {
+                return@Comparator if (a.hasDueTime) -1 else 1
+            }
+            // 4. Scheduled due timestamp ASC
+            val dueCmp = a.dueAtMillis.compareTo(b.dueAtMillis)
+            if (dueCmp != 0) return@Comparator dueCmp
+            // 5. Original creation order tie-breaker
+            val createdCmp = a.createdAtMillis.compareTo(b.createdAtMillis)
+            if (createdCmp != 0) return@Comparator createdCmp
+            a.id.compareTo(b.id)
+        } else {
+            // Completed: Most recently completed FIRST (reverse completion order)
+            val aDone = a.completedAtMillis ?: a.updatedAtMillis
+            val bDone = b.completedAtMillis ?: b.updatedAtMillis
+            val doneCmp = bDone.compareTo(aDone)
+            if (doneCmp != 0) return@Comparator doneCmp
+            val updatedCmp = b.updatedAtMillis.compareTo(a.updatedAtMillis)
+            if (updatedCmp != 0) return@Comparator updatedCmp
+            b.id.compareTo(a.id)
+        }
+    }
+
+    /**
+     * Canonical organization shared identically across TasksScreen, Explore widget,
+     * and Android Home-Screen widget.
+     */
+    fun organizeTasks(tasks: List<TaskItem>): List<TaskItem> {
+        if (tasks.size <= 1) return tasks
+        return tasks.sortedWith(canonicalTaskComparator)
+    }
+
+    fun selectTasksForDate(
+        tasks: List<TaskItem>,
+        selectedDate: LocalDate,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): List<TaskItem> {
+        return organizeTasks(
+            tasks.filter { localDateOf(it.dueAtMillis, zoneId) == selectedDate }
+        )
+    }
+
+    fun summarizeForDate(
+        tasks: List<TaskItem>,
+        selectedDate: LocalDate,
+        nowMillis: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): DailyTaskStats {
+        val dayTasks = tasks.filter { localDateOf(it.dueAtMillis, zoneId) == selectedDate }
+        val total = dayTasks.size
+        val completed = dayTasks.count { it.isCompleted }
+        val remainingTasks = dayTasks.filter { !it.isCompleted }
+        val remaining = remainingTasks.size
+        val overdue = remainingTasks.count { isOverdue(it, nowMillis, zoneId) }
+        val progress = if (total > 0) completed.toFloat() / total.toFloat() else 0f
+        val percent = (progress * 100f).toInt().coerceIn(0, 100)
+        return DailyTaskStats(
+            date = selectedDate,
+            totalCount = total,
+            completedCount = completed,
+            remainingCount = remaining,
+            overdueCount = overdue,
+            completionProgress = progress,
+            completionPercent = percent,
+            highPriorityRemaining = remainingTasks.count { it.priority == TaskPriority.HIGH },
+            mediumPriorityRemaining = remainingTasks.count { it.priority == TaskPriority.MEDIUM },
+            lowPriorityRemaining = remainingTasks.count { it.priority == TaskPriority.LOW },
+            isAllDone = total > 0 && remaining == 0
+        )
+    }
+
+    fun moveTaskDueToDate(
+        task: TaskItem,
+        targetDate: LocalDate,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): TaskItem {
+        val currentZoned = Instant.ofEpochMilli(task.dueAtMillis).atZone(zoneId)
+        val newDueMillis = ZonedDateTime.of(
+            targetDate,
+            if (task.hasDueTime) currentZoned.toLocalTime() else LocalTime.of(23, 59),
+            zoneId
+        ).toInstant().toEpochMilli()
+        val delta = newDueMillis - task.dueAtMillis
+        val newReminder = if (task.reminderEnabled) {
+            val base = task.reminderAtMillis ?: task.dueAtMillis
+            base + delta
+        } else {
+            null
+        }
+        return task.copy(
+            dueAtMillis = newDueMillis,
+            reminderAtMillis = newReminder
+        )
+    }
+
     fun localDateOf(
         millis: Long,
         zoneId: ZoneId = ZoneId.systemDefault()
     ): LocalDate {
         return Instant.ofEpochMilli(millis).atZone(zoneId).toLocalDate()
+    }
+
+    fun defaultDueAtMillisForDate(
+        date: LocalDate,
+        nowMillis: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): Long {
+        val today = localDateOf(nowMillis, zoneId)
+        return if (date == today) {
+            defaultDueAtMillisForToday(nowMillis, zoneId)
+        } else {
+            combineLocalDateAndTime(date, 9, 0, zoneId)
+        }
     }
 
     fun defaultDueAtMillisForToday(
@@ -159,43 +318,27 @@ object TaskDateTimeHelper {
             TaskCategoryTab.UPCOMING -> tasks.filter { isUpcoming(it, nowMillis, zoneId) }
             TaskCategoryTab.COMPLETED -> tasks.filter { it.isCompleted }
         }
-        return sortTasks(filtered, nowMillis, zoneId)
+        return organizeTasks(filtered)
     }
 
     fun sortTasks(
         tasks: List<TaskItem>,
-        nowMillis: Long = System.currentTimeMillis(),
-        zoneId: ZoneId = ZoneId.systemDefault()
+        @Suppress("UNUSED_PARAMETER") nowMillis: Long = System.currentTimeMillis(),
+        @Suppress("UNUSED_PARAMETER") zoneId: ZoneId = ZoneId.systemDefault()
     ): List<TaskItem> {
-        return tasks.sortedWith(
-            compareBy<TaskItem>(
-                { it.isCompleted },
-                { !isOverdue(it, nowMillis, zoneId) },
-                { it.dueAtMillis },
-                { -it.priority.sortWeight },
-                { it.id }
-            )
-        )
+        return organizeTasks(tasks)
     }
 
     fun selectTodayDashboardTasks(
         tasks: List<TaskItem>,
-        maxItems: Int = 4,
+        maxItems: Int = Int.MAX_VALUE,
         nowMillis: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): List<TaskItem> {
-        val todayOrOverdue = tasks.filter {
-            isToday(it, nowMillis, zoneId) || isOverdue(it, nowMillis, zoneId)
-        }.sortedWith(
-            compareBy<TaskItem>(
-                { it.isCompleted },
-                { !isOverdue(it, nowMillis, zoneId) },
-                { -it.priority.sortWeight },
-                { it.dueAtMillis },
-                { it.id }
-            )
+        val organized = organizeTasks(
+            tasks.filter { isToday(it, nowMillis, zoneId) || isOverdue(it, nowMillis, zoneId) }
         )
-        return todayOrOverdue.take(maxItems.coerceAtLeast(1))
+        return if (maxItems == Int.MAX_VALUE) organized else organized.take(maxItems.coerceAtLeast(1))
     }
 
     fun selectUpcomingPreviewTasks(
@@ -263,41 +406,27 @@ object TaskDateTimeHelper {
 
     fun selectWidgetDisplayTasks(
         tasks: List<TaskItem>,
-        maxItems: Int = 4,
+        selectedDate: LocalDate,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): List<TaskItem> {
+        return selectTasksForDate(tasks, selectedDate, zoneId)
+    }
+
+    fun selectWidgetDisplayTasks(
+        tasks: List<TaskItem>,
+        @Suppress("UNUSED_PARAMETER") maxItems: Int = Int.MAX_VALUE,
         nowMillis: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): List<TaskItem> {
-        val cappedMax = maxItems.coerceIn(1, 5)
-        val todayTasks = tasks.filter { isToday(it, nowMillis, zoneId) }
-            .sortedWith(
-                compareBy<TaskItem>(
-                    { it.isCompleted },
-                    { -it.priority.sortWeight },
-                    { it.dueAtMillis },
-                    { it.id }
-                )
-            )
-        val remainingNeeded = (cappedMax - todayTasks.size).coerceAtLeast(0)
-        if (remainingNeeded == 0) {
-            return todayTasks.take(cappedMax)
-        }
-        val todayIds = todayTasks.mapTo(HashSet()) { it.id }
-        val extraPending = tasks
-            .filter { !it.isCompleted && it.id !in todayIds }
-            .sortedWith(
-                compareBy<TaskItem>(
-                    { !isOverdue(it, nowMillis, zoneId) },
-                    { it.dueAtMillis },
-                    { -it.priority.sortWeight }
-                )
-            )
-            .take(remainingNeeded)
-        return (todayTasks + extraPending).take(cappedMax)
+        val today = localDateOf(nowMillis, zoneId)
+        val todayList = selectTasksForDate(tasks, today, zoneId)
+        return if (maxItems == Int.MAX_VALUE) todayList else todayList.take(maxItems.coerceAtLeast(1))
     }
 
     fun nextOccurrenceMillis(
         baseMillis: Long,
         repeatRule: TaskRepeatRule,
+        repeatIntervalDays: Int = 1,
         zoneId: ZoneId = ZoneId.systemDefault()
     ): Long? {
         if (repeatRule == TaskRepeatRule.NONE) return null
@@ -306,6 +435,7 @@ object TaskDateTimeHelper {
             TaskRepeatRule.DAILY -> zoned.plusDays(1)
             TaskRepeatRule.WEEKLY -> zoned.plusWeeks(1)
             TaskRepeatRule.MONTHLY -> zoned.plusMonths(1)
+            TaskRepeatRule.CUSTOM -> zoned.plusDays(repeatIntervalDays.coerceAtLeast(1).toLong())
             TaskRepeatRule.NONE -> return null
         }
         return next.toInstant().toEpochMilli()
@@ -316,8 +446,12 @@ object TaskDateTimeHelper {
         nowMillis: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): TaskItem? {
-        val nextDue = nextOccurrenceMillis(completedTask.dueAtMillis, completedTask.repeatRule, zoneId)
-            ?: return null
+        val nextDue = nextOccurrenceMillis(
+            baseMillis = completedTask.dueAtMillis,
+            repeatRule = completedTask.repeatRule,
+            repeatIntervalDays = completedTask.repeatIntervalDays,
+            zoneId = zoneId
+        ) ?: return null
         val delta = nextDue - completedTask.dueAtMillis
         val nextReminder = if (completedTask.reminderEnabled) {
             val baseReminder = completedTask.reminderAtMillis ?: completedTask.dueAtMillis
@@ -335,6 +469,44 @@ object TaskDateTimeHelper {
             createdAtMillis = nowMillis,
             updatedAtMillis = nowMillis
         )
+    }
+
+    fun formatSelectedDateLabel(
+        context: Context,
+        date: LocalDate,
+        today: LocalDate = LocalDate.now(),
+        locale: Locale = Locale.getDefault()
+    ): String {
+        val fullDate = date.format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", locale))
+        return when (date) {
+            today -> "${context.getString(R.string.tasks_date_today)} • $fullDate"
+            today.plusDays(1) -> "${context.getString(R.string.tasks_date_tomorrow)} • $fullDate"
+            today.minusDays(1) -> "${context.getString(R.string.tasks_date_yesterday)} • $fullDate"
+            else -> fullDate
+        }
+    }
+
+    fun formatSelectedDateShort(
+        context: Context,
+        date: LocalDate,
+        today: LocalDate = LocalDate.now(),
+        locale: Locale = Locale.getDefault()
+    ): String {
+        val shortDate = date.format(DateTimeFormatter.ofPattern("MMM d", locale))
+        return when (date) {
+            today -> "${context.getString(R.string.tasks_date_today)} • $shortDate"
+            today.plusDays(1) -> "${context.getString(R.string.tasks_date_tomorrow)} • $shortDate"
+            today.minusDays(1) -> "${context.getString(R.string.tasks_date_yesterday)} • $shortDate"
+            else -> date.format(DateTimeFormatter.ofPattern("EEE, MMM d", locale))
+        }
+    }
+
+    fun formatRepeatLabel(context: Context, task: TaskItem): String {
+        return if (task.repeatRule == TaskRepeatRule.CUSTOM) {
+            context.getString(R.string.tasks_repeat_custom_every_fmt, task.repeatIntervalDays.coerceAtLeast(1))
+        } else {
+            context.getString(task.repeatRule.labelRes)
+        }
     }
 
     fun formatDueSummary(

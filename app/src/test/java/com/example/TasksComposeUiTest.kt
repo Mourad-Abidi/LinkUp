@@ -5,9 +5,10 @@ import android.app.Application
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Looper
 import android.view.View
-import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.TextView
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,6 +33,7 @@ import com.example.ui.screens.tasks.TasksScreen
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.LinkUpTheme
 import com.example.widget.TasksWidgetProvider
+import com.example.widget.TasksWidgetRemoteViewsFactory
 import com.example.widget.TasksWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -183,12 +185,19 @@ class TasksComposeUiTest {
         provider.onUpdate(context, widgetManager, widgetIds)
         waitUntil {
             val view = shadowManager.getViewFor(widgetIds.first())
-            view?.findViewById<TextView>(R.id.tasks_widget_item_title_0)?.text?.toString() == "Prepare quarterly slides"
+            view?.findViewById<TextView>(R.id.tasks_widget_pending_badge)?.text?.toString() == "1 pending"
         }
 
         val widgetViewBefore = shadowManager.getViewFor(widgetIds.first())!!
         assertEquals("1 pending", widgetViewBefore.findViewById<TextView>(R.id.tasks_widget_pending_badge).text.toString())
-        assertEquals(View.VISIBLE, widgetViewBefore.findViewById<LinearLayout>(R.id.tasks_widget_row_0).visibility)
+        assertEquals(View.VISIBLE, widgetViewBefore.findViewById<ListView>(R.id.tasks_widget_listview).visibility)
+        val factory = TasksWidgetRemoteViewsFactory(
+            context,
+            Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetIds.first())
+        )
+        factory.onCreate()
+        assertEquals(1, factory.count)
+        assertEquals(createdTask.id, factory.getItemId(0))
 
         // 3. Complete the task directly from the home-screen widget without opening LinkUp
         provider.onReceive(context, TasksWidgetUpdater.createToggleTaskIntent(context, createdTask.id))
