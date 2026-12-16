@@ -1,14 +1,16 @@
-name: Build ARMv8 Release APK
+name: Build and Publish Release APK
 
 on:
   push:
-  pull_request:
+    branches: [ "main", "master", "build" ]
   workflow_dispatch:
 
 jobs:
   build:
     name: Build Release APK (ARMv8 / arm64-v8a)
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout Repository
@@ -47,3 +49,16 @@ jobs:
         with:
           name: LinkUp-Release-ARMv8
           path: app/build/outputs/apk/release/app-release.apk
+
+      - name: Get Short Commit SHA
+        id: commit
+        run: echo "sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+
+      - name: Publish GitHub Release automatically on push
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: release-${{ steps.commit.outputs.sha }}
+          name: "LinkUp Release (${{ steps.commit.outputs.sha }})"
+          body: "Automated ARMv8 (arm64-v8a) Release APK built from commit ${{ github.sha }}."
+          files: app/build/outputs/apk/release/app-release.apk
+          generate_release_notes: true
