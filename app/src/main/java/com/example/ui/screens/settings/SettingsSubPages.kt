@@ -13,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,6 +48,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -81,6 +84,8 @@ import com.example.data.local.AppSettings
 import com.example.data.local.AuthManager
 import com.example.data.local.DevicePermissionAudit
 import com.example.data.local.SettingsRepository
+import com.example.data.model.TaskNotificationSound
+import com.example.tasks.TaskSoundPlayer
 import com.example.ui.components.GlassmorphicBadge
 import com.example.ui.screens.toolpages.ToolPageLayout
 import com.example.ui.theme.AppThemeMode
@@ -994,18 +999,24 @@ private fun PermissionRow(
 /**
  * 3. NOTIFICATIONS PAGE
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NotificationsSettingsPage(
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit = {},
     appSettings: AppSettings = AppSettings(),
     onToggleMaster: (Boolean) -> Unit = {},
+    onToggleTasks: (Boolean) -> Unit = {},
     onToggleFileTransfers: (Boolean) -> Unit = {},
+    onToggleRemoteShare: (Boolean) -> Unit = {},
     onToggleLowStorage: (Boolean) -> Unit = {},
+    onToggleSubscription: (Boolean) -> Unit = {},
+    onToggleAppUpdates: (Boolean) -> Unit = {},
     onToggleSecurityAlerts: (Boolean) -> Unit = {},
     onToggleJunkSuggestions: (Boolean) -> Unit = {},
     onToggleSound: (Boolean) -> Unit = {},
     onToggleVibrate: (Boolean) -> Unit = {},
+    onSelectSoundId: (String) -> Unit = {},
     onSendTestNotification: () -> Unit = {},
     onPermissionUpdated: () -> Unit = {}
 ) {
@@ -1150,12 +1161,31 @@ fun NotificationsSettingsPage(
                         )
 
                         NotificationToggleRow(
+                            stringResource(R.string.notif_tasks_title),
+                            stringResource(R.string.notif_tasks_desc),
+                            appSettings.notifyTasks,
+                            appSettings.notificationsEnabled,
+                            primaryColor,
+                            onToggleTasks,
+                            switchTag = "notif_toggle_tasks"
+                        )
+                        NotificationToggleRow(
                             stringResource(R.string.notif_transfers_title),
                             stringResource(R.string.notif_transfers_desc),
                             appSettings.notifyFileTransfers,
                             appSettings.notificationsEnabled,
                             primaryColor,
-                            onToggleFileTransfers
+                            onToggleFileTransfers,
+                            switchTag = "notif_toggle_transfers"
+                        )
+                        NotificationToggleRow(
+                            stringResource(R.string.notif_remote_share_title),
+                            stringResource(R.string.notif_remote_share_desc),
+                            appSettings.notifyRemoteShare,
+                            appSettings.notificationsEnabled,
+                            primaryColor,
+                            onToggleRemoteShare,
+                            switchTag = "notif_toggle_remote_share"
                         )
                         NotificationToggleRow(
                             stringResource(R.string.notif_low_storage_title),
@@ -1163,7 +1193,26 @@ fun NotificationsSettingsPage(
                             appSettings.notifyLowStorage,
                             appSettings.notificationsEnabled,
                             primaryColor,
-                            onToggleLowStorage
+                            onToggleLowStorage,
+                            switchTag = "notif_toggle_storage"
+                        )
+                        NotificationToggleRow(
+                            stringResource(R.string.notif_subscription_title),
+                            stringResource(R.string.notif_subscription_desc),
+                            appSettings.notifySubscription,
+                            appSettings.notificationsEnabled,
+                            primaryColor,
+                            onToggleSubscription,
+                            switchTag = "notif_toggle_subscription"
+                        )
+                        NotificationToggleRow(
+                            stringResource(R.string.notif_app_updates_title),
+                            stringResource(R.string.notif_app_updates_desc),
+                            appSettings.notifyAppUpdates,
+                            appSettings.notificationsEnabled,
+                            primaryColor,
+                            onToggleAppUpdates,
+                            switchTag = "notif_toggle_app_updates"
                         )
                         NotificationToggleRow(
                             stringResource(R.string.notif_security_title),
@@ -1171,7 +1220,8 @@ fun NotificationsSettingsPage(
                             appSettings.notifySecurityAlerts,
                             appSettings.notificationsEnabled,
                             primaryColor,
-                            onToggleSecurityAlerts
+                            onToggleSecurityAlerts,
+                            switchTag = "notif_toggle_security"
                         )
                         NotificationToggleRow(
                             stringResource(R.string.notif_junk_title),
@@ -1179,7 +1229,8 @@ fun NotificationsSettingsPage(
                             appSettings.notifyJunkSuggestions,
                             appSettings.notificationsEnabled,
                             primaryColor,
-                            onToggleJunkSuggestions
+                            onToggleJunkSuggestions,
+                            switchTag = "notif_toggle_junk"
                         )
                     }
                 }
@@ -1213,7 +1264,8 @@ fun NotificationsSettingsPage(
                             appSettings.notificationSoundEnabled,
                             appSettings.notificationsEnabled,
                             primaryColor,
-                            onToggleSound
+                            onToggleSound,
+                            switchTag = "notif_toggle_sound"
                         )
                         NotificationToggleRow(
                             stringResource(R.string.notif_vibrate_title),
@@ -1221,8 +1273,47 @@ fun NotificationsSettingsPage(
                             appSettings.notificationVibrateEnabled,
                             appSettings.notificationsEnabled,
                             primaryColor,
-                            onToggleVibrate
+                            onToggleVibrate,
+                            switchTag = "notif_toggle_vibrate"
                         )
+
+                        Text(
+                            text = stringResource(R.string.notif_alert_sound_label),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            TaskNotificationSound.entries.forEach { sound ->
+                                val selected = appSettings.notificationSoundId.equals(sound.id, ignoreCase = true)
+                                FilterChip(
+                                    selected = selected,
+                                    enabled = appSettings.notificationsEnabled && appSettings.notificationSoundEnabled,
+                                    onClick = {
+                                        onSelectSoundId(sound.id)
+                                        if (sound != TaskNotificationSound.SILENT) {
+                                            TaskSoundPlayer.playSound(context, sound)
+                                        }
+                                    },
+                                    label = {
+                                        Text(
+                                            text = stringResource(sound.labelRes),
+                                            fontSize = 12.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = primaryColor.copy(alpha = 0.2f),
+                                        selectedLabelColor = primaryColor
+                                    ),
+                                    modifier = Modifier.testTag("notif_sound_${sound.id}")
+                                )
+                            }
+                        }
 
                         Spacer(modifier = Modifier.height(4.dp))
 
@@ -1252,7 +1343,8 @@ private fun NotificationToggleRow(
     checked: Boolean,
     enabled: Boolean,
     accentColor: Color,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    switchTag: String = ""
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1267,7 +1359,8 @@ private fun NotificationToggleRow(
             checked = checked,
             enabled = enabled,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = accentColor)
+            colors = SwitchDefaults.colors(checkedThumbColor = accentColor),
+            modifier = if (switchTag.isNotBlank()) Modifier.testTag(switchTag) else Modifier
         )
     }
 }

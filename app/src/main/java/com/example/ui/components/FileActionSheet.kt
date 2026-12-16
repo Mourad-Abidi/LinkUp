@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
@@ -79,6 +80,7 @@ fun FileActionSheet(
     onMoveToTrash: (FileItem) -> Unit = {},
     onUploadToCloud: (FileItem) -> Unit = {},
     onOpenWith: (FileItem) -> Unit = {},
+    onOpenByPath: (FileItem) -> Unit = {},
     showUploadToCloud: Boolean = true,
     confirmBeforeDelete: Boolean = true
 ) {
@@ -166,8 +168,17 @@ fun FileActionSheet(
             }
 
             SheetActionItem(
+                label = stringResource(R.string.action_open_by_path),
+                icon = Icons.Default.FolderOpen,
+                iconTint = primaryAccent,
+                modifier = Modifier.testTag("file_action_sheet_open_by_path"),
+                onClick = { onDismiss(); onOpenByPath(fileItem) }
+            )
+
+            SheetActionItem(
                 label = stringResource(R.string.documents_menu_share),
                 icon = Icons.Default.Share,
+                modifier = Modifier.testTag("file_action_sheet_share"),
                 onClick = { onDismiss(); onShare(fileItem) }
             )
 

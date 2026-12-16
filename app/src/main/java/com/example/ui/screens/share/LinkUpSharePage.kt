@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.FileItem
 import com.example.share.LinkUpShareManager
 import com.example.share.ShareScreenDestination
+import com.example.share.model.TransferMode
 import com.example.ui.components.FileConflictDialog
 import com.example.ui.screens.toolpages.ToolPageLayout
 import com.example.ui.search.UnifiedSearchTypeFilter
@@ -50,7 +51,11 @@ fun LinkUpSharePage(
     externalSearchQuery: String = "",
     externalTypeFilter: UnifiedSearchTypeFilter = UnifiedSearchTypeFilter.ALL,
     onClearExternalSearch: () -> Unit = {},
-    onDestinationChanged: (ShareScreenDestination) -> Unit = {}
+    onDestinationChanged: (ShareScreenDestination) -> Unit = {},
+    initialStagedFiles: List<FileItem> = emptyList(),
+    initialMode: TransferMode = TransferMode.NEARBY_WIFI,
+    stagedRequestKey: Long = 0L,
+    startInRemoteConfig: Boolean = false
 ) {
     val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
@@ -59,6 +64,15 @@ fun LinkUpSharePage(
     val shareManager = remember { LinkUpShareManager(context) }
     val currentScreen by shareManager.currentScreen.collectAsState()
     val pendingConflict by shareManager.pendingFileConflict.collectAsState()
+
+    LaunchedEffect(stagedRequestKey, initialMode, startInRemoteConfig) {
+        if (initialStagedFiles.isNotEmpty()) {
+            shareManager.stageInitialShare(initialStagedFiles, initialMode)
+        } else if (startInRemoteConfig) {
+            shareManager.startRemoteShareFlow()
+            shareManager.navigateTo(ShareScreenDestination.REMOTE_SHARE_CONFIG)
+        }
+    }
 
     LaunchedEffect(currentScreen) {
         onDestinationChanged(currentScreen)

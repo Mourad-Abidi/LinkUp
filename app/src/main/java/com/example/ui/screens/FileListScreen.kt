@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -42,6 +43,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +76,8 @@ fun FileListScreen(
     onFolderClick: (FileItem) -> Unit,
     onNavigateUp: () -> Unit,
     onRefresh: () -> Unit = {},
+    highlightedFilePath: String? = null,
+    onClearHighlightedFile: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
@@ -186,7 +190,20 @@ fun FileListScreen(
                     }
                 }
             } else {
+                val gridState = rememberLazyGridState()
+                val normalizedHighlight = highlightedFilePath?.trim()?.trimEnd('/')
+                LaunchedEffect(normalizedHighlight, files) {
+                    if (!normalizedHighlight.isNullOrBlank() && files.isNotEmpty()) {
+                        val idx = files.indexOfFirst {
+                            it.path.trim().trimEnd('/').equals(normalizedHighlight, ignoreCase = true)
+                        }
+                        if (idx >= 0) {
+                            gridState.animateScrollToItem(idx)
+                        }
+                    }
+                }
                 LazyVerticalGrid(
+                    state = gridState,
                     columns = GridCells.Adaptive(minSize = 105.dp),
                     contentPadding = PaddingValues(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -200,9 +217,13 @@ fun FileListScreen(
                         key = { it.id },
                         contentType = { if (it.isDirectory) "folder" else "file" }
                     ) { item ->
+                        val isTargetHighlighted = !normalizedHighlight.isNullOrBlank() &&
+                            item.path.trim().trimEnd('/').equals(normalizedHighlight, ignoreCase = true)
                         FileFolderGridItem(
                             item = item,
+                            isHighlighted = isTargetHighlighted,
                             onClick = {
+                                if (isTargetHighlighted) onClearHighlightedFile()
                                 if (item.isDirectory) {
                                     onFolderClick(item)
                                 } else {
@@ -223,12 +244,22 @@ fun FileListScreen(
 fun FileFolderGridItem(
     item: FileItem,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isHighlighted: Boolean = false
 ) {
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val primaryAccent = LocalAppPreferences.current.accentColor
     // 70% transparent glassmorphism in light mode
-    val cardBg = if (isDark) Color(0xFF131F33) else Color(0xFFFFFFFF).copy(alpha = 0.30f)
-    val borderColor = if (isDark) Color(0xFF1E293B) else Color(0xFFFFFFFF).copy(alpha = 0.85f)
+    val cardBg = when {
+        isHighlighted -> primaryAccent.copy(alpha = if (isDark) 0.28f else 0.22f)
+        isDark -> Color(0xFF131F33)
+        else -> Color(0xFFFFFFFF).copy(alpha = 0.30f)
+    }
+    val borderColor = when {
+        isHighlighted -> primaryAccent
+        isDark -> Color(0xFF1E293B)
+        else -> Color(0xFFFFFFFF).copy(alpha = 0.85f)
+    }
 
     val (iconVector, iconColor, bgTint) = when {
         item.isDirectory -> Triple(Icons.Default.Folder, Color(0xFF3B82F6), Color(0xFF3B82F6).copy(alpha = 0.15f))
@@ -251,9 +282,15 @@ fun FileFolderGridItem(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .border(if (isHighlighted) 2.dp else 1.dp, borderColor, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .testTag(if (item.isDirectory) "folder_grid_item_${item.name}" else "file_grid_item_${item.name}")
+            .testTag(
+                when {
+                    isHighlighted -> "highlighted_file_grid_item_${item.name}"
+                    item.isDirectory -> "folder_grid_item_${item.name}"
+                    else -> "file_grid_item_${item.name}"
+                }
+            )
     ) {
         Column(
             modifier = Modifier

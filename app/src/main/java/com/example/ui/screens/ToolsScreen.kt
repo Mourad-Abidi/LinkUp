@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
@@ -119,7 +120,8 @@ fun ToolsScreen(
             ToolDefinitionItem("linkup_share", R.string.tool_linkup_share, Icons.Default.Share, Color(0xFF2563EB)),
             ToolDefinitionItem("documents_reader", R.string.tool_documents_reader, Icons.AutoMirrored.Filled.MenuBook, Color(0xFF0284C7)),
             ToolDefinitionItem("compress_zip", R.string.tool_zip_archive, Icons.Default.FolderZip, Color(0xFF7C3AED)),
-            ToolDefinitionItem("applications_manager", R.string.tool_applications, Icons.Default.Apps, Color(0xFF10B981))
+            ToolDefinitionItem("applications_manager", R.string.tool_applications, Icons.Default.Apps, Color(0xFF10B981)),
+            ToolDefinitionItem("recent_files", R.string.tool_recent_files, Icons.Default.History, Color(0xFF06B6D4))
         )
     }
 

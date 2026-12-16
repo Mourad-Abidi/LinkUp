@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.VibrationEffect
@@ -15,13 +16,20 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.data.local.AppSettings
+import com.example.data.local.NotificationCategory
 import com.example.data.model.NotificationItem
+import com.example.data.model.TaskNotificationSound
+import com.example.tasks.TaskSoundPlayer
 import java.util.concurrent.atomic.AtomicInteger
 
 object NotificationHelper {
 
+    const val CHANNEL_TASKS = "linkup_tasks_general"
     const val CHANNEL_TRANSFERS = "linkup_transfers"
+    const val CHANNEL_REMOTE_SHARE = "linkup_remote_share"
     const val CHANNEL_STORAGE = "linkup_storage"
+    const val CHANNEL_SUBSCRIPTION = "linkup_subscription"
+    const val CHANNEL_UPDATES = "linkup_updates"
     const val CHANNEL_SECURITY = "linkup_security"
     const val CHANNEL_GENERAL = "linkup_general"
 
@@ -38,17 +46,39 @@ object NotificationHelper {
         }
     }
 
-    fun ensureChannels(context: Context) {
+    fun ensureChannels(context: Context, sound: TaskNotificationSound = TaskNotificationSound.AURORA_PING) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val soundUri = TaskSoundPlayer.soundUri(context, sound)
+        val audioAttrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
 
         val channels = listOf(
+            NotificationChannel(
+                CHANNEL_TASKS,
+                context.getString(R.string.notif_channel_tasks),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = context.getString(R.string.notif_channel_tasks_desc)
+                if (soundUri != null) setSound(soundUri, audioAttrs)
+            },
             NotificationChannel(
                 CHANNEL_TRANSFERS,
                 context.getString(R.string.notif_channel_transfers),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = context.getString(R.string.notif_channel_transfers_desc)
+                if (soundUri != null) setSound(soundUri, audioAttrs)
+            },
+            NotificationChannel(
+                CHANNEL_REMOTE_SHARE,
+                context.getString(R.string.notif_channel_remote_share),
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = context.getString(R.string.notif_channel_remote_share_desc)
+                if (soundUri != null) setSound(soundUri, audioAttrs)
             },
             NotificationChannel(
                 CHANNEL_STORAGE,
@@ -56,6 +86,23 @@ object NotificationHelper {
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = context.getString(R.string.notif_channel_storage_desc)
+                if (soundUri != null) setSound(soundUri, audioAttrs)
+            },
+            NotificationChannel(
+                CHANNEL_SUBSCRIPTION,
+                context.getString(R.string.notif_channel_subscription),
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = context.getString(R.string.notif_channel_subscription_desc)
+                if (soundUri != null) setSound(soundUri, audioAttrs)
+            },
+            NotificationChannel(
+                CHANNEL_UPDATES,
+                context.getString(R.string.notif_channel_updates),
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = context.getString(R.string.notif_channel_updates_desc)
+                if (soundUri != null) setSound(soundUri, audioAttrs)
             },
             NotificationChannel(
                 CHANNEL_SECURITY,
@@ -63,6 +110,7 @@ object NotificationHelper {
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = context.getString(R.string.notif_channel_security_desc)
+                if (soundUri != null) setSound(soundUri, audioAttrs)
             },
             NotificationChannel(
                 CHANNEL_GENERAL,
@@ -70,6 +118,7 @@ object NotificationHelper {
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = context.getString(R.string.notif_channel_general_desc)
+                if (soundUri != null) setSound(soundUri, audioAttrs)
             }
         )
         manager.createNotificationChannels(channels)
@@ -77,12 +126,17 @@ object NotificationHelper {
 
     fun isCategoryAllowed(settings: AppSettings, category: String): Boolean {
         if (!settings.notificationsEnabled) return false
-        return when (category.uppercase()) {
-            "TRANSFER" -> settings.notifyFileTransfers
-            "STORAGE" -> settings.notifyLowStorage
-            "SECURITY" -> settings.notifySecurityAlerts
-            "SUGGESTION" -> settings.notifyJunkSuggestions
-            else -> true
+        val upper = category.trim().uppercase()
+        if (upper == "SUGGESTION") return settings.notifyJunkSuggestions
+        return when (NotificationCategory.fromRaw(upper)) {
+            NotificationCategory.TASKS -> settings.notifyTasks
+            NotificationCategory.TRANSFER -> settings.notifyFileTransfers
+            NotificationCategory.REMOTE_SHARE -> settings.notifyRemoteShare
+            NotificationCategory.STORAGE -> settings.notifyLowStorage
+            NotificationCategory.SUBSCRIPTION -> settings.notifySubscription
+            NotificationCategory.APP_UPDATE -> settings.notifyAppUpdates
+            NotificationCategory.SECURITY -> settings.notifySecurityAlerts
+            NotificationCategory.GENERAL -> true
         }
     }
 
@@ -99,13 +153,28 @@ object NotificationHelper {
         }
 
         val localizedContext = LocaleHelper.applyLocaleToContext(context, settings.languageTag)
-        ensureChannels(localizedContext)
+        val resolvedCat = NotificationCategory.fromRaw(category)
+        val selectedSound = TaskNotificationSound.fromIdOrDefault(
+            settings.notificationSoundId,
+            TaskNotificationSound.AURORA_PING
+        )
+        ensureChannels(localizedContext, selectedSound)
 
-        val channelId = when (category.uppercase()) {
-            "TRANSFER" -> CHANNEL_TRANSFERS
-            "STORAGE", "SUGGESTION" -> CHANNEL_STORAGE
-            "SECURITY" -> CHANNEL_SECURITY
-            else -> CHANNEL_GENERAL
+        val channelId = when (resolvedCat) {
+            NotificationCategory.TASKS -> CHANNEL_TASKS
+            NotificationCategory.TRANSFER -> CHANNEL_TRANSFERS
+            NotificationCategory.REMOTE_SHARE -> CHANNEL_REMOTE_SHARE
+            NotificationCategory.STORAGE -> CHANNEL_STORAGE
+            NotificationCategory.SUBSCRIPTION -> CHANNEL_SUBSCRIPTION
+            NotificationCategory.APP_UPDATE -> CHANNEL_UPDATES
+            NotificationCategory.SECURITY -> CHANNEL_SECURITY
+            NotificationCategory.GENERAL -> CHANNEL_GENERAL
+        }
+
+        val soundUri = if (settings.notificationSoundEnabled && selectedSound != TaskNotificationSound.SILENT) {
+            TaskSoundPlayer.soundUri(localizedContext, selectedSound)
+        } else {
+            null
         }
 
         if (hasNotificationPermission(context)) {
@@ -117,13 +186,20 @@ object NotificationHelper {
                     .setStyle(NotificationCompat.BigTextStyle().bigText(message))
                     .setAutoCancel(true)
                     .setPriority(
-                        if (category.uppercase() == "SECURITY" || category.uppercase() == "STORAGE")
+                        if (resolvedCat == NotificationCategory.SECURITY ||
+                            resolvedCat == NotificationCategory.STORAGE ||
+                            resolvedCat == NotificationCategory.TASKS
+                        ) {
                             NotificationCompat.PRIORITY_HIGH
-                        else NotificationCompat.PRIORITY_DEFAULT
+                        } else {
+                            NotificationCompat.PRIORITY_DEFAULT
+                        }
                     )
 
-                if (!settings.notificationSoundEnabled) {
+                if (!settings.notificationSoundEnabled || selectedSound == TaskNotificationSound.SILENT) {
                     builder.setSilent(true)
+                } else if (soundUri != null) {
+                    builder.setSound(soundUri)
                 }
 
                 NotificationManagerCompat.from(localizedContext)
@@ -133,10 +209,13 @@ object NotificationHelper {
             }
         }
 
-        if (settings.notificationSoundEnabled) {
+        if (settings.notificationSoundEnabled && selectedSound != TaskNotificationSound.SILENT) {
             try {
-                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                RingtoneManager.getRingtone(context, uri)?.play()
+                val played = TaskSoundPlayer.playSound(context, selectedSound)
+                if (!played) {
+                    val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                    RingtoneManager.getRingtone(context, uri)?.play()
+                }
             } catch (_: Exception) {
             }
         }
@@ -170,7 +249,7 @@ object NotificationHelper {
             message = message,
             timeFormatted = localizedContext.getString(R.string.notif_time_just_now),
             isRead = false,
-            type = category.uppercase()
+            type = resolvedCat.name
         )
     }
 }

@@ -47,8 +47,27 @@ object MusicWidgetUpdater {
     fun buildRemoteViews(context: Context, state: MusicUiState): RemoteViews {
         val locCtx = com.example.util.LocaleHelper.withPersistedLocale(context)
         val views = RemoteViews(context.packageName, R.layout.widget_music_player)
+        val tokens = LinkUpWidgetTheme.resolve(context)
         val displayTrack = resolveDisplayTrack(context, state)
         val hasCurrent = state.currentTrack != null
+
+        views.setImageViewBitmap(
+            R.id.widget_music_bg_image,
+            LinkUpWidgetTheme.getOrCreateGlassBitmap(
+                tokens = tokens,
+                variant = "music_root",
+                widthPx = 440,
+                heightPx = 140,
+                cornerRadiusPx = 28f
+            )
+        )
+        views.setInt(R.id.widget_music_note_icon, "setColorFilter", tokens.accentColor)
+        views.setTextColor(R.id.widget_status_label, tokens.accentColor)
+        views.setTextColor(R.id.widget_track_title, tokens.textPrimary)
+        views.setTextColor(R.id.widget_track_artist, tokens.textSecondary)
+        views.setTextColor(R.id.widget_duration_label, tokens.textSecondary)
+        views.setInt(R.id.widget_btn_prev, "setColorFilter", tokens.iconTintColor)
+        views.setInt(R.id.widget_btn_next, "setColorFilter", tokens.iconTintColor)
 
         val statusLabel = when {
             state.isPlaying -> locCtx.getString(R.string.music_widget_status_playing)

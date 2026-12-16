@@ -114,12 +114,17 @@ class SettingsRepository(
         val TWO_FACTOR_ENABLED = booleanPreferencesKey("two_factor_enabled")
 
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+        val NOTIFY_TASKS = booleanPreferencesKey("notify_tasks")
         val NOTIFY_TRANSFERS = booleanPreferencesKey("notify_file_transfers")
+        val NOTIFY_REMOTE_SHARE = booleanPreferencesKey("notify_remote_share")
         val NOTIFY_LOW_STORAGE = booleanPreferencesKey("notify_low_storage")
+        val NOTIFY_SUBSCRIPTION = booleanPreferencesKey("notify_subscription")
+        val NOTIFY_APP_UPDATES = booleanPreferencesKey("notify_app_updates")
         val NOTIFY_SECURITY = booleanPreferencesKey("notify_security_alerts")
         val NOTIFY_JUNK = booleanPreferencesKey("notify_junk_suggestions")
         val NOTIFY_SOUND = booleanPreferencesKey("notify_sound_enabled")
         val NOTIFY_VIBRATE = booleanPreferencesKey("notify_vibrate_enabled")
+        val NOTIFY_SOUND_ID = stringPreferencesKey("notify_sound_id")
 
         val DEFAULT_HOME_TAB = intPreferencesKey("default_home_tab")
         val TRACK_RECENT_FILES = booleanPreferencesKey("track_recent_files")
@@ -158,10 +163,14 @@ class SettingsRepository(
 
         val defaultHiddenFallback = legacyHiddenPrefs.getBoolean("show_hidden_files", false)
 
+        val accentArgb = prefs[Keys.ACCENT_COLOR] ?: 0xFF00A8FFL
+        val frostedGlass = prefs[Keys.FROSTED_GLASS] ?: true
+        com.example.widget.WidgetThemePrefsStore.saveSync(context, themeMode, accentArgb, frostedGlass)
+
         return AppSettings(
             themeMode = themeMode,
-            accentColorArgb = prefs[Keys.ACCENT_COLOR] ?: 0xFF00A8FFL,
-            frostedGlassEnabled = prefs[Keys.FROSTED_GLASS] ?: true,
+            accentColorArgb = accentArgb,
+            frostedGlassEnabled = frostedGlass,
             animatedWavesEnabled = prefs[Keys.ANIMATED_WAVES] ?: true,
             fontScale = prefs[Keys.FONT_SCALE] ?: 1.0f,
 
@@ -202,12 +211,17 @@ class SettingsRepository(
             twoFactorEnabled = prefs[Keys.TWO_FACTOR_ENABLED] ?: true,
 
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
+            notifyTasks = prefs[Keys.NOTIFY_TASKS] ?: true,
             notifyFileTransfers = prefs[Keys.NOTIFY_TRANSFERS] ?: true,
+            notifyRemoteShare = prefs[Keys.NOTIFY_REMOTE_SHARE] ?: true,
             notifyLowStorage = prefs[Keys.NOTIFY_LOW_STORAGE] ?: true,
+            notifySubscription = prefs[Keys.NOTIFY_SUBSCRIPTION] ?: true,
+            notifyAppUpdates = prefs[Keys.NOTIFY_APP_UPDATES] ?: true,
             notifySecurityAlerts = prefs[Keys.NOTIFY_SECURITY] ?: true,
             notifyJunkSuggestions = prefs[Keys.NOTIFY_JUNK] ?: false,
             notificationSoundEnabled = prefs[Keys.NOTIFY_SOUND] ?: true,
             notificationVibrateEnabled = prefs[Keys.NOTIFY_VIBRATE] ?: true,
+            notificationSoundId = prefs[Keys.NOTIFY_SOUND_ID] ?: "aurora_ping",
 
             defaultHomeTab = (prefs[Keys.DEFAULT_HOME_TAB] ?: 2).coerceIn(0, 3),
             trackRecentFiles = prefs[Keys.TRACK_RECENT_FILES] ?: true,
@@ -225,15 +239,21 @@ class SettingsRepository(
 
     // --- Appearance Updates ---
     suspend fun setThemeMode(mode: AppThemeMode) {
+        com.example.widget.WidgetThemePrefsStore.updateThemeModeSync(context, mode)
         dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+        com.example.widget.LinkUpWidgetTheme.refreshAllAppWidgets(context)
     }
 
     suspend fun setAccentColorArgb(argb: Long) {
+        com.example.widget.WidgetThemePrefsStore.updateAccentColorSync(context, argb)
         dataStore.edit { it[Keys.ACCENT_COLOR] = argb }
+        com.example.widget.LinkUpWidgetTheme.refreshAllAppWidgets(context)
     }
 
     suspend fun setFrostedGlassEnabled(enabled: Boolean) {
+        com.example.widget.WidgetThemePrefsStore.updateFrostedGlassSync(context, enabled)
         dataStore.edit { it[Keys.FROSTED_GLASS] = enabled }
+        com.example.widget.LinkUpWidgetTheme.refreshAllAppWidgets(context)
     }
 
     suspend fun setAnimatedWavesEnabled(enabled: Boolean) {
@@ -404,12 +424,28 @@ class SettingsRepository(
         dataStore.edit { it[Keys.NOTIFICATIONS_ENABLED] = enabled }
     }
 
+    suspend fun setNotifyTasks(enabled: Boolean) {
+        dataStore.edit { it[Keys.NOTIFY_TASKS] = enabled }
+    }
+
     suspend fun setNotifyFileTransfers(enabled: Boolean) {
         dataStore.edit { it[Keys.NOTIFY_TRANSFERS] = enabled }
     }
 
+    suspend fun setNotifyRemoteShare(enabled: Boolean) {
+        dataStore.edit { it[Keys.NOTIFY_REMOTE_SHARE] = enabled }
+    }
+
     suspend fun setNotifyLowStorage(enabled: Boolean) {
         dataStore.edit { it[Keys.NOTIFY_LOW_STORAGE] = enabled }
+    }
+
+    suspend fun setNotifySubscription(enabled: Boolean) {
+        dataStore.edit { it[Keys.NOTIFY_SUBSCRIPTION] = enabled }
+    }
+
+    suspend fun setNotifyAppUpdates(enabled: Boolean) {
+        dataStore.edit { it[Keys.NOTIFY_APP_UPDATES] = enabled }
     }
 
     suspend fun setNotifySecurityAlerts(enabled: Boolean) {
@@ -426,6 +462,10 @@ class SettingsRepository(
 
     suspend fun setNotificationVibrateEnabled(enabled: Boolean) {
         dataStore.edit { it[Keys.NOTIFY_VIBRATE] = enabled }
+    }
+
+    suspend fun setNotificationSoundId(soundId: String) {
+        dataStore.edit { it[Keys.NOTIFY_SOUND_ID] = soundId }
     }
 
     // --- Behavior Updates ---
@@ -473,6 +513,7 @@ class SettingsRepository(
     suspend fun resetAllPreferences() {
         legacyHiddenPrefs.edit().putBoolean("show_hidden_files", false).apply()
         com.example.util.LocaleHelper.persistLanguageTagSync(context, "en")
+        com.example.widget.WidgetThemePrefsStore.resetSync(context)
         vaultManager.setBiometricsEnabled(false)
         vaultManager.setFingerprintEnabled(false)
         vaultManager.setFaceEnabled(false)
@@ -480,6 +521,7 @@ class SettingsRepository(
         vaultManager.setAuthMethod(AppLockAuthMethod.PIN)
         vaultManager.setAutoLockTimeoutMs(60_000L)
         dataStore.edit { it.clear() }
+        com.example.widget.LinkUpWidgetTheme.refreshAllAppWidgets(context)
     }
 
     // --- Real Device Computations ---

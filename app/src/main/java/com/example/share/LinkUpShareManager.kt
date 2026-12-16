@@ -2,11 +2,17 @@ package com.example.share
 
 import android.content.Context
 import com.example.data.local.AppDatabase
+import com.example.data.local.FileConflictAction
+import com.example.data.local.NotificationCategory
+import com.example.data.local.NotificationRepository
+import com.example.data.local.RemoteShareSessionEntity
+import com.example.data.local.StorageScannerEngine
 import com.example.data.local.TransferHistoryRepository
 import com.example.data.local.TransferRecordEntity
+import com.example.data.model.FileItem
 import com.example.share.engine.NearbyTransferEngine
+import com.example.share.engine.RemoteSessionAccessResult
 import com.example.share.engine.RemoteShareEngine
-import com.example.data.local.FileConflictAction
 import com.example.share.model.DiscoveredPeer
 import com.example.share.model.FileConflictPrompt
 import com.example.share.model.FileManifest
@@ -23,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.io.File
 
 enum class ShareScreenDestination {
     SHARE_HOME,
@@ -41,9 +48,16 @@ class LinkUpShareManager(val context: Context) {
     private val managerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val database = AppDatabase.getDatabase(context)
     val historyRepository = TransferHistoryRepository(database.transferRecordDao())
+    private val notificationRepository = NotificationRepository.getInstance(context)
 
     val nearbyEngine = NearbyTransferEngine(context, historyRepository, managerScope)
-    val remoteEngine = RemoteShareEngine(context, historyRepository, managerScope)
+    val remoteEngine = RemoteShareEngine(
+        context = context,
+        historyRepository = historyRepository,
+        scope = managerScope,
+        sessionDao = database.remoteShareSessionDao(),
+        notificationRepository = notificationRepository
+    )
 
     // Navigation Stack
     private val screenStack = mutableListOf(ShareScreenDestination.SHARE_HOME)
@@ -89,6 +103,7 @@ class LinkUpShareManager(val context: Context) {
     // History flows
     val recentTransfers: Flow<List<TransferRecordEntity>> = historyRepository.getRecentTransfers(5)
     val allTransfers: Flow<List<TransferRecordEntity>> = historyRepository.allTransfers
+    val remoteSessions: Flow<List<RemoteShareSessionEntity>> = remoteEngine.sessionsHistory
 
     // Active Engine State & Progress combined
     val nearbyState: StateFlow<TransferState> = nearbyEngine.transferState
@@ -103,6 +118,34 @@ class LinkUpShareManager(val context: Context) {
     val remoteProgress: StateFlow<TransferProgressSnapshot> = remoteEngine.progress
     val activeRemoteInvitation: StateFlow<RemoteTransferInvitation?> = remoteEngine.activeInvitation
 
+    init {
+        managerScope.launch(Dispatchers.IO) {
+            var lastNearbyState = TransferState.IDLE
+            nearbyEngine.transferState.collect { st ->
+                if (st != lastNearbyState) {
+                    lastNearbyState = st
+                    if (st == TransferState.COMPLETED) {
+                        val manifest = nearbyEngine.lastCompletedManifest.value
+                        val count = manifest?.items?.size ?: _selectedFiles.value.size
+                        notificationRepository.postNotification(
+                            title = "Nearby transfer complete",
+                            message = "$count file(s) transferred over LinkUp Share",
+                            category = NotificationCategory.TRANSFER,
+                            actionTargetRoute = "linkup_share"
+                        )
+                    } else if (st == TransferState.FAILED) {
+                        notificationRepository.postNotification(
+                            title = "Nearby transfer failed",
+                            message = nearbyEngine.progress.value.statusMessage.ifBlank { "Transfer was interrupted." },
+                            category = NotificationCategory.TRANSFER,
+                            actionTargetRoute = "linkup_share"
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     fun navigateTo(dest: ShareScreenDestination) {
         if (_currentScreen.value != dest) {
             screenStack.add(dest)
@@ -116,7 +159,34 @@ class LinkUpShareManager(val context: Context) {
             _currentScreen.value = screenStack.last()
             return true
         }
-        return false // Exits LinkUp Share back to Tools
+        return false
+    }
+
+    fun stageInitialShare(files: List<FileItem>, mode: TransferMode) {
+        val manifestItems = files.filter { !it.isDirectory }.map { f ->
+            val diskFile = File(f.path)
+            val resolvedSize = if (f.sizeBytes > 0L) f.sizeBytes else if (diskFile.exists()) diskFile.length() else 0L
+            val resolvedMime = f.mimeType.takeIf { it.isNotBlank() && it != "*/*" }
+                ?: StorageScannerEngine.detectMimeType(f.name, f.extension, null)
+            FileManifestItem(
+                fileId = f.id.ifBlank { "staged_${f.path.hashCode()}" },
+                fileName = f.name,
+                declaredSizeBytes = resolvedSize,
+                mimeType = resolvedMime,
+                localFilePath = f.path.takeIf { it.isNotBlank() },
+                localUriString = f.contentUriString
+            )
+        }
+        _selectedFiles.value = manifestItems
+        _activeMode.value = mode
+        screenStack.clear()
+        screenStack.add(ShareScreenDestination.SHARE_HOME)
+        val startDest = when {
+            mode == TransferMode.REMOTE_SECURE && manifestItems.isNotEmpty() -> ShareScreenDestination.REMOTE_SHARE_CONFIG
+            else -> ShareScreenDestination.FILE_SELECTION
+        }
+        screenStack.add(startDest)
+        _currentScreen.value = startDest
     }
 
     fun setSelectedFiles(items: List<FileManifestItem>) {
@@ -187,18 +257,44 @@ class LinkUpShareManager(val context: Context) {
         nearbyEngine.resolveFileConflict(action, applyToRemaining)
     }
 
-    fun initiateRemoteUpload(senderEmail: String, recipientEmail: String, onSuccess: (RemoteTransferInvitation) -> Unit, onError: (String) -> Unit) {
+    fun initiateRemoteUpload(
+        senderEmail: String,
+        recipientEmail: String,
+        expirationHours: Long = 24L,
+        downloadLimit: Int = 3,
+        passcode: String? = null,
+        onSuccess: (RemoteTransferInvitation) -> Unit,
+        onError: (String) -> Unit
+    ) {
         remoteEngine.createRemoteTransfer(
             senderEmail = senderEmail,
             recipientEmail = recipientEmail,
             items = _selectedFiles.value,
+            expirationHours = expirationHours,
+            downloadLimit = downloadLimit,
+            passcode = passcode,
             onSuccess = { inv ->
                 onSuccess(inv)
                 navigateTo(ShareScreenDestination.TRANSFER_RESULTS)
             },
-            onError = onError
+            onError = { err ->
+                onError(err)
+            }
         )
-        navigateTo(ShareScreenDestination.TRANSFER_PROGRESS)
+        if (remoteEngine.isNetworkAvailable() && _selectedFiles.value.isNotEmpty() && remoteEngine.isUserPremium.value) {
+            navigateTo(ShareScreenDestination.TRANSFER_PROGRESS)
+        }
+    }
+
+    fun revokeRemoteSession(invitationId: String, onComplete: (Boolean) -> Unit = {}) {
+        managerScope.launch(Dispatchers.IO) {
+            val ok = remoteEngine.revokeRemoteSession(invitationId)
+            launch(Dispatchers.Main) { onComplete(ok) }
+        }
+    }
+
+    suspend fun accessRemoteSession(codeOrUrl: String, passcode: String?): RemoteSessionAccessResult {
+        return remoteEngine.verifyAndAccessSession(codeOrUrl, passcode)
     }
 
     fun cancelActiveTransfer() {

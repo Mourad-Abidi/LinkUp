@@ -131,6 +131,7 @@ fun VideoPlayerPage(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val unifiedShareHandler = com.example.ui.components.LocalUnifiedShareHandler.current
     val mediaEngine = remember { MediaProcessingEngine() }
     val realVideos = remember(allVideos) { allVideos.filter { !it.isDirectory } }
     var currentVideo by remember(videoFile, realVideos) {
@@ -201,9 +202,13 @@ fun VideoPlayerPage(
         actions = {
             currentVideo?.let { vid ->
                 IconButton(onClick = {
-                    when (val res = ShareHelper.shareFiles(context, listOf(vid))) {
-                        is ShareActionResult.Launched -> onShowMessage(res.message)
-                        is ShareActionResult.Failure -> onShowMessage(res.error)
+                    if (unifiedShareHandler != null) {
+                        unifiedShareHandler(listOf(vid))
+                    } else {
+                        when (val res = ShareHelper.shareFiles(context, listOf(vid))) {
+                            is ShareActionResult.Launched -> onShowMessage(res.message)
+                            is ShareActionResult.Failure -> onShowMessage(res.error)
+                        }
                     }
                 }) {
                     Icon(Icons.Default.Share, contentDescription = stringResource(R.string.media_share_video_desc), tint = primaryAccent)
@@ -423,6 +428,7 @@ fun MusicPlayerPage(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val unifiedShareHandler = com.example.ui.components.LocalUnifiedShareHandler.current
     val mediaEngine = remember { MediaProcessingEngine() }
     val realTracks = remember(allTracks) { allTracks.filter { !it.isDirectory } }
     var currentTrack by remember(audioFile, realTracks) {
@@ -491,9 +497,13 @@ fun MusicPlayerPage(
         actions = {
             currentTrack?.let { trk ->
                 IconButton(onClick = {
-                    when (val res = ShareHelper.shareFiles(context, listOf(trk))) {
-                        is ShareActionResult.Launched -> onShowMessage(res.message)
-                        is ShareActionResult.Failure -> onShowMessage(res.error)
+                    if (unifiedShareHandler != null) {
+                        unifiedShareHandler(listOf(trk))
+                    } else {
+                        when (val res = ShareHelper.shareFiles(context, listOf(trk))) {
+                            is ShareActionResult.Launched -> onShowMessage(res.message)
+                            is ShareActionResult.Failure -> onShowMessage(res.error)
+                        }
                     }
                 }) {
                     Icon(Icons.Default.Share, contentDescription = stringResource(R.string.media_share_audio_desc), tint = primaryAccent)
@@ -698,6 +708,7 @@ fun GalleryPage(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val unifiedShareHandler = com.example.ui.components.LocalUnifiedShareHandler.current
     val mediaEngine = remember { MediaProcessingEngine() }
     val realImages = remember(allImages) { allImages.filter { !it.isDirectory } }
     var filterType by remember { mutableStateOf("All") }
@@ -805,8 +816,11 @@ fun GalleryPage(
                                     Icon(Icons.Default.RotateRight, contentDescription = stringResource(R.string.media_rotate_preview_desc))
                                 }
                                 IconButton(onClick = {
-                                    onShare(img)
-                                    ShareHelper.shareFiles(context, listOf(img))
+                                    if (unifiedShareHandler != null) {
+                                        unifiedShareHandler(listOf(img))
+                                    } else {
+                                        onShare(img)
+                                    }
                                 }) {
                                     Icon(Icons.Default.Share, contentDescription = stringResource(R.string.file_action_share))
                                 }

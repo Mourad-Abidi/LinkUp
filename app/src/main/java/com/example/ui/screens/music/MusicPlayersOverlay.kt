@@ -328,6 +328,8 @@ fun FullScreenMusicPlayer(
         }
     }
 
+    val unifiedShareHandler = com.example.ui.components.LocalUnifiedShareHandler.current
+
     // System Equalizer Activity launcher
     val equalizerActivityLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -598,9 +600,13 @@ fun FullScreenMusicPlayer(
                                     modifier = Modifier.testTag("full_player_menu_share"),
                                     onClick = {
                                         showMoreMenu = false
-                                        when (val res = ShareHelper.shareFiles(context, listOf(track.toFileItem()))) {
-                                            is ShareActionResult.Launched -> onShowMessage(res.message)
-                                            is ShareActionResult.Failure -> onShowMessage(res.error)
+                                        if (unifiedShareHandler != null) {
+                                            unifiedShareHandler(listOf(track.toFileItem()))
+                                        } else {
+                                            when (val res = ShareHelper.shareFiles(context, listOf(track.toFileItem()))) {
+                                                is ShareActionResult.Launched -> onShowMessage(res.message)
+                                                is ShareActionResult.Failure -> onShowMessage(res.error)
+                                            }
                                         }
                                     }
                                 )

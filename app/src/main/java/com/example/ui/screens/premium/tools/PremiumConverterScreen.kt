@@ -104,6 +104,7 @@ fun PremiumConverterScreen(
     onShowMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val unifiedShareHandler = com.example.ui.components.LocalUnifiedShareHandler.current
     val scope = rememberCoroutineScope()
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val brandBlue = if (isDark) DarkElectricBlue else LightPrimaryBlue
@@ -612,9 +613,13 @@ fun PremiumConverterScreen(
                                     Text("Open", fontSize = 11.sp, color = Color(0xFF10B981), fontWeight = FontWeight.Bold)
                                 }
                                 TextButton(onClick = {
-                                    when (val r = ShareHelper.shareRawFiles(context, listOf(rec.outputFile))) {
-                                        is ShareActionResult.Launched -> onShowMessage(r.message)
-                                        is ShareActionResult.Failure -> onShowMessage(r.error)
+                                    if (unifiedShareHandler != null) {
+                                        unifiedShareHandler(listOf(com.example.ui.components.toShareFileItem(rec.outputFile)))
+                                    } else {
+                                        when (val r = ShareHelper.shareRawFiles(context, listOf(rec.outputFile))) {
+                                            is ShareActionResult.Launched -> onShowMessage(r.message)
+                                            is ShareActionResult.Failure -> onShowMessage(r.error)
+                                        }
                                     }
                                 }) {
                                     Icon(Icons.Default.Share, contentDescription = null, tint = brandBlue, modifier = Modifier.size(14.dp))

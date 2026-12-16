@@ -24,8 +24,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -47,16 +45,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.local.LinkupFolderCategory
+import com.example.data.local.LinkupStorageManager
 import com.example.data.model.FileItem
 import com.example.data.processing.PdfCompressionSummary
 import com.example.data.processing.PdfDocumentInfo
 import com.example.data.processing.ToolResult
+import com.example.ui.components.FolderPickerDialog
 import com.example.ui.components.GlassmorphicBadge
+import com.example.ui.components.PdfDestinationFolderCard
+import com.example.ui.components.PdfSelectionPanel
 import com.example.ui.components.ToolOutputBanner
 import com.example.ui.screens.toolpages.ToolPageLayout
 import com.example.ui.theme.DarkElectricBlue
@@ -70,7 +76,8 @@ enum class PdfAction {
     SPLIT,
     COMPRESS,
     ROTATE,
-    WATERMARK
+    WATERMARK,
+    INSPECT
 }
 
 @Composable
@@ -83,8 +90,23 @@ fun PdfProfessionalScreen(
     onRotatePdf: suspend (FileItem, Int, String?, String) -> ToolResult<PdfDocumentInfo>,
     onWatermarkPdf: suspend (FileItem, String, String) -> ToolResult<PdfDocumentInfo>,
     onBack: () -> Unit,
-    onShowMessage: (String) -> Unit = {}
+    onShowMessage: (String) -> Unit = {},
+    initialBrowsePath: String = "",
+    quickFolders: List<Pair<String, File>> = emptyList(),
+    listDirectoryItems: (suspend (String) -> List<FileItem>)? = null,
+    listSubdirectories: suspend (String) -> List<File> = { path ->
+        File(path).listFiles()?.filter { it.isDirectory }?.sortedBy { it.name.lowercase() } ?: emptyList()
+    },
+    onCreateFolder: suspend (String, String) -> Boolean = { parent, name ->
+        File(parent, name).mkdirs()
+    },
+    onMergePdfsToDir: (suspend (List<FileItem>, String, String?) -> ToolResult<PdfDocumentInfo>)? = null,
+    onSplitPdfToDir: (suspend (FileItem, String, String?, String?) -> ToolResult<List<File>>)? = null,
+    onCompressPdfToDir: (suspend (FileItem, Float, Int, String?, String?) -> ToolResult<PdfCompressionSummary>)? = null,
+    onRotatePdfToDir: (suspend (FileItem, Int, String?, String, String?) -> ToolResult<PdfDocumentInfo>)? = null,
+    onWatermarkPdfToDir: (suspend (FileItem, String, String, String?) -> ToolResult<PdfDocumentInfo>)? = null
 ) {
+    val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val primaryColor = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val scope = rememberCoroutineScope()
@@ -93,8 +115,7 @@ fun PdfProfessionalScreen(
         allFiles.filter { !it.isDirectory && (it.extension.lowercase() == "pdf" || it.name.endsWith(".pdf", ignoreCase = true)) }
     }
 
-    var selectedPdf by remember(pdfFiles) { mutableStateOf(pdfFiles.firstOrNull()) }
-    val selectedMergePaths = remember { mutableStateListOf<String>() }
+    var selectedPdfs by remember { mutableStateOf<List<FileItem>>(emptyList()) }
     var inspectedInfo by remember { mutableStateOf<PdfDocumentInfo?>(null) }
 
     var activeAction by remember { mutableStateOf(PdfAction.MERGE) }
@@ -104,14 +125,22 @@ fun PdfProfessionalScreen(
     var rotationDegrees by remember { mutableIntStateOf(90) }
     var watermarkText by remember { mutableStateOf("CONFIDENTIAL") }
 
+    var destinationDir by remember(quickFolders) {
+        mutableStateOf(
+            quickFolders.firstOrNull { it.first == "Linkup/Edited" || it.first == "Linkup/Documents" }?.second
+                ?: LinkupStorageManager.getSubfolder(context, LinkupFolderCategory.EDITED)
+        )
+    }
+    var showDestPicker by remember { mutableStateOf(false) }
+
     var isProcessing by remember { mutableStateOf(false) }
     var resultSuccess by remember { mutableStateOf<String?>(null) }
     var resultError by remember { mutableStateOf<String?>(null) }
     var resultOutputFile by remember { mutableStateOf<File?>(null) }
     val sessionHistory = remember { mutableStateListOf<String>() }
 
-    LaunchedEffect(selectedPdf) {
-        val target = selectedPdf
+    LaunchedEffect(selectedPdfs) {
+        val target = selectedPdfs.singleOrNull()
         if (target == null) {
             inspectedInfo = null
         } else {
@@ -122,11 +151,31 @@ fun PdfProfessionalScreen(
         }
     }
 
+    val isActionEnabled = when (activeAction) {
+        PdfAction.MERGE -> selectedPdfs.size >= 2
+        else -> selectedPdfs.size == 1
+    }
+
+    if (showDestPicker) {
+        FolderPickerDialog(
+            title = stringResource(R.string.pdf_choose_output_folder_title),
+            initialDir = destinationDir,
+            quickFolders = quickFolders,
+            listSubdirectories = listSubdirectories,
+            onCreateFolder = onCreateFolder,
+            onConfirm = { picked ->
+                destinationDir = picked
+                showDestPicker = false
+            },
+            onDismiss = { showDestPicker = false }
+        )
+    }
+
     ToolPageLayout(
         title = "PDF Professional Toolkit",
         icon = Icons.Default.PictureAsPdf,
         iconBg = Color(0xFFEF4444),
-        subtitle = "Real PDF merge, page range extract/split, image compression, rotate & watermark",
+        subtitle = "Real PDF merge, split, compress, rotate, watermark & inspection",
         onBack = onBack
     ) {
         LazyColumn(
@@ -143,18 +192,34 @@ fun PdfProfessionalScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                if (activeAction == PdfAction.MERGE) "1. Select 2+ PDFs to Merge" else "1. Select Target PDF",
+                                "1. Select PDF Documents",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = primaryColor
                             )
-                            GlassmorphicBadge(text = "${pdfFiles.size} PDFs", badgeColor = primaryColor)
+                            GlassmorphicBadge(text = "${selectedPdfs.size} selected", badgeColor = primaryColor)
                         }
 
-                        if (selectedPdf != null && activeAction != PdfAction.MERGE) {
-                            val pdf = selectedPdf!!
+                        PdfSelectionPanel(
+                            indexedPdfs = pdfFiles,
+                            selectedPdfs = selectedPdfs,
+                            onSelectionChanged = {
+                                selectedPdfs = it
+                                resultError = null
+                            },
+                            initialBrowsePath = initialBrowsePath,
+                            listDirectoryItems = listDirectoryItems
+                        )
+
+                        if (selectedPdfs.size == 1 && inspectedInfo != null) {
+                            val pdf = selectedPdfs.first()
+                            val info = inspectedInfo!!
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -167,53 +232,20 @@ fun PdfProfessionalScreen(
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(pdf.name, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    val pageLabel = inspectedInfo?.let { "${it.pageCount} page(s)" } ?: "Inspecting pages..."
-                                    Text("$pageLabel • ${pdf.formattedSize}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(
+                                        "${info.pageCount} page(s) • ${pdf.formattedSize}" +
+                                            if (!info.author.isNullOrBlank()) " • ${info.author}" else "",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
 
-                        if (pdfFiles.isEmpty()) {
-                            Text("No PDF files indexed on device.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else {
-                            LazyColumn(modifier = Modifier.height(140.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                items(pdfFiles, key = { it.path }) { p ->
-                                    val isCur = if (activeAction == PdfAction.MERGE) {
-                                        selectedMergePaths.contains(p.path)
-                                    } else {
-                                        selectedPdf?.path == p.path
-                                    }
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(if (isCur) primaryColor.copy(alpha = 0.15f) else Color.Transparent)
-                                            .clickable {
-                                                if (activeAction == PdfAction.MERGE) {
-                                                    if (isCur) selectedMergePaths.remove(p.path) else selectedMergePaths.add(p.path)
-                                                } else {
-                                                    selectedPdf = p
-                                                }
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        if (activeAction == PdfAction.MERGE) {
-                                            Checkbox(
-                                                checked = isCur,
-                                                onCheckedChange = { chk ->
-                                                    if (chk) selectedMergePaths.add(p.path) else selectedMergePaths.remove(p.path)
-                                                },
-                                                colors = CheckboxDefaults.colors(checkedColor = primaryColor)
-                                            )
-                                        }
-                                        Text(p.name, fontSize = 12.sp, fontWeight = if (isCur) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(p.formattedSize, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                            }
-                        }
+                        PdfDestinationFolderCard(
+                            destinationDir = destinationDir,
+                            onChangeFolderClick = { showDestPicker = true }
+                        )
                     }
                 }
             }
@@ -232,41 +264,56 @@ fun PdfProfessionalScreen(
                             PdfAction.SPLIT to "Split / Extract",
                             PdfAction.COMPRESS to "Compress",
                             PdfAction.ROTATE to "Rotate",
-                            PdfAction.WATERMARK to "Watermark"
+                            PdfAction.WATERMARK to "Watermark",
+                            PdfAction.INSPECT to "Inspect"
                         )
 
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            actions.take(3).forEach { (act, title) ->
-                                val sel = activeAction == act
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (sel) primaryColor else primaryColor.copy(alpha = 0.1f))
-                                        .clickable { activeAction = act }
-                                        .padding(vertical = 8.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(title, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (sel) Color.White else primaryColor)
+                        actions.chunked(3).forEach { rowActions ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                rowActions.forEach { (act, title) ->
+                                    val sel = activeAction == act
+                                    val eligible = if (act == PdfAction.MERGE) selectedPdfs.size >= 2 else selectedPdfs.size == 1
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(
+                                                when {
+                                                    sel -> primaryColor
+                                                    eligible -> primaryColor.copy(alpha = 0.14f)
+                                                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                                }
+                                            )
+                                            .clickable { activeAction = act }
+                                            .padding(vertical = 10.dp)
+                                            .testTag("pdf_op_tab_${act.name.lowercase()}"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = title,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = when {
+                                                sel -> Color.White
+                                                eligible -> primaryColor
+                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            actions.drop(3).forEach { (act, title) ->
-                                val sel = activeAction == act
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (sel) primaryColor else primaryColor.copy(alpha = 0.1f))
-                                        .clickable { activeAction = act }
-                                        .padding(vertical = 8.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(title, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (sel) Color.White else primaryColor)
-                                }
-                            }
+                        if (!isActionEnabled && selectedPdfs.isNotEmpty()) {
+                            Text(
+                                text = stringResource(
+                                    if (activeAction == PdfAction.MERGE) R.string.pdf_err_select_two
+                                    else R.string.pdf_err_select_exact_one
+                                ),
+                                fontSize = 12.sp,
+                                color = Color(0xFFF59E0B),
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
 
                         when (activeAction) {
@@ -278,7 +325,6 @@ fun PdfProfessionalScreen(
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
-                                Text("Selected for merge: ${selectedMergePaths.size} PDF(s)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             PdfAction.SPLIT -> {
                                 OutlinedTextField(
@@ -351,6 +397,19 @@ fun PdfProfessionalScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
+                            PdfAction.INSPECT -> {
+                                inspectedInfo?.let { info ->
+                                    Text(
+                                        text = "Pages: ${info.pageCount} • Title: ${info.title ?: selectedPdfs.firstOrNull()?.name.orEmpty()} • Encrypted: ${if (info.isEncrypted) "Yes" else "No"}",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                } ?: Text(
+                                    text = "Select 1 PDF to inspect metadata & page count.",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -374,15 +433,18 @@ fun PdfProfessionalScreen(
                                     resultOutputFile = null
                                     scope.launch {
                                         isProcessing = true
+                                        val destPath = destinationDir.absolutePath
                                         when (activeAction) {
                                             PdfAction.MERGE -> {
-                                                val chosen = pdfFiles.filter { selectedMergePaths.contains(it.path) }
-                                                if (chosen.size < 2) {
+                                                if (selectedPdfs.size < 2) {
                                                     resultError = "Select at least 2 PDF files to merge."
                                                     isProcessing = false
                                                     return@launch
                                                 }
-                                                when (val res = onMergePdfs(chosen, outputName.ifBlank { "Merged_${System.currentTimeMillis() % 10000}.pdf" })) {
+                                                val name = outputName.ifBlank { "Merged_${System.currentTimeMillis() % 10000}.pdf" }
+                                                val res = onMergePdfsToDir?.invoke(selectedPdfs, name, destPath)
+                                                    ?: onMergePdfs(selectedPdfs, name)
+                                                when (res) {
                                                     is ToolResult.Success -> {
                                                         resultSuccess = res.message
                                                         resultOutputFile = res.outputFile
@@ -396,14 +458,17 @@ fun PdfProfessionalScreen(
                                                 }
                                             }
                                             PdfAction.SPLIT -> {
-                                                val pdf = selectedPdf
+                                                val pdf = selectedPdfs.singleOrNull()
                                                 if (pdf == null) {
-                                                    resultError = "Select a target PDF."
+                                                    resultError = "Select exactly 1 PDF."
                                                     isProcessing = false
                                                     return@launch
                                                 }
                                                 val outBase = outputName.ifBlank { "${File(pdf.path).nameWithoutExtension}_split" }
-                                                when (val res = onSplitPdf(pdf, outBase, pageRangeInput.takeIf { it.isNotBlank() })) {
+                                                val range = pageRangeInput.takeIf { it.isNotBlank() }
+                                                val res = onSplitPdfToDir?.invoke(pdf, outBase, range, destPath)
+                                                    ?: onSplitPdf(pdf, outBase, range)
+                                                when (res) {
                                                     is ToolResult.Success -> {
                                                         resultSuccess = res.message
                                                         resultOutputFile = res.outputFile
@@ -417,13 +482,15 @@ fun PdfProfessionalScreen(
                                                 }
                                             }
                                             PdfAction.COMPRESS -> {
-                                                val pdf = selectedPdf
+                                                val pdf = selectedPdfs.singleOrNull()
                                                 if (pdf == null) {
-                                                    resultError = "Select a target PDF."
+                                                    resultError = "Select exactly 1 PDF."
                                                     isProcessing = false
                                                     return@launch
                                                 }
-                                                when (val res = onCompressPdf(pdf, compressionQualityPct / 100f, 1280, null)) {
+                                                val res = onCompressPdfToDir?.invoke(pdf, compressionQualityPct / 100f, 1280, null, destPath)
+                                                    ?: onCompressPdf(pdf, compressionQualityPct / 100f, 1280, null)
+                                                when (res) {
                                                     is ToolResult.Success -> {
                                                         resultSuccess = res.message
                                                         resultOutputFile = res.outputFile
@@ -437,14 +504,16 @@ fun PdfProfessionalScreen(
                                                 }
                                             }
                                             PdfAction.ROTATE -> {
-                                                val pdf = selectedPdf
+                                                val pdf = selectedPdfs.singleOrNull()
                                                 if (pdf == null) {
-                                                    resultError = "Select a target PDF."
+                                                    resultError = "Select exactly 1 PDF."
                                                     isProcessing = false
                                                     return@launch
                                                 }
                                                 val out = outputName.ifBlank { "${File(pdf.path).nameWithoutExtension}_rot${rotationDegrees}.pdf" }
-                                                when (val res = onRotatePdf(pdf, rotationDegrees, null, out)) {
+                                                val res = onRotatePdfToDir?.invoke(pdf, rotationDegrees, null, out, destPath)
+                                                    ?: onRotatePdf(pdf, rotationDegrees, null, out)
+                                                when (res) {
                                                     is ToolResult.Success -> {
                                                         resultSuccess = res.message
                                                         resultOutputFile = res.outputFile
@@ -458,14 +527,16 @@ fun PdfProfessionalScreen(
                                                 }
                                             }
                                             PdfAction.WATERMARK -> {
-                                                val pdf = selectedPdf
+                                                val pdf = selectedPdfs.singleOrNull()
                                                 if (pdf == null) {
-                                                    resultError = "Select a target PDF."
+                                                    resultError = "Select exactly 1 PDF."
                                                     isProcessing = false
                                                     return@launch
                                                 }
                                                 val out = outputName.ifBlank { "${File(pdf.path).nameWithoutExtension}_watermarked.pdf" }
-                                                when (val res = onWatermarkPdf(pdf, watermarkText, out)) {
+                                                val res = onWatermarkPdfToDir?.invoke(pdf, watermarkText, out, destPath)
+                                                    ?: onWatermarkPdf(pdf, watermarkText, out)
+                                                when (res) {
                                                     is ToolResult.Success -> {
                                                         resultSuccess = res.message
                                                         resultOutputFile = res.outputFile
@@ -478,11 +549,31 @@ fun PdfProfessionalScreen(
                                                     }
                                                 }
                                             }
+                                            PdfAction.INSPECT -> {
+                                                val pdf = selectedPdfs.singleOrNull()
+                                                if (pdf == null) {
+                                                    resultError = "Select exactly 1 PDF."
+                                                } else {
+                                                    when (val res = onInspectPdf(pdf)) {
+                                                        is ToolResult.Success -> {
+                                                            inspectedInfo = res.data
+                                                            resultSuccess = "Verified ${res.data.pageCount} page(s) in ${pdf.name}"
+                                                            resultOutputFile = File(pdf.path)
+                                                            sessionHistory.add(0, resultSuccess!!)
+                                                        }
+                                                        is ToolResult.Error -> resultError = res.message
+                                                    }
+                                                }
+                                            }
                                         }
                                         isProcessing = false
                                     }
                                 },
-                                modifier = Modifier.fillMaxWidth().testTag("execute_pdf_action_button"),
+                                enabled = isActionEnabled,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("execute_pdf_action_button"),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = primaryColor)
                             ) {
@@ -507,7 +598,11 @@ fun PdfProfessionalScreen(
                     Text("Completed Operations (${sessionHistory.size})", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 items(sessionHistory) { op ->
-                    Card(shape = RoundedCornerShape(10.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.6f else 0.85f)), modifier = Modifier.fillMaxWidth()) {
+                    Card(
+                        shape = RoundedCornerShape(10.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.6f else 0.85f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(op, fontSize = 11.sp, modifier = Modifier.weight(1f))
                             Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))

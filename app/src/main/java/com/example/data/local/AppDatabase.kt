@@ -22,9 +22,12 @@ import com.example.data.model.SecureVaultItem
         TrashItemEntity::class,
         FavoriteEntity::class,
         VideoMetadataEntity::class,
-        TaskEntity::class
+        TaskEntity::class,
+        RecentFileEntity::class,
+        AppNotificationEntity::class,
+        RemoteShareSessionEntity::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -36,6 +39,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun favoriteDao(): FavoriteDao
     abstract fun videoMetadataDao(): VideoMetadataDao
     abstract fun taskDao(): TaskDao
+    abstract fun recentFileDao(): RecentFileDao
+    abstract fun appNotificationDao(): AppNotificationDao
+    abstract fun remoteShareSessionDao(): RemoteShareSessionDao
 
     companion object {
         @Volatile
@@ -83,6 +89,70 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS recent_files (
+                        normalizedPath TEXT PRIMARY KEY NOT NULL,
+                        id TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        path TEXT NOT NULL,
+                        parentDirectory TEXT NOT NULL,
+                        sizeBytes INTEGER NOT NULL,
+                        modifiedTime INTEGER NOT NULL,
+                        accessedTime INTEGER NOT NULL,
+                        extension TEXT NOT NULL,
+                        categoryName TEXT NOT NULL,
+                        sourceName TEXT NOT NULL,
+                        mimeType TEXT NOT NULL,
+                        contentUriString TEXT,
+                        isHidden INTEGER NOT NULL,
+                        actionType TEXT NOT NULL DEFAULT 'OPENED'
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS app_notifications (
+                        id TEXT PRIMARY KEY NOT NULL,
+                        category TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        message TEXT NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        isRead INTEGER NOT NULL DEFAULT 0,
+                        targetRoute TEXT,
+                        targetArg TEXT,
+                        isImportant INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS remote_share_sessions (
+                        invitationId TEXT PRIMARY KEY NOT NULL,
+                        transferId TEXT NOT NULL,
+                        shareUrl TEXT NOT NULL,
+                        accessCode TEXT NOT NULL,
+                        senderLabel TEXT NOT NULL,
+                        recipientLabel TEXT NOT NULL,
+                        fileNamesSummary TEXT NOT NULL,
+                        fileManifestJson TEXT NOT NULL,
+                        totalBytes INTEGER NOT NULL,
+                        fileCount INTEGER NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        expiresAtMillis INTEGER NOT NULL,
+                        maxDownloads INTEGER NOT NULL,
+                        downloadCount INTEGER NOT NULL DEFAULT 0,
+                        status TEXT NOT NULL DEFAULT 'ACTIVE',
+                        passcodeHash TEXT,
+                        direction TEXT NOT NULL DEFAULT 'SEND'
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             val appCtx = context.applicationContext
             val existing = INSTANCE
@@ -103,7 +173,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "linkup_database"
                 )
                     .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-                    .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+                    .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
                     .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance

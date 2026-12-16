@@ -151,6 +151,7 @@ fun ScanConvertScreen(
     onShowMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val unifiedShareHandler = com.example.ui.components.LocalUnifiedShareHandler.current
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val primaryColor = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val scope = rememberCoroutineScope()
@@ -461,9 +462,13 @@ fun ScanConvertScreen(
                             }
                         },
                         onShareRecent = { item ->
-                            when (val res = ShareHelper.shareFiles(context, listOf(item))) {
-                                is ShareActionResult.Launched -> onShowMessage(res.message)
-                                is ShareActionResult.Failure -> onShowMessage(res.error)
+                            if (unifiedShareHandler != null) {
+                                unifiedShareHandler(listOf(item))
+                            } else {
+                                when (val res = ShareHelper.shareFiles(context, listOf(item))) {
+                                    is ShareActionResult.Launched -> onShowMessage(res.message)
+                                    is ShareActionResult.Failure -> onShowMessage(res.error)
+                                }
                             }
                         }
                     )

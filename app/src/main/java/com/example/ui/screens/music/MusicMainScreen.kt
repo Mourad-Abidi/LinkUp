@@ -117,6 +117,7 @@ fun MusicMainScreen(
     onRefreshLibrary: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val unifiedShareHandler = com.example.ui.components.LocalUnifiedShareHandler.current
     var selectedSection by remember(initialSection) { mutableStateOf(initialSection) }
     var menuTrack by remember { mutableStateOf<MusicTrack?>(null) }
     var menuSourcePlaylist by remember { mutableStateOf<MusicPlaylist?>(null) }
@@ -477,9 +478,13 @@ fun MusicMainScreen(
             onToggleFavorite = { onToggleFavorite(trk) },
             onAddToPlaylist = { addToPlaylistTrack = trk },
             onShare = {
-                when (val res = ShareHelper.shareFiles(context, listOf(trk.toFileItem()))) {
-                    is ShareActionResult.Launched -> onShowMessage(res.message)
-                    is ShareActionResult.Failure -> onShowMessage(res.error)
+                if (unifiedShareHandler != null) {
+                    unifiedShareHandler(listOf(trk.toFileItem()))
+                } else {
+                    when (val res = ShareHelper.shareFiles(context, listOf(trk.toFileItem()))) {
+                        is ShareActionResult.Launched -> onShowMessage(res.message)
+                        is ShareActionResult.Failure -> onShowMessage(res.error)
+                    }
                 }
             },
             onShowInfo = { infoTrack = trk },

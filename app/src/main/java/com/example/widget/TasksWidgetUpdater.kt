@@ -229,6 +229,32 @@ object TasksWidgetUpdater {
         val locCtx = LocaleHelper.withPersistedLocale(appContext)
         val locale = LocaleHelper.toLocale(LocaleHelper.getPersistedLanguageTag(appContext))
         val views = RemoteViews(appContext.packageName, R.layout.widget_linkup_tasks)
+        val tokens = LinkUpWidgetTheme.resolve(appContext)
+
+        views.setImageViewBitmap(
+            R.id.tasks_widget_bg_image,
+            LinkUpWidgetTheme.getOrCreateGlassBitmap(
+                tokens = tokens,
+                variant = "tasks_root",
+                widthPx = 440,
+                heightPx = 560,
+                cornerRadiusPx = 30f
+            )
+        )
+        views.setTextColor(R.id.tasks_widget_title, tokens.textPrimary)
+        views.setTextColor(R.id.tasks_widget_date, tokens.textSecondary)
+        views.setTextColor(R.id.tasks_widget_selected_date_label, tokens.textPrimary)
+        views.setTextColor(R.id.tasks_widget_pending_badge, tokens.badgeTextColor)
+        views.setTextColor(R.id.tasks_widget_today_btn, tokens.accentColor)
+        views.setTextColor(R.id.tasks_widget_progress_percent, tokens.accentColor)
+        views.setTextColor(R.id.tasks_widget_progress_counts, tokens.textSecondary)
+        views.setTextColor(R.id.tasks_widget_empty_title, tokens.textPrimary)
+        views.setTextColor(R.id.tasks_widget_empty_subtitle, tokens.textSecondary)
+        views.setTextColor(R.id.tasks_widget_footer_hint, tokens.accentColor)
+        views.setInt(R.id.tasks_widget_divider, "setBackgroundColor", tokens.dividerColor)
+        views.setInt(R.id.tasks_widget_prev_date_btn, "setColorFilter", tokens.iconTintColor)
+        views.setInt(R.id.tasks_widget_next_date_btn, "setColorFilter", tokens.iconTintColor)
+        views.setInt(R.id.tasks_widget_refresh_button, "setColorFilter", tokens.iconTintColor)
 
         val sizeClass = TasksWidgetPrefs.classifySize(options)
         val selectedDate = TasksWidgetPrefs.getSelectedDate(appContext, appWidgetId)

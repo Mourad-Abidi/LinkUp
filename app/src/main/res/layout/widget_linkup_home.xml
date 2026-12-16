@@ -8,6 +8,14 @@
     android:contentDescription="@string/linkup_home_widget_tap_desc"
     android:focusable="true">
 
+    <!-- Centralized Dynamic Theme Surface -->
+    <ImageView
+        android:id="@+id/widget_home_theme_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY" />
+
     <!-- Subtle Bottom Glass Wave -->
     <ImageView
         android:layout_width="match_parent"
@@ -51,6 +59,7 @@
                 android:src="@drawable/ic_widget_linkup_logo" />
 
             <TextView
+                android:id="@+id/widget_home_title_badge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="7dp"

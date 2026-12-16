@@ -87,6 +87,8 @@ data class StorageDevice(
     }
 }
 
+fun formatSize(bytes: Long): String = StorageDevice.formatBytes(bytes)
+
 @Immutable
 data class StorageScanState(
     val isScanning: Boolean = false,

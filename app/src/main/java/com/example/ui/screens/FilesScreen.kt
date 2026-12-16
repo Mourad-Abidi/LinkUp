@@ -186,6 +186,8 @@ fun FilesScreen(
     externalSearchQuery: String = "",
     externalTypeFilter: UnifiedSearchTypeFilter = UnifiedSearchTypeFilter.ALL,
     onClearExternalSearch: () -> Unit = {},
+    highlightedFilePath: String? = null,
+    onClearHighlightedFile: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
@@ -449,39 +451,7 @@ fun FilesScreen(
                     }
                 }
 
-            if (scanState.isScanning) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = scanState.statusMessage,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = primaryAccent
-                        )
-                        Text(
-                            text = stringResource(R.string.home_files_folders_count, scanState.discoveredFilesCount, scanState.discoveredFoldersCount),
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    LinearProgressIndicator(
-                        progress = { scanState.progressFraction.coerceIn(0f, 1f) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp)),
-                        color = primaryAccent
-                    )
-                }
-            }
+            // Background indexing runs silently via FileManagerRepository & StorageScanWorker without cluttering the File header.
 
             // Multi-Select Action Bar (if active)
             if (isMultiSelectMode) {
@@ -634,6 +604,31 @@ fun FilesScreen(
                 ) {
                     mutableIntStateOf(chunkSize)
                 }
+                val normalizedHighlight = remember(highlightedFilePath) {
+                    highlightedFilePath?.trim()?.trimEnd('/')
+                }
+
+                LaunchedEffect(normalizedHighlight, filteredFiles) {
+                    if (!normalizedHighlight.isNullOrBlank() && filteredFiles.isNotEmpty()) {
+                        val targetIndex = filteredFiles.indexOfFirst {
+                            it.path.trim().trimEnd('/').equals(normalizedHighlight, ignoreCase = true)
+                        }
+                        if (targetIndex >= 0) {
+                            if (targetIndex >= visibleLimit) {
+                                visibleLimit = (targetIndex + 10).coerceAtMost(filteredFiles.size)
+                            }
+                            listState.animateScrollToItem(targetIndex)
+                        }
+                    }
+                }
+
+                LaunchedEffect(normalizedHighlight) {
+                    if (!normalizedHighlight.isNullOrBlank()) {
+                        kotlinx.coroutines.delay(4500L)
+                        onClearHighlightedFile()
+                    }
+                }
+
                 val visibleFiles by remember(filteredFiles, visibleLimit) {
                     derivedStateOf {
                         if (filteredFiles.size <= visibleLimit) filteredFiles
@@ -667,11 +662,15 @@ fun FilesScreen(
                         key = { it.id },
                         contentType = { if (it.isDirectory) "dir" else "file" }
                     ) { file ->
+                        val isTargetHighlighted = !normalizedHighlight.isNullOrBlank() &&
+                            file.path.trim().trimEnd('/').equals(normalizedHighlight, ignoreCase = true)
                         FileItemRow(
                             item = file,
                             isMultiSelectMode = isMultiSelectMode,
                             isSelected = selectedFiles.contains(file.id),
+                            isHighlighted = isTargetHighlighted,
                             onClick = {
+                                if (isTargetHighlighted) onClearHighlightedFile()
                                 if (isMultiSelectMode) onFileLongClick(file)
                                 else onFileClick(file)
                             },
@@ -689,6 +688,8 @@ fun FilesScreen(
                     onFolderClick = { folder -> onNavigateTo(folder.path) },
                     onNavigateUp = onNavigateUp,
                     onRefresh = onRescan,
+                    highlightedFilePath = highlightedFilePath,
+                    onClearHighlightedFile = onClearHighlightedFile,
                     modifier = Modifier.fillMaxSize()
                 )
             }

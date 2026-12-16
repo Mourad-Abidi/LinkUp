@@ -125,6 +125,9 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     private val noteDao = database.noteDao()
     val noteRepository = NoteRepository(noteDao)
     val taskRepository = com.example.data.local.TaskRepository.getInstance(application)
+    val recentFilesRepository = com.example.data.local.RecentFilesRepository.getInstance(application)
+    val notificationRepository = com.example.data.local.NotificationRepository.getInstance(application)
+    val remoteShareSessionDao = database.remoteShareSessionDao()
     val installedAppsRepository = com.example.data.local.InstalledAppsRepository.getInstance(application)
     val installedApps: StateFlow<List<com.example.data.model.InstalledAppInfo>> = installedAppsRepository.apps
     val isLoadingInstalledApps: StateFlow<Boolean> = installedAppsRepository.isLoading
@@ -297,6 +300,26 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    private val _highlightedFilePath = MutableStateFlow<String?>(null)
+    val highlightedFilePath: StateFlow<String?> = _highlightedFilePath.asStateFlow()
+
+    val recentFilesHistory: StateFlow<List<com.example.data.local.RecentFileEntity>> = combine(
+        recentFilesRepository.observeRecentFiles(),
+        appSettings,
+        _showHiddenFiles,
+        hiddenItems
+    ) { entities, settings, includeHidden, _ ->
+        if (settings.incognitoBrowsing || !settings.trackRecentFiles) {
+            emptyList()
+        } else {
+            entities.filter {
+                (includeHidden || !it.isHidden) &&
+                    !hiddenRepository.isPathHidden(it.path)
+            }
+        }
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     private val _recentFiles = MutableStateFlow<List<FileItem>>(emptyList())
     val recentFiles: StateFlow<List<FileItem>> = _recentFiles.asStateFlow()
 
@@ -452,15 +475,17 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     private val _isPlayingAudio = MutableStateFlow(false)
     val isPlayingAudio: StateFlow<Boolean> = _isPlayingAudio.asStateFlow()
 
-    // Notifications
-    private val _notifications = MutableStateFlow<List<NotificationItem>>(
-        listOf(
-            NotificationItem("1", "Security Audit Passed", "Private Vault encryption verified. No leaks detected.", "10m ago", false, "SECURITY"),
-            NotificationItem("2", "Storage Indexer Ready", "Real-time storage indexing is monitoring accessible folders.", "Just now", false, "STORAGE"),
-            NotificationItem("3", "Welcome to LinkUp", "Manage internal storage, SD cards, downloads and media.", "1d ago", true, "INFO")
-        )
-    )
+    // Persistent Notifications backed by Room
+    val notificationsHistory: StateFlow<List<com.example.data.local.AppNotificationEntity>> =
+        notificationRepository.observeAll()
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _notifications = MutableStateFlow<List<NotificationItem>>(emptyList())
     val notifications: StateFlow<List<NotificationItem>> = _notifications.asStateFlow()
+
+    val unreadNotificationsCountFlow: StateFlow<Int> =
+        notificationRepository.observeUnreadCount()
+            .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
     val unreadNotificationCount: Int get() = _notifications.value.count { !it.isRead }
 
@@ -601,31 +626,33 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
+        viewModelScope.launch {
+            notificationRepository.seedInitialNotificationsIfNeeded()
+            notificationsHistory.collect { entities ->
+                _notifications.value = entities.map { it.toNotificationItem() }
+            }
+        }
+
+        viewModelScope.launch {
+            recentFilesHistory.collect { entities ->
+                _recentFiles.value = entities.map { it.toFileItem() }
+            }
+        }
+
         @OptIn(FlowPreview::class)
         viewModelScope.launch {
             indexedFiles
                 .debounce(160L)
-                .map { items ->
+                .collect { items ->
                     val settings = appSettings.value
-                    val includeHidden = _showHiddenFiles.value
-                    if (settings.incognitoBrowsing || !settings.trackRecentFiles) {
-                        emptyList()
-                    } else {
-                        items.asSequence()
-                            .filter {
-                                !it.isDirectory &&
-                                    (includeHidden || !it.isHidden) &&
-                                    !hiddenRepository.isPathHidden(it.path)
-                            }
-                            .sortedByDescending { it.modifiedTime }
-                            .take(20)
-                            .toList()
+                    if (!settings.incognitoBrowsing && settings.trackRecentFiles && items.isNotEmpty()) {
+                        val validCandidates = items.filter {
+                            !it.isDirectory &&
+                                (_showHiddenFiles.value || !it.isHidden) &&
+                                !hiddenRepository.isPathHidden(it.path)
+                        }
+                        recentFilesRepository.seedFromIndexedFilesIfEmpty(validCandidates, maxCount = 20)
                     }
-                }
-                .flowOn(Dispatchers.Default)
-                .distinctUntilChanged()
-                .collect { recent ->
-                    _recentFiles.value = recent
                 }
         }
 
@@ -825,29 +852,37 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun recordRecentAccess(
+        fileItem: FileItem,
+        actionType: String = com.example.data.local.RecentFileEntity.ACTION_OPENED
+    ) {
+        if (fileItem.isDirectory || fileItem.path.isBlank()) return
+        val settings = appSettings.value
+        if (settings.incognitoBrowsing || !settings.trackRecentFiles) return
+        if (hiddenRepository.isPathHidden(fileItem.path)) return
+        viewModelScope.launch(Dispatchers.IO) {
+            recentFilesRepository.recordAccess(fileItem, actionType = actionType)
+        }
+    }
+
+    fun clearRecentHistory() {
+        viewModelScope.launch {
+            recentFilesRepository.clearAll()
+            _recentFiles.value = emptyList()
+            showSnackbar("Recent files history cleared")
+        }
+    }
+
     fun refreshRecentFiles() {
         val settings = appSettings.value
         if (settings.incognitoBrowsing || !settings.trackRecentFiles) {
             _recentFiles.value = emptyList()
             return
         }
-        val fromIndex = indexedFiles.value
-            .filter {
-                !it.isDirectory &&
-                    (_showHiddenFiles.value || !it.isHidden) &&
-                    !hiddenRepository.isPathHidden(it.path)
-            }
-            .sortedByDescending { it.modifiedTime }
-            .take(20)
-        if (fromIndex.isNotEmpty()) {
-            _recentFiles.value = fromIndex
-        } else {
-            viewModelScope.launch(Dispatchers.IO) {
-                val recent = repository.getRecentFiles(20)
-                    .filterNot { hiddenRepository.isPathHidden(it.path) }
-                val latest = appSettings.value
-                _recentFiles.value = if (latest.incognitoBrowsing || !latest.trackRecentFiles) emptyList() else recent
-            }
+        viewModelScope.launch(Dispatchers.IO) {
+            val entities = recentFilesRepository.getRecentFilesSnapshot()
+                .filter { (_showHiddenFiles.value || !it.isHidden) && !hiddenRepository.isPathHidden(it.path) }
+            _recentFiles.value = entities.map { it.toFileItem() }
         }
     }
 
@@ -925,19 +960,13 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
                 _storageDevices.value = result.devices
                 _scanState.value = result.scanState
                 val currentSettings = appSettings.value
-                _recentFiles.value = if (currentSettings.incognitoBrowsing || !currentSettings.trackRecentFiles) {
-                    emptyList()
-                } else {
-                    result.items
-                        .asSequence()
-                        .filter {
-                            !it.isDirectory &&
-                                (_showHiddenFiles.value || !it.isHidden) &&
-                                !hiddenRepository.isPathHidden(it.path)
-                        }
-                        .sortedByDescending { it.modifiedTime }
-                        .take(20)
-                        .toList()
+                if (!currentSettings.incognitoBrowsing && currentSettings.trackRecentFiles) {
+                    val candidates = result.items.filter {
+                        !it.isDirectory &&
+                            (_showHiddenFiles.value || !it.isHidden) &&
+                            !hiddenRepository.isPathHidden(it.path)
+                    }
+                    recentFilesRepository.seedFromIndexedFilesIfEmpty(candidates, maxCount = 20)
                 }
                 loadDirectory(_currentPath.value)
                 refreshZipFilesList()
@@ -1107,6 +1136,54 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private var loadDirectoryJob: Job? = null
+
+    fun openByPath(fileItem: FileItem) {
+        if (fileItem.path.isBlank()) return
+        if (fileItem.source == StorageSource.GOOGLE_DRIVE) {
+            _currentSource.value = StorageSource.GOOGLE_DRIVE
+            _selectedCategory.value = FileCategory.ALL
+            _highlightedFilePath.value = fileItem.path
+            _selectedTab.value = 1
+            val gd = cloudAccounts.value.firstOrNull {
+                it.provider == com.example.data.cloud.CloudProvider.GOOGLE_DRIVE
+            }
+            if (gd != null) {
+                cloudController.openAccountFolder(gd)
+            }
+            return
+        }
+
+        val normalizedTarget = StorageScannerEngine.normalizePathKey(fileItem.path)
+        val matchedDevice = _storageDevices.value
+            .filter { it.mountPath.isNotBlank() && it.source != StorageSource.ADD_STORAGE }
+            .sortedByDescending { it.mountPath.length }
+            .firstOrNull { dev ->
+                val devNorm = StorageScannerEngine.normalizePathKey(dev.mountPath)
+                normalizedTarget == devNorm || normalizedTarget.startsWith("$devNorm/")
+            }
+        val resolvedSource = matchedDevice?.source ?: when (fileItem.source) {
+            StorageSource.ADD_STORAGE -> StorageSource.LOCAL
+            else -> fileItem.source
+        }
+
+        val parentDir = fileItem.parentDirectory
+            .ifBlank { File(fileItem.path).parent.orEmpty() }
+            .ifBlank { matchedDevice?.mountPath ?: repository.getRootPath() }
+
+        if (fileItem.isHidden && !_showHiddenFiles.value) {
+            _showHiddenFiles.value = true
+        }
+        _currentSource.value = resolvedSource
+        _selectedCategory.value = FileCategory.ALL
+        _selectedFiles.value = emptySet()
+        _highlightedFilePath.value = fileItem.path
+        _selectedTab.value = 1
+        loadDirectory(parentDir)
+    }
+
+    fun clearHighlightedFilePath() {
+        _highlightedFilePath.value = null
+    }
 
     fun loadDirectory(path: String) {
         if (path.startsWith("/SD Card (Not") || path.startsWith("/USB OTG (Not")) return
@@ -1281,6 +1358,8 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
             val destFile = repository.renameFileReturningDest(item.path, newName.trim())
             if (destFile != null) {
                 favoriteRepository.onItemRenamedOrMoved(item.path, destFile)
+                val updatedItem = repository.mapToFileItem(destFile)
+                recentFilesRepository.onRenamedOrMoved(item.path, updatedItem)
                 galleryController.notifyFileMovedOrRenamed(item.path, destFile.absolutePath)
                 videoController.notifyFileRenamedOrMoved(item.path, destFile.absolutePath)
                 musicController.notifyFileRenamedOrMoved(item.path, destFile.absolutePath)
@@ -1340,6 +1419,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
                 when (val res = trashRepository.moveToTrash(item)) {
                     is TrashMoveResult.Moved -> {
                         movedCount++
+                        recentFilesRepository.onDeleted(item.path)
                         musicController.notifyFileDeleted(item.path)
                     }
                     is TrashMoveResult.AlreadyInTrash -> alreadyInTrashCount++
@@ -1434,6 +1514,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
                     val destFile = repository.moveFileReturningDest(item.path, destPath, item.contentUriString)
                     if (destFile != null) {
                         favoriteRepository.onItemRenamedOrMoved(item.path, destFile)
+                        recentFilesRepository.onRenamedOrMoved(item.path, repository.mapToFileItem(destFile))
                         galleryController.notifyFileMovedOrRenamed(item.path, destFile.absolutePath)
                         videoController.notifyFileRenamedOrMoved(item.path, destFile.absolutePath)
                         musicController.notifyFileRenamedOrMoved(item.path, destFile.absolutePath)
@@ -1530,6 +1611,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
             val destFile = repository.moveFileReturningDest(fileItem.path, targetDir.absolutePath, fileItem.contentUriString)
             if (destFile != null) {
                 favoriteRepository.onItemRenamedOrMoved(fileItem.path, destFile)
+                recentFilesRepository.onRenamedOrMoved(fileItem.path, repository.mapToFileItem(destFile))
                 galleryController.notifyFileMovedOrRenamed(fileItem.path, destFile.absolutePath)
                 videoController.notifyFileRenamedOrMoved(fileItem.path, destFile.absolutePath)
                 musicController.notifyFileRenamedOrMoved(fileItem.path, destFile.absolutePath)
@@ -1695,9 +1777,32 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
     fun openNotificationCenter() {
         _isNotificationCenterOpen.value = true
-        _notifications.value = _notifications.value.map { it.copy(isRead = true) }
     }
     fun closeNotificationCenter() { _isNotificationCenterOpen.value = false }
+
+    fun markNotificationRead(notificationId: String) {
+        viewModelScope.launch {
+            notificationRepository.markRead(notificationId)
+        }
+    }
+
+    fun markAllNotificationsRead() {
+        viewModelScope.launch {
+            notificationRepository.markAllRead()
+        }
+    }
+
+    fun deleteNotification(notificationId: String) {
+        viewModelScope.launch {
+            notificationRepository.deleteNotification(notificationId)
+        }
+    }
+
+    fun clearAllNotifications() {
+        viewModelScope.launch {
+            notificationRepository.clearAll()
+        }
+    }
 
     fun openProfile() { _isProfileOpen.value = true }
     fun closeProfile() { _isProfileOpen.value = false }
@@ -1709,12 +1814,18 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     fun closeVaultDialog() { _isVaultDialogOpen.value = false }
     fun setVaultUnlocked(unlocked: Boolean) { _isVaultUnlocked.value = unlocked }
 
-    fun openTextEditor(fileItem: FileItem?) { _activeTextEditorFile.value = fileItem }
+    fun openTextEditor(fileItem: FileItem?) {
+        _activeTextEditorFile.value = fileItem
+        if (fileItem != null) {
+            recordRecentAccess(fileItem, com.example.data.local.RecentFileEntity.ACTION_OPENED)
+        }
+    }
     fun closeTextEditor() { _activeTextEditorFile.value = null }
 
     fun openPdfViewer(fileItem: FileItem) {
         _activePdfFile.value = fileItem
         _activeReaderDocument.value = fileItem
+        recordRecentAccess(fileItem, com.example.data.local.RecentFileEntity.ACTION_OPENED)
     }
 
     fun closePdfViewer() {
@@ -1725,6 +1836,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     fun openDocumentReader(fileItem: FileItem) {
         _activeReaderDocument.value = fileItem
         _activePdfFile.value = fileItem
+        recordRecentAccess(fileItem, com.example.data.local.RecentFileEntity.ACTION_OPENED)
     }
 
     fun closeDocumentReader() {
@@ -1753,6 +1865,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         val updated = repository.mapToFileItem(destFile).copy(
             isFavorite = favoriteRepository.isFavorite(destFile.absolutePath)
         )
+        recentFilesRepository.onRenamedOrMoved(item.path, updated)
         if (_activeReaderDocument.value?.path == item.path) {
             _activeReaderDocument.value = updated
             _activePdfFile.value = updated
@@ -1793,6 +1906,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         val updated = repository.mapToFileItem(destFile).copy(
             isFavorite = favoriteRepository.isFavorite(destFile.absolutePath)
         )
+        recentFilesRepository.onRenamedOrMoved(item.path, updated)
         if (_activeReaderDocument.value?.path == item.path) {
             _activeReaderDocument.value = updated
             _activePdfFile.value = updated
@@ -2010,6 +2124,9 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
             val res = repository.updateTextFile(existingFile.path, content)
             if (res is com.example.data.processing.ToolResult.Success) {
                 LinkupStorageManager.notifyMediaScanner(getApplication(), File(existingFile.path))
+                if (!appSettings.value.incognitoBrowsing && appSettings.value.trackRecentFiles) {
+                    recentFilesRepository.recordLocalFile(File(existingFile.path), actionType = com.example.data.local.RecentFileEntity.ACTION_MODIFIED)
+                }
                 loadDirectory(_currentPath.value)
                 refreshRecentFiles()
             }
@@ -2031,6 +2148,9 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         return@withContext try {
             outFile.writeText(content)
             LinkupStorageManager.notifyFileCreated(getApplication(), outFile, repository)
+            if (!appSettings.value.incognitoBrowsing && appSettings.value.trackRecentFiles) {
+                recentFilesRepository.recordLocalFile(outFile, actionType = com.example.data.local.RecentFileEntity.ACTION_CREATED)
+            }
             loadDirectory(_currentPath.value)
             refreshRecentFiles()
             com.example.data.processing.ToolResult.Success(
@@ -2334,16 +2454,17 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
     suspend fun mergePdfsOp(
         files: List<FileItem>,
-        outputName: String
+        outputName: String,
+        outputDirectoryPath: String? = null
     ): com.example.data.processing.ToolResult<com.example.data.processing.PdfDocumentInfo> {
-        val editedDir = LinkupStorageManager.getSubfolder(
-            getApplication(),
-            LinkupFolderCategory.EDITED
-        )
+        val editedDir = resolvePdfOutputDir(outputDirectoryPath, LinkupFolderCategory.EDITED)
         val outFile = LinkupStorageManager.resolveUniqueFile(editedDir, outputName, "pdf")
         val res = pdfEngine.mergePdfs(files.map { File(it.path) }, outFile)
         if (res is com.example.data.processing.ToolResult.Success) {
             LinkupStorageManager.notifyFileCreated(getApplication(), outFile, repository)
+            if (!appSettings.value.incognitoBrowsing && appSettings.value.trackRecentFiles) {
+                recentFilesRepository.recordLocalFile(outFile, actionType = com.example.data.local.RecentFileEntity.ACTION_CREATED)
+            }
             loadDirectory(_currentPath.value)
             refreshRecentFiles()
         }
@@ -2353,18 +2474,19 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     suspend fun splitPdfOp(
         fileItem: FileItem,
         outputName: String,
-        pageRangeSpec: String?
+        pageRangeSpec: String?,
+        outputDirectoryPath: String? = null
     ): com.example.data.processing.ToolResult<List<File>> {
-        val editedDir = LinkupStorageManager.getSubfolder(
-            getApplication(),
-            LinkupFolderCategory.EDITED
-        )
+        val editedDir = resolvePdfOutputDir(outputDirectoryPath, LinkupFolderCategory.EDITED)
         val src = File(fileItem.path)
         val res = if (!pageRangeSpec.isNullOrBlank()) {
             val outFile = LinkupStorageManager.resolveUniqueFile(editedDir, outputName, "pdf")
             when (val extracted = pdfEngine.extractPages(src, pageRangeSpec, outFile)) {
                 is com.example.data.processing.ToolResult.Success -> {
                     LinkupStorageManager.notifyFileCreated(getApplication(), outFile, repository)
+                    if (!appSettings.value.incognitoBrowsing && appSettings.value.trackRecentFiles) {
+                        recentFilesRepository.recordLocalFile(outFile, actionType = com.example.data.local.RecentFileEntity.ACTION_CREATED)
+                    }
                     com.example.data.processing.ToolResult.Success(listOf(outFile), extracted.message, outFile)
                 }
                 is com.example.data.processing.ToolResult.Error -> extracted
@@ -2372,7 +2494,12 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         } else {
             pdfEngine.splitIntoIndividualPages(src, editedDir, outputName).also { splitRes ->
                 if (splitRes is com.example.data.processing.ToolResult.Success) {
-                    splitRes.data.forEach { LinkupStorageManager.notifyFileCreated(getApplication(), it, repository) }
+                    splitRes.data.forEach { created ->
+                        LinkupStorageManager.notifyFileCreated(getApplication(), created, repository)
+                        if (!appSettings.value.incognitoBrowsing && appSettings.value.trackRecentFiles) {
+                            recentFilesRepository.recordLocalFile(created, actionType = com.example.data.local.RecentFileEntity.ACTION_CREATED)
+                        }
+                    }
                 }
             }
         }
@@ -2387,16 +2514,17 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         fileItem: FileItem,
         degrees: Int,
         pageRangeSpec: String?,
-        outputName: String
+        outputName: String,
+        outputDirectoryPath: String? = null
     ): com.example.data.processing.ToolResult<com.example.data.processing.PdfDocumentInfo> {
-        val editedDir = LinkupStorageManager.getSubfolder(
-            getApplication(),
-            LinkupFolderCategory.EDITED
-        )
+        val editedDir = resolvePdfOutputDir(outputDirectoryPath, LinkupFolderCategory.EDITED)
         val outFile = LinkupStorageManager.resolveUniqueFile(editedDir, outputName, "pdf")
         val res = pdfEngine.rotatePdf(File(fileItem.path), degrees, pageRangeSpec, outFile)
         if (res is com.example.data.processing.ToolResult.Success) {
             LinkupStorageManager.notifyFileCreated(getApplication(), outFile, repository)
+            if (!appSettings.value.incognitoBrowsing && appSettings.value.trackRecentFiles) {
+                recentFilesRepository.recordLocalFile(outFile, actionType = com.example.data.local.RecentFileEntity.ACTION_MODIFIED)
+            }
             loadDirectory(_currentPath.value)
             refreshRecentFiles()
         }
@@ -2407,15 +2535,19 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         fileItem: FileItem,
         jpegQuality: Float = 0.55f,
         maxImageDim: Int = 1280,
-        outputName: String? = null
+        outputName: String? = null,
+        outputDirectoryPath: String? = null
     ): com.example.data.processing.ToolResult<com.example.data.processing.PdfCompressionSummary> {
         val src = File(fileItem.path)
-        val outDir = LinkupStorageManager.getSubfolder(getApplication(), LinkupFolderCategory.COMPRESSED)
+        val outDir = resolvePdfOutputDir(outputDirectoryPath, LinkupFolderCategory.COMPRESSED)
         val targetName = outputName?.takeIf { it.isNotBlank() } ?: "${src.nameWithoutExtension}_compressed.pdf"
         val outFile = LinkupStorageManager.resolveUniqueFile(outDir, targetName, "pdf")
         val res = pdfEngine.compressPdf(src, outFile, jpegQuality, maxImageDim)
         if (res is com.example.data.processing.ToolResult.Success) {
             LinkupStorageManager.notifyFileCreated(getApplication(), outFile, repository)
+            if (!appSettings.value.incognitoBrowsing && appSettings.value.trackRecentFiles) {
+                recentFilesRepository.recordLocalFile(outFile, actionType = com.example.data.local.RecentFileEntity.ACTION_CREATED)
+            }
             loadDirectory(_currentPath.value)
             refreshRecentFiles()
         }
@@ -2434,6 +2566,9 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         val res = pdfEngine.imagesToPdf(images.map { File(it.path) }, outFile)
         if (res is com.example.data.processing.ToolResult.Success) {
             LinkupStorageManager.notifyFileCreated(getApplication(), outFile, repository)
+            if (!appSettings.value.incognitoBrowsing && appSettings.value.trackRecentFiles) {
+                recentFilesRepository.recordLocalFile(outFile, actionType = com.example.data.local.RecentFileEntity.ACTION_CREATED)
+            }
             loadDirectory(_currentPath.value)
             refreshRecentFiles()
         }
@@ -2453,6 +2588,9 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         val res = pdfEngine.textToPdf(title, bodyText, outFile)
         if (res is com.example.data.processing.ToolResult.Success) {
             LinkupStorageManager.notifyFileCreated(getApplication(), outFile, repository)
+            if (!appSettings.value.incognitoBrowsing && appSettings.value.trackRecentFiles) {
+                recentFilesRepository.recordLocalFile(outFile, actionType = com.example.data.local.RecentFileEntity.ACTION_CREATED)
+            }
             loadDirectory(_currentPath.value)
             refreshRecentFiles()
         }
@@ -2462,20 +2600,32 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     suspend fun watermarkPdfOp(
         fileItem: FileItem,
         watermarkText: String,
-        outputName: String
+        outputName: String,
+        outputDirectoryPath: String? = null
     ): com.example.data.processing.ToolResult<com.example.data.processing.PdfDocumentInfo> {
-        val editedDir = LinkupStorageManager.getSubfolder(
-            getApplication(),
-            LinkupFolderCategory.EDITED
-        )
+        val editedDir = resolvePdfOutputDir(outputDirectoryPath, LinkupFolderCategory.EDITED)
         val outFile = LinkupStorageManager.resolveUniqueFile(editedDir, outputName, "pdf")
         val res = pdfEngine.addWatermark(File(fileItem.path), watermarkText, outFile)
         if (res is com.example.data.processing.ToolResult.Success) {
             LinkupStorageManager.notifyFileCreated(getApplication(), outFile, repository)
+            if (!appSettings.value.incognitoBrowsing && appSettings.value.trackRecentFiles) {
+                recentFilesRepository.recordLocalFile(outFile, actionType = com.example.data.local.RecentFileEntity.ACTION_MODIFIED)
+            }
             loadDirectory(_currentPath.value)
             refreshRecentFiles()
         }
         return res
+    }
+
+    private fun resolvePdfOutputDir(customPath: String?, fallback: LinkupFolderCategory): File {
+        val clean = customPath?.trim().orEmpty()
+        if (clean.isNotEmpty()) {
+            val dir = File(clean)
+            if ((dir.exists() && dir.isDirectory && dir.canWrite()) || dir.mkdirs()) {
+                return dir
+            }
+        }
+        return LinkupStorageManager.getSubfolder(getApplication(), fallback)
     }
 
     suspend fun processImageOp(
@@ -2610,6 +2760,9 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
             if (res is ToolResult.Success) {
                 val createdFile = res.outputFile ?: res.data.archiveFile
                 repository.registerOutputFile(createdFile)
+                if (!appSettings.value.incognitoBrowsing && appSettings.value.trackRecentFiles) {
+                    recentFilesRepository.recordLocalFile(createdFile, actionType = com.example.data.local.RecentFileEntity.ACTION_CREATED)
+                }
                 clearSelection()
                 loadDirectory(_currentPath.value)
                 refreshDownloadsDirectory()
@@ -2649,7 +2802,12 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
                 onProgress = { progress -> _archiveProgress.value = progress }
             )
             if (res is ToolResult.Success) {
-                res.data.extractedFiles.forEach { repository.registerOutputFile(it) }
+                res.data.extractedFiles.forEach {
+                    repository.registerOutputFile(it)
+                    if (!appSettings.value.incognitoBrowsing && appSettings.value.trackRecentFiles && it.isFile) {
+                        recentFilesRepository.recordLocalFile(it, actionType = com.example.data.local.RecentFileEntity.ACTION_EXTRACTED)
+                    }
+                }
                 if (createSubfolder && resolvedDest.exists()) {
                     repository.registerOutputFile(resolvedDest)
                 }
@@ -2673,6 +2831,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         val dest = repository.renameFileReturningDest(item.path, normalized)
         if (dest != null) {
             favoriteRepository.onItemRenamedOrMoved(item.path, dest)
+            recentFilesRepository.onRenamedOrMoved(item.path, repository.mapToFileItem(dest))
             loadDirectory(_currentPath.value)
             refreshDownloadsDirectory()
             refreshRecentFiles()
@@ -2687,6 +2846,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     suspend fun deleteZipFilePermanently(item: FileItem): Boolean {
         val ok = repository.deleteFile(item.path, item.contentUriString)
         if (ok) {
+            recentFilesRepository.onDeleted(item.path)
             loadDirectory(_currentPath.value)
             refreshDownloadsDirectory()
             refreshRecentFiles()
@@ -3714,15 +3874,39 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun setNotifyTasks(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setNotifyTasks(enabled)
+        }
+    }
+
     fun setNotifyFileTransfers(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setNotifyFileTransfers(enabled)
         }
     }
 
+    fun setNotifyRemoteShare(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setNotifyRemoteShare(enabled)
+        }
+    }
+
     fun setNotifyLowStorage(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setNotifyLowStorage(enabled)
+        }
+    }
+
+    fun setNotifySubscription(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setNotifySubscription(enabled)
+        }
+    }
+
+    fun setNotifyAppUpdates(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setNotifyAppUpdates(enabled)
         }
     }
 
@@ -3750,17 +3934,41 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun postAppNotification(category: String, title: String, message: String, forceForTest: Boolean = false) {
+    fun setNotificationSoundId(soundId: String) {
+        viewModelScope.launch {
+            settingsRepository.setNotificationSoundId(soundId)
+        }
+    }
+
+    fun postAppNotification(
+        category: String,
+        title: String,
+        message: String,
+        targetRoute: String? = null,
+        targetArg: String? = null,
+        isImportant: Boolean = false,
+        forceForTest: Boolean = false
+    ) {
+        val cat = com.example.data.local.NotificationCategory.fromRaw(category)
         val item = NotificationHelper.dispatchNotification(
             context = getApplication(),
             settings = appSettings.value,
-            category = category,
+            category = cat.name,
             title = title,
             message = message,
             forceForTest = forceForTest
         )
         if (item != null) {
-            _notifications.value = (listOf(item) + _notifications.value).take(30)
+            viewModelScope.launch {
+                notificationRepository.recordNotification(
+                    category = cat,
+                    title = title,
+                    message = message,
+                    targetRoute = targetRoute ?: com.example.data.local.AppNotificationEntity.defaultTargetRouteFor(cat),
+                    targetArg = targetArg,
+                    isImportant = isImportant
+                )
+            }
         }
     }
 
@@ -3777,7 +3985,14 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
             forceForTest = true
         )
         if (item != null) {
-            _notifications.value = (listOf(item) + _notifications.value).take(30)
+            viewModelScope.launch {
+                notificationRepository.recordNotification(
+                    category = com.example.data.local.NotificationCategory.GENERAL,
+                    title = title,
+                    message = body,
+                    targetRoute = "notification_center"
+                )
+            }
         }
         showSnackbar("$title: $body")
     }

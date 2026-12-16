@@ -132,7 +132,9 @@ data class RemoteTransferInvitation(
     val downloadCount: Int = 0,
     val status: String = "ACTIVE", // ACTIVE, ACCEPTED, REJECTED, EXPIRED, REVOKED
     val isE2eEncrypted: Boolean = true,
-    val shareUrl: String = "https://linkup.app/share/$invitationId"
+    val shareUrl: String = "https://linkup.app/share/$invitationId",
+    val accessCode: String = "",
+    val hasPasscode: Boolean = false
 ) {
     val isExpired: Boolean get() = System.currentTimeMillis() > expiresAt
 }

@@ -92,6 +92,22 @@ object LinkUpHomeWidgetUpdater {
     ): RemoteViews {
         val appContext = context.applicationContext
         val views = RemoteViews(appContext.packageName, R.layout.widget_linkup_home)
+        val tokens = LinkUpWidgetTheme.resolve(appContext)
+
+        views.setImageViewBitmap(
+            R.id.widget_home_theme_bg,
+            LinkUpWidgetTheme.getOrCreateGlassBitmap(
+                tokens = tokens,
+                variant = "home_root",
+                widthPx = 440,
+                heightPx = 300,
+                cornerRadiusPx = 32f
+            )
+        )
+        views.setTextColor(R.id.widget_home_title_badge, tokens.textPrimary)
+        views.setInt(R.id.widget_header_clock_icon, "setColorFilter", tokens.accentColor)
+        views.setInt(R.id.widget_calendar_icon, "setColorFilter", tokens.accentColor)
+        views.setTextColor(R.id.widget_ampm_badge, tokens.badgeTextColor)
 
         getOrDecodeRoundedBrandLogo(appContext)?.let { logoBitmap ->
             views.setImageViewBitmap(R.id.widget_brand_logo, logoBitmap)
@@ -104,7 +120,7 @@ object LinkUpHomeWidgetUpdater {
         views.setInt(R.id.widget_flipper_s1, "setDisplayedChild", snapshot.digits.s1)
         views.setInt(R.id.widget_flipper_s2, "setDisplayedChild", snapshot.digits.s2)
 
-        val colonColor = if (snapshot.isEvenSecond) COLON_BRIGHT_COLOR else COLON_SOFT_COLOR
+        val colonColor = if (snapshot.isEvenSecond) tokens.accentSoftColor else tokens.accentMutedColor
         views.setTextColor(R.id.widget_colon_1, colonColor)
         views.setTextColor(R.id.widget_colon_2, colonColor)
 
@@ -116,10 +132,13 @@ object LinkUpHomeWidgetUpdater {
         }
 
         views.setTextViewText(R.id.widget_date_text, snapshot.formattedDate)
+        views.setTextColor(R.id.widget_date_text, tokens.textPrimary)
 
         val formattedQuote = LinkUpWisdomCatalog.formatHighlightedQuote(wisdom.quoteEntry)
         views.setTextViewText(R.id.widget_wisdom_text_0, formattedQuote)
         views.setTextViewText(R.id.widget_wisdom_text_1, formattedQuote)
+        views.setTextColor(R.id.widget_wisdom_text_0, tokens.textPrimary)
+        views.setTextColor(R.id.widget_wisdom_text_1, tokens.textPrimary)
         views.setInt(R.id.widget_wisdom_flipper, "setDisplayedChild", wisdom.activeFlipperSlot)
 
         attachHomeClickPendingIntent(appContext, views)
@@ -140,7 +159,8 @@ object LinkUpHomeWidgetUpdater {
             views.setInt(flipperIdForSlot(slot), "setDisplayedChild", snapshot.digits.digitFor(slot))
         }
 
-        val colonColor = if (snapshot.isEvenSecond) COLON_BRIGHT_COLOR else COLON_SOFT_COLOR
+        val tokens = LinkUpWidgetTheme.resolve(appContext)
+        val colonColor = if (snapshot.isEvenSecond) tokens.accentSoftColor else tokens.accentMutedColor
         views.setTextColor(R.id.widget_colon_1, colonColor)
         views.setTextColor(R.id.widget_colon_2, colonColor)
 

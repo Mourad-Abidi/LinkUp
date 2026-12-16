@@ -87,7 +87,8 @@ fun FileItemRow(
     onLongClick: () -> Unit,
     onFavoriteToggle: () -> Unit,
     onMoreClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isHighlighted: Boolean = false
 ) {
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val appPrefs = LocalAppPreferences.current
@@ -97,20 +98,32 @@ fun FileItemRow(
     val dateStr = AppFormatting.formatDateOnly(item.modifiedTime, appPrefs.dateFormatPattern, appPrefs.languageTag)
 
     Surface(
-        color = if (isSelected) primaryAccent.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+        color = when {
+            isHighlighted -> primaryAccent.copy(alpha = if (isDark) 0.24f else 0.18f)
+            isSelected -> primaryAccent.copy(alpha = 0.12f)
+            else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+        },
         shape = RoundedCornerShape(12.dp),
         modifier = modifier
             .fillMaxWidth()
             .border(
-                width = if (isSelected) 1.dp else 0.5.dp,
-                color = if (isSelected) primaryAccent else MaterialTheme.colorScheme.outline.copy(alpha = 0.15f),
+                width = when {
+                    isHighlighted -> 2.dp
+                    isSelected -> 1.dp
+                    else -> 0.5.dp
+                },
+                color = when {
+                    isHighlighted -> primaryAccent
+                    isSelected -> primaryAccent
+                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
+                },
                 shape = RoundedCornerShape(12.dp)
             )
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .testTag("file_item_${item.name}")
+            .testTag(if (isHighlighted) "highlighted_file_item_${item.name}" else "file_item_${item.name}")
     ) {
         Row(
             modifier = Modifier
@@ -221,7 +234,8 @@ fun FileItemGrid(
     onClick: () -> Unit,
     onFavoriteToggle: () -> Unit,
     onMoreClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isHighlighted: Boolean = false
 ) {
     val appPrefs = LocalAppPreferences.current
     val primaryAccent = appPrefs.accentColor
@@ -229,17 +243,29 @@ fun FileItemGrid(
     val displayName = AppFormatting.formatDisplayFileName(item, appPrefs.showFileExtensions)
 
     Surface(
-        color = if (isSelected) primaryAccent.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+        color = when {
+            isHighlighted -> primaryAccent.copy(alpha = 0.22f)
+            isSelected -> primaryAccent.copy(alpha = 0.15f)
+            else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+        },
         shape = RoundedCornerShape(14.dp),
         modifier = modifier
             .fillMaxWidth()
             .border(
-                width = if (isSelected) 1.dp else 0.5.dp,
-                color = if (isSelected) primaryAccent else MaterialTheme.colorScheme.outline.copy(alpha = 0.18f),
+                width = when {
+                    isHighlighted -> 2.dp
+                    isSelected -> 1.dp
+                    else -> 0.5.dp
+                },
+                color = when {
+                    isHighlighted -> primaryAccent
+                    isSelected -> primaryAccent
+                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
+                },
                 shape = RoundedCornerShape(14.dp)
             )
             .clickable(onClick = onClick)
-            .testTag("file_grid_${item.name}")
+            .testTag(if (isHighlighted) "highlighted_file_grid_${item.name}" else "file_grid_${item.name}")
     ) {
         Column(
             modifier = Modifier

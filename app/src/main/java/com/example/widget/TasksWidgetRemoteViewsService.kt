@@ -81,10 +81,22 @@ class TasksWidgetRemoteViewsFactory(
         val isOverdue = TaskDateTimeHelper.isOverdue(task, nowMillis)
 
         val rv = RemoteViews(appCtx.packageName, R.layout.widget_linkup_tasks_item)
-        val primaryColor = ContextCompat.getColor(appCtx, R.color.tasks_widget_text_primary)
-        val completedColor = ContextCompat.getColor(appCtx, R.color.tasks_widget_text_completed)
-        val secondaryColor = ContextCompat.getColor(appCtx, R.color.tasks_widget_text_secondary)
-        val overdueColor = android.graphics.Color.parseColor("#EF4444")
+        val tokens = LinkUpWidgetTheme.resolve(appCtx)
+        rv.setImageViewBitmap(
+            R.id.tasks_widget_item_bg,
+            LinkUpWidgetTheme.getOrCreateGlassBitmap(
+                tokens = tokens,
+                variant = "task_row",
+                widthPx = 420,
+                heightPx = 68,
+                cornerRadiusPx = 16f,
+                useSurfaceColors = true
+            )
+        )
+        val primaryColor = tokens.textPrimary
+        val completedColor = tokens.textCompleted
+        val secondaryColor = tokens.textSecondary
+        val overdueColor = tokens.statusAlertColor
 
         rv.setTextViewText(R.id.tasks_widget_item_title, task.title)
         rv.setTextColor(

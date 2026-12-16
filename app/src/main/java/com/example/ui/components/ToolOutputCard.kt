@@ -53,6 +53,7 @@ fun ToolOutputBanner(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val unifiedShareHandler = LocalUnifiedShareHandler.current
     if (!errorMessage.isNullOrBlank()) {
         Row(
             modifier = modifier
@@ -135,9 +136,13 @@ fun ToolOutputBanner(
 
                         OutlinedButton(
                             onClick = {
-                                when (val res = ShareHelper.shareRawFiles(context, listOf(outputFile))) {
-                                    is ShareActionResult.Launched -> onShowMessage(res.message)
-                                    is ShareActionResult.Failure -> onShowMessage(res.error)
+                                if (unifiedShareHandler != null) {
+                                    unifiedShareHandler(listOf(toShareFileItem(outputFile)))
+                                } else {
+                                    when (val res = ShareHelper.shareRawFiles(context, listOf(outputFile))) {
+                                        is ShareActionResult.Launched -> onShowMessage(res.message)
+                                        is ShareActionResult.Failure -> onShowMessage(res.error)
+                                    }
                                 }
                             },
                             modifier = Modifier.weight(1f),

@@ -145,6 +145,7 @@ fun SharedVideoPlayerScreen(
 ) {
     val currentVideo = playbackState.currentVideo
     val context = LocalContext.current
+    val unifiedShareHandler = com.example.ui.components.LocalUnifiedShareHandler.current
     val view = LocalView.current
     val activity = remember(context) { context.findActivity() }
 
@@ -459,7 +460,11 @@ fun SharedVideoPlayerScreen(
                             mimeType = "text/plain",
                             parentDirectory = reportFile.parent.orEmpty()
                         )
-                        ShareHelper.shareFiles(context, listOf(reportItem))
+                        if (unifiedShareHandler != null) {
+                            unifiedShareHandler(listOf(reportItem))
+                        } else {
+                            ShareHelper.shareFiles(context, listOf(reportItem))
+                        }
                     }
                 } else {
                     Toast.makeText(context, "Feedback saved", Toast.LENGTH_SHORT).show()

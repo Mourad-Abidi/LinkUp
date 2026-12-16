@@ -1,0 +1,291 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.WifiTethering
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.model.FileItem
+import com.example.data.model.formatSize
+import com.example.ui.theme.DarkPrimaryBackground
+import com.example.util.LocalAppPreferences
+
+/**
+ * CompositionLocal handler so any screen's Share action routes through
+ * the single unified LinkUp Share vs Remote Share picker dialog.
+ */
+val LocalUnifiedShareHandler = staticCompositionLocalOf<((List<FileItem>) -> Unit)?> { null }
+
+@Composable
+fun UnifiedSharePickerDialog(
+    files: List<FileItem>,
+    onDismiss: () -> Unit,
+    onSelectLinkUpShare: (List<FileItem>) -> Unit,
+    onSelectRemoteShare: (List<FileItem>) -> Unit
+) {
+    if (files.isEmpty()) return
+
+    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val accent = LocalAppPreferences.current.accentColor
+    val totalBytes = files.sumOf { it.sizeBytes.coerceAtLeast(0L) }
+    val summaryNames = files.take(2).joinToString(", ") { it.name } +
+        if (files.size > 2) " +${files.size - 2}" else ""
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = if (isDark) Color(0xFF0E1D33) else MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(22.dp),
+        title = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("unified_share_dialog"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(accent.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = stringResource(R.string.unified_share_title),
+                            tint = accent,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = stringResource(R.string.unified_share_title),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.unified_share_summary_fmt,
+                                files.size,
+                                formatSize(totalBytes)
+                            ),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("unified_share_close_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.action_cancel),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (summaryNames.isNotBlank()) {
+                    Text(
+                        text = summaryNames,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.unified_share_choose_method),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                // Option 1: LinkUp Share (Nearby / Wi-Fi / LAN)
+                UnifiedShareOptionCard(
+                    title = stringResource(R.string.unified_share_linkup_title),
+                    subtitle = stringResource(R.string.unified_share_linkup_desc),
+                    icon = Icons.Default.WifiTethering,
+                    iconColor = Color(0xFF2563EB),
+                    isDark = isDark,
+                    testTag = "unified_share_linkup_option",
+                    onClick = {
+                        onDismiss()
+                        onSelectLinkUpShare(files)
+                    }
+                )
+
+                // Option 2: Remote Share (Encrypted Cloud / Online Link)
+                UnifiedShareOptionCard(
+                    title = stringResource(R.string.unified_share_remote_title),
+                    subtitle = stringResource(R.string.unified_share_remote_desc),
+                    icon = Icons.Default.Public,
+                    iconColor = Color(0xFF7C3AED),
+                    isDark = isDark,
+                    testTag = "unified_share_remote_option",
+                    onClick = {
+                        onDismiss()
+                        onSelectRemoteShare(files)
+                    }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("unified_share_cancel_btn")
+            ) {
+                Text(
+                    text = stringResource(R.string.action_cancel),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun UnifiedShareOptionCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    iconColor: Color,
+    isDark: Boolean,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (isDark) Color(0xFF152845) else iconColor.copy(alpha = 0.08f),
+        border = BorderStroke(1.dp, iconColor.copy(alpha = if (isDark) 0.45f else 0.30f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconColor.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = iconColor,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = iconColor,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+fun toShareFileItem(file: java.io.File): FileItem {
+    val ext = file.extension.lowercase()
+    val category = when (ext) {
+        "jpg", "jpeg", "png", "webp", "bmp", "gif", "heic" -> com.example.data.model.FileCategory.IMAGES
+        "mp4", "mkv", "mov", "3gp", "webm", "avi" -> com.example.data.model.FileCategory.VIDEOS
+        "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus" -> com.example.data.model.FileCategory.AUDIO
+        "pdf" -> com.example.data.model.FileCategory.PDF
+        "apk" -> com.example.data.model.FileCategory.APK
+        "zip", "rar", "7z", "tar", "gz" -> com.example.data.model.FileCategory.ARCHIVES
+        "doc", "docx", "txt", "md", "csv", "json", "xml", "html", "htm", "ppt", "pptx", "xls", "xlsx" ->
+            com.example.data.model.FileCategory.DOCUMENTS
+        else -> com.example.data.model.FileCategory.OTHER
+    }
+    val mime = android.webkit.MimeTypeMap.getSingleton()
+        .getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+    return FileItem(
+        id = file.absolutePath,
+        name = file.name,
+        path = file.absolutePath,
+        sizeBytes = file.length(),
+        modifiedTime = file.lastModified(),
+        isDirectory = file.isDirectory,
+        extension = ext,
+        category = category,
+        mimeType = mime,
+        parentDirectory = file.parent.orEmpty()
+    )
+}
+

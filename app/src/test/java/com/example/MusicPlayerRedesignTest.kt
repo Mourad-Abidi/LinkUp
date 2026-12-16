@@ -612,7 +612,7 @@ class MusicPlayerRedesignTest {
         assertTrue(miniBounds.right <= searchBounds.left)
         composeRule.onNodeWithTag("topbar_premium_button").assertIsDisplayed()
         composeRule.onNodeWithTag("topbar_theme_toggle_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("topbar_profile_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("topbar_notifications_button").assertIsDisplayed()
 
         // 3. Play/Pause toggles controller playback state immediately while staying visible
         assertTrue(controller.state.value.isPlaying)
@@ -699,7 +699,7 @@ class MusicPlayerRedesignTest {
         composeRule.onNodeWithTag("topbar_search_button").assertIsDisplayed()
         composeRule.onNodeWithTag("topbar_premium_button").assertIsDisplayed()
         composeRule.onNodeWithTag("topbar_theme_toggle_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("topbar_profile_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("topbar_notifications_button").assertIsDisplayed()
     }
 
     @Test

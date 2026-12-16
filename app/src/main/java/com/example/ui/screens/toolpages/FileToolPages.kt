@@ -120,6 +120,7 @@ fun PdfReaderPage(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val unifiedShareHandler = com.example.ui.components.LocalUnifiedShareHandler.current
     val realPdfs = remember(allPdfs) {
         allPdfs.filter { !it.isDirectory && it.extension.equals("pdf", ignoreCase = true) }
     }
@@ -197,9 +198,13 @@ fun PdfReaderPage(
         actions = {
             currentPdf?.let { pdf ->
                 IconButton(onClick = {
-                    when (val res = ShareHelper.shareFiles(context, listOf(pdf))) {
-                        is ShareActionResult.Launched -> onShowMessage(res.message)
-                        is ShareActionResult.Failure -> onShowMessage(res.error)
+                    if (unifiedShareHandler != null) {
+                        unifiedShareHandler(listOf(pdf))
+                    } else {
+                        when (val res = ShareHelper.shareFiles(context, listOf(pdf))) {
+                            is ShareActionResult.Launched -> onShowMessage(res.message)
+                            is ShareActionResult.Failure -> onShowMessage(res.error)
+                        }
                     }
                 }) {
                     Icon(Icons.Default.Share, contentDescription = stringResource(R.string.pdf_share_desc), tint = primaryAccent)
@@ -402,24 +407,63 @@ fun PdfToolsPage(
     onCompress: suspend (FileItem) -> ToolResult<PdfCompressionSummary>,
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initialBrowsePath: String = "",
+    quickFolders: List<Pair<String, File>> = emptyList(),
+    listDirectoryItems: (suspend (String) -> List<FileItem>)? = null,
+    listSubdirectories: suspend (String) -> List<File> = { path ->
+        File(path).listFiles()?.filter { it.isDirectory }?.sortedBy { it.name.lowercase() } ?: emptyList()
+    },
+    onCreateFolder: suspend (String, String) -> Boolean = { parent, name ->
+        File(parent, name).mkdirs()
+    },
+    onMergeToDir: (suspend (List<FileItem>, String, String?) -> ToolResult<PdfDocumentInfo>)? = null,
+    onSplitToDir: (suspend (FileItem, String, String?, String?) -> ToolResult<List<File>>)? = null,
+    onCompressToDir: (suspend (FileItem, String?) -> ToolResult<PdfCompressionSummary>)? = null
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
+
     val realPdfs = remember(allPdfs) {
-        allPdfs.filter { !it.isDirectory && it.extension.equals("pdf", ignoreCase = true) }
+        allPdfs.filter { !it.isDirectory && (it.extension.equals("pdf", ignoreCase = true) || it.name.endsWith(".pdf", true)) }
     }
     var activeTab by remember { mutableIntStateOf(0) }
-    var selectedPdfPaths by remember { mutableStateOf(setOf<String>()) }
+    var selectedPdfs by remember { mutableStateOf<List<FileItem>>(emptyList()) }
     var outputName by remember { mutableStateOf("Merged_${System.currentTimeMillis() % 10000}.pdf") }
     var splitRange by remember { mutableStateOf("") }
+    var destinationDir by remember(quickFolders) {
+        mutableStateOf(
+            quickFolders.firstOrNull { it.first == "Linkup/Edited" || it.first == "Linkup/Documents" }?.second
+                ?: LinkupStorageManager.getSubfolder(context, LinkupFolderCategory.EDITED)
+        )
+    }
+    var showDestPicker by remember { mutableStateOf(false) }
     var isProcessing by remember { mutableStateOf(false) }
     var successMsg by remember { mutableStateOf<String?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var outputFile by remember { mutableStateOf<File?>(null) }
 
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
-    val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
+    val canRunOperation = when (activeTab) {
+        0 -> selectedPdfs.size >= 2
+        else -> selectedPdfs.size == 1
+    }
+
+    if (showDestPicker) {
+        com.example.ui.components.FolderPickerDialog(
+            title = stringResource(R.string.pdf_choose_output_folder_title),
+            initialDir = destinationDir,
+            quickFolders = quickFolders,
+            listSubdirectories = listSubdirectories,
+            onCreateFolder = onCreateFolder,
+            onConfirm = { picked ->
+                destinationDir = picked
+                showDestPicker = false
+            },
+            onDismiss = { showDestPicker = false }
+        )
+    }
 
     ToolPageLayout(
         title = stringResource(R.string.pdf_tools_title),
@@ -429,16 +473,34 @@ fun PdfToolsPage(
         onBack = onBack,
         modifier = modifier
     ) {
-        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             TabRow(
                 selectedTabIndex = activeTab,
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = primaryAccent
             ) {
-                Tab(selected = activeTab == 0, onClick = { activeTab = 0 }, text = { Text(stringResource(R.string.pdf_tab_merge)) })
-                Tab(selected = activeTab == 1, onClick = { activeTab = 1 }, text = { Text(stringResource(R.string.pdf_tab_split)) })
-                Tab(selected = activeTab == 2, onClick = { activeTab = 2 }, text = { Text(stringResource(R.string.pdf_tab_compress)) })
+                Tab(selected = activeTab == 0, onClick = { activeTab = 0; errorMsg = null }, text = { Text(stringResource(R.string.pdf_tab_merge)) })
+                Tab(selected = activeTab == 1, onClick = { activeTab = 1; errorMsg = null }, text = { Text(stringResource(R.string.pdf_tab_split)) })
+                Tab(selected = activeTab == 2, onClick = { activeTab = 2; errorMsg = null }, text = { Text(stringResource(R.string.pdf_tab_compress)) })
             }
+
+            com.example.ui.components.PdfSelectionPanel(
+                indexedPdfs = realPdfs,
+                selectedPdfs = selectedPdfs,
+                onSelectionChanged = { selectedPdfs = it; errorMsg = null },
+                initialBrowsePath = initialBrowsePath,
+                listDirectoryItems = listDirectoryItems
+            )
+
+            com.example.ui.components.PdfDestinationFolderCard(
+                destinationDir = destinationDir,
+                onChangeFolderClick = { showDestPicker = true }
+            )
 
             if (activeTab != 2) {
                 OutlinedTextField(
@@ -462,55 +524,23 @@ fun PdfToolsPage(
                 )
             }
 
-            Text(stringResource(R.string.pdf_select_docs_fmt, realPdfs.size), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            if (selectedPdfs.isNotEmpty() && !canRunOperation) {
+                Text(
+                    text = stringResource(
+                        if (activeTab == 0) R.string.pdf_err_select_two
+                        else R.string.pdf_err_select_exact_one
+                    ),
+                    fontSize = 12.sp,
+                    color = Color(0xFFF59E0B),
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
 
-            if (realPdfs.isEmpty()) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.pdf_none_indexed), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(realPdfs, key = { it.path }) { pdf ->
-                        val isChecked = selectedPdfPaths.contains(pdf.path)
-                        Card(
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    selectedPdfPaths = if (activeTab == 0) {
-                                        if (isChecked) selectedPdfPaths - pdf.path else selectedPdfPaths + pdf.path
-                                    } else {
-                                        setOf(pdf.path)
-                                    }
-                                }
-                        ) {
-                            Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(
-                                    checked = isChecked,
-                                    onCheckedChange = { checked ->
-                                        selectedPdfPaths = if (activeTab == 0) {
-                                            if (checked) selectedPdfPaths + pdf.path else selectedPdfPaths - pdf.path
-                                        } else {
-                                            if (checked) setOf(pdf.path) else emptySet()
-                                        }
-                                    },
-                                    colors = CheckboxDefaults.colors(checkedColor = primaryAccent)
-                                )
-                                Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(20.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(pdf.name, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(pdf.formattedSize, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
-                }
+            if (isProcessing) {
+                androidx.compose.material3.LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = primaryAccent
+                )
             }
 
             if (successMsg != null || errorMsg != null) {
@@ -519,7 +549,7 @@ fun PdfToolsPage(
 
             Button(
                 onClick = {
-                    val sel = realPdfs.filter { selectedPdfPaths.contains(it.path) }
+                    val sel = selectedPdfs
                     if (sel.isEmpty()) {
                         errorMsg = context.getString(R.string.pdf_err_select_one)
                         return@Button
@@ -528,41 +558,58 @@ fun PdfToolsPage(
                         errorMsg = context.getString(R.string.pdf_err_select_two)
                         return@Button
                     }
+                    if (activeTab != 0 && sel.size != 1) {
+                        errorMsg = context.getString(R.string.pdf_err_select_exact_one)
+                        return@Button
+                    }
                     scope.launch {
                         isProcessing = true
                         successMsg = null
                         errorMsg = null
                         outputFile = null
+                        val targetDirPath = destinationDir.absolutePath
                         when (activeTab) {
-                            0 -> when (val res = onMerge(sel, outputName)) {
-                                is ToolResult.Success -> {
-                                    successMsg = res.message
-                                    outputFile = res.outputFile ?: res.data.file
-                                    onShowMessage(res.message)
+                            0 -> {
+                                val res = onMergeToDir?.invoke(sel, outputName, targetDirPath)
+                                    ?: onMerge(sel, outputName)
+                                when (res) {
+                                    is ToolResult.Success -> {
+                                        successMsg = res.message
+                                        outputFile = res.outputFile ?: res.data.file
+                                        onShowMessage(res.message)
+                                    }
+                                    is ToolResult.Error -> errorMsg = res.message
                                 }
-                                is ToolResult.Error -> errorMsg = res.message
                             }
-                            1 -> when (val res = onSplit(sel.first(), outputName, splitRange.takeIf { it.isNotBlank() })) {
-                                is ToolResult.Success -> {
-                                    successMsg = res.message
-                                    outputFile = res.outputFile ?: res.data.firstOrNull()
-                                    onShowMessage(res.message)
+                            1 -> {
+                                val res = onSplitToDir?.invoke(sel.first(), outputName, splitRange.takeIf { it.isNotBlank() }, targetDirPath)
+                                    ?: onSplit(sel.first(), outputName, splitRange.takeIf { it.isNotBlank() })
+                                when (res) {
+                                    is ToolResult.Success -> {
+                                        successMsg = res.message
+                                        outputFile = res.outputFile ?: res.data.firstOrNull()
+                                        onShowMessage(res.message)
+                                    }
+                                    is ToolResult.Error -> errorMsg = res.message
                                 }
-                                is ToolResult.Error -> errorMsg = res.message
                             }
-                            else -> when (val res = onCompress(sel.first())) {
-                                is ToolResult.Success -> {
-                                    successMsg = res.message
-                                    outputFile = res.outputFile ?: res.data.outputFile
-                                    onShowMessage(res.message)
+                            else -> {
+                                val res = onCompressToDir?.invoke(sel.first(), targetDirPath)
+                                    ?: onCompress(sel.first())
+                                when (res) {
+                                    is ToolResult.Success -> {
+                                        successMsg = res.message
+                                        outputFile = res.outputFile ?: res.data.outputFile
+                                        onShowMessage(res.message)
+                                    }
+                                    is ToolResult.Error -> errorMsg = res.message
                                 }
-                                is ToolResult.Error -> errorMsg = res.message
                             }
                         }
                         isProcessing = false
                     }
                 },
-                enabled = selectedPdfPaths.isNotEmpty() && !isProcessing,
+                enabled = canRunOperation && !isProcessing,
                 colors = ButtonDefaults.buttonColors(containerColor = primaryAccent),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier

@@ -45,8 +45,30 @@ class MusicWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        val controller = MusicPlaybackHolder.getController(context)
+        MusicWidgetUpdater.updateAppWidgets(context, appWidgetManager, intArrayOf(appWidgetId), controller.state.value)
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
+        if (action == Intent.ACTION_BOOT_COMPLETED ||
+            action == Intent.ACTION_LOCKED_BOOT_COMPLETED ||
+            action == ACTION_QUICKBOOT_POWERON ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            action == Intent.ACTION_CONFIGURATION_CHANGED
+        ) {
+            val controller = MusicPlaybackHolder.getController(context)
+            MusicWidgetUpdater.updateAllWidgets(context, controller.state.value)
+            super.onReceive(context, intent)
+            return
+        }
         if (action == MusicWidgetUpdater.ACTION_PLAY_PAUSE ||
             action == MusicWidgetUpdater.ACTION_NEXT ||
             action == MusicWidgetUpdater.ACTION_PREVIOUS
@@ -81,5 +103,9 @@ class MusicWidgetProvider : AppWidgetProvider() {
             return
         }
         super.onReceive(context, intent)
+    }
+
+    companion object {
+        private const val ACTION_QUICKBOOT_POWERON = "android.intent.action.QUICKBOOT_POWERON"
     }
 }

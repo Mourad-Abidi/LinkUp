@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -30,9 +31,11 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -399,34 +402,73 @@ fun LinkUpTopBar(
 
                 Spacer(modifier = Modifier.width(if (isCompactForMiniPlayer) 3.dp else 4.dp))
 
-                // Action 4: Avatar Profile
-                val avatarSize = if (isCompactForMiniPlayer) 28.dp else 34.dp
+                // Action 4: Notification Bell + Unread Badge
+                val notifButtonSize = if (isCompactForMiniPlayer) 28.dp else 38.dp
+                val notifInnerSize = if (isCompactForMiniPlayer) 26.dp else 34.dp
                 Box(
-                    modifier = Modifier
-                        .size(avatarSize)
-                        .clip(CircleShape)
-                        .border(
-                            width = 1.5.dp,
-                            color = primaryAccent,
-                            shape = CircleShape
-                        )
-                        .clickable(onClick = onProfileClick)
-                        .testTag("topbar_profile_button"),
+                    modifier = Modifier.size(notifButtonSize),
                     contentAlignment = Alignment.Center
                 ) {
-                    AsyncImage(
-                        model = remember {
-                            ImageRequest.Builder(context)
-                                .data(R.drawable.img_pic_mountain)
-                                .size(128)
-                                .build()
-                        },
-                        contentDescription = stringResource(R.string.topbar_avatar_desc),
-                        contentScale = ContentScale.Crop,
+                    IconButton(
+                        onClick = { (onNotificationsClick ?: onProfileClick)() },
                         modifier = Modifier
-                            .size(if (isCompactForMiniPlayer) 24.dp else 30.dp)
-                            .clip(CircleShape)
-                    )
+                            .size(notifButtonSize)
+                            .testTag("topbar_notifications_button")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(notifInnerSize)
+                                .clip(CircleShape)
+                                .background(
+                                    if (unreadNotifications > 0) {
+                                        primaryAccent.copy(alpha = if (isDark) 0.24f else 0.14f)
+                                    } else if (isDark) {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
+                                    }
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = if (unreadNotifications > 0) primaryAccent else primaryAccent.copy(alpha = 0.55f),
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (unreadNotifications > 0) Icons.Default.NotificationsActive else Icons.Outlined.Notifications,
+                                contentDescription = stringResource(R.string.topbar_notifications_desc),
+                                tint = if (unreadNotifications > 0 || !isDark) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(if (isCompactForMiniPlayer) 15.dp else 19.dp)
+                            )
+                        }
+                    }
+
+                    if (unreadNotifications > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(
+                                    x = if (isCompactForMiniPlayer) 1.dp else (-1).dp,
+                                    y = if (isCompactForMiniPlayer) (-1).dp else 0.dp
+                                )
+                                .height(if (isCompactForMiniPlayer) 14.dp else 16.dp)
+                                .widthIn(min = if (isCompactForMiniPlayer) 14.dp else 16.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFEF4444))
+                                .padding(horizontal = 3.dp)
+                                .testTag("notifications_unread_badge"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (unreadNotifications > 99) "99+" else unreadNotifications.toString(),
+                                fontSize = if (isCompactForMiniPlayer) 8.sp else 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }

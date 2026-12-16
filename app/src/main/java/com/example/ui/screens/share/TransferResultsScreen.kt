@@ -21,8 +21,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Replay
@@ -47,8 +49,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,6 +78,7 @@ fun TransferResultsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
@@ -207,7 +212,7 @@ fun TransferResultsScreen(
                 Text(
                     text = when {
                         isRemote && remoteInvitation != null ->
-                            "Restricted link active: ${remoteInvitation!!.shareUrl}\nExpires in 24 hours (Limit: ${remoteInvitation!!.downloadLimit} downloads)"
+                            "Restricted link active: ${remoteInvitation!!.shareUrl}\nCode: ${remoteInvitation!!.accessCode} • Expires in 24h (Limit: ${remoteInvitation!!.downloadLimit})"
                         !isSuccess && !isPartial && nearbyProgress.statusMessage.isNotBlank() ->
                             nearbyProgress.statusMessage
                         isSender ->
@@ -220,6 +225,43 @@ fun TransferResultsScreen(
                     lineHeight = 16.sp,
                     textAlign = TextAlign.Center
                 )
+
+                val activeRemote = remoteInvitation
+                if (isRemote && activeRemote != null && activeRemote.status == com.example.data.local.RemoteShareSessionEntity.STATUS_ACTIVE) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                clipboard.setText(
+                                    AnnotatedString("${activeRemote.shareUrl} (Code: ${activeRemote.accessCode})")
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("result_copy_remote_link_btn")
+                        ) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Copy Link", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = { shareManager.revokeRemoteSession(activeRemote.invitationId) },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("result_revoke_remote_link_btn")
+                        ) {
+                            Icon(Icons.Default.Block, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Revoke", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
+                        }
+                    }
+                }
             }
         }
 

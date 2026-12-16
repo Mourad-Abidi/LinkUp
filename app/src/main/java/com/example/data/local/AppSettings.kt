@@ -50,12 +50,17 @@ data class AppSettings(
 
     // Notifications
     val notificationsEnabled: Boolean = true,
+    val notifyTasks: Boolean = true,
     val notifyFileTransfers: Boolean = true,
+    val notifyRemoteShare: Boolean = true,
     val notifyLowStorage: Boolean = true,
+    val notifySubscription: Boolean = true,
+    val notifyAppUpdates: Boolean = true,
     val notifySecurityAlerts: Boolean = true,
     val notifyJunkSuggestions: Boolean = false,
     val notificationSoundEnabled: Boolean = true,
     val notificationVibrateEnabled: Boolean = true,
+    val notificationSoundId: String = "aurora_ping",
 
     // Application Behavior
     val defaultHomeTab: Int = 2,

@@ -166,18 +166,25 @@ fun SettingsScreen(
     onRequestStoragePermission: () -> Unit = {},
     onToggleTwoFactor: (Boolean) -> Unit = {},
     onToggleNotificationsMaster: (Boolean) -> Unit = {},
+    onToggleNotifyTasks: (Boolean) -> Unit = {},
     onToggleNotifyTransfers: (Boolean) -> Unit = {},
+    onToggleNotifyRemoteShare: (Boolean) -> Unit = {},
     onToggleNotifyLowStorage: (Boolean) -> Unit = {},
+    onToggleNotifySubscription: (Boolean) -> Unit = {},
+    onToggleNotifyAppUpdates: (Boolean) -> Unit = {},
     onToggleNotifySecurity: (Boolean) -> Unit = {},
     onToggleNotifyJunk: (Boolean) -> Unit = {},
     onToggleNotifySound: (Boolean) -> Unit = {},
     onToggleNotifyVibrate: (Boolean) -> Unit = {},
+    onSelectNotificationSoundId: (String) -> Unit = {},
     onSendTestNotification: () -> Unit = {},
     onPermissionUpdated: () -> Unit = {},
     onRunDiagnostics: (suspend () -> DiagnosticReport)? = null,
     externalSearchQuery: String = "",
     onClearExternalSearch: () -> Unit = {},
-    onSubPageChanged: (Boolean) -> Unit = {}
+    onSubPageChanged: (Boolean) -> Unit = {},
+    requestedSubPage: SettingsSubPage? = null,
+    onRequestedSubPageConsumed: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -199,6 +206,13 @@ fun SettingsScreen(
 
     var currentSubPage by remember { mutableStateOf<SettingsSubPage?>(null) }
     var showLogoutDialog by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.LaunchedEffect(requestedSubPage) {
+        if (requestedSubPage != null) {
+            currentSubPage = requestedSubPage
+            onRequestedSubPageConsumed()
+        }
+    }
 
     androidx.compose.runtime.LaunchedEffect(currentSubPage) {
         onSubPageChanged(currentSubPage != null)
@@ -267,12 +281,17 @@ fun SettingsScreen(
                     onShowMessage = onShowMessage,
                     appSettings = appSettings,
                     onToggleMaster = onToggleNotificationsMaster,
+                    onToggleTasks = onToggleNotifyTasks,
                     onToggleFileTransfers = onToggleNotifyTransfers,
+                    onToggleRemoteShare = onToggleNotifyRemoteShare,
                     onToggleLowStorage = onToggleNotifyLowStorage,
+                    onToggleSubscription = onToggleNotifySubscription,
+                    onToggleAppUpdates = onToggleNotifyAppUpdates,
                     onToggleSecurityAlerts = onToggleNotifySecurity,
                     onToggleJunkSuggestions = onToggleNotifyJunk,
                     onToggleSound = onToggleNotifySound,
                     onToggleVibrate = onToggleNotifyVibrate,
+                    onSelectSoundId = onSelectNotificationSoundId,
                     onSendTestNotification = onSendTestNotification,
                     onPermissionUpdated = onPermissionUpdated
                 )

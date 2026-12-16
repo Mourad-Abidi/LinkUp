@@ -134,6 +134,7 @@ fun FullScreenDocumentReader(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val unifiedShareHandler = com.example.ui.components.LocalUnifiedShareHandler.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val appPrefs = LocalAppPreferences.current
@@ -543,9 +544,13 @@ fun FullScreenDocumentReader(
                                     onClick = {
                                         showMoreMenu = false
                                         markUserInteraction()
-                                        when (val res = ShareHelper.shareFiles(context, listOf(activeDoc))) {
-                                            is ShareActionResult.Launched -> onShowMessage(res.message)
-                                            is ShareActionResult.Failure -> onShowMessage(res.error)
+                                        if (unifiedShareHandler != null) {
+                                            unifiedShareHandler(listOf(activeDoc))
+                                        } else {
+                                            when (val res = ShareHelper.shareFiles(context, listOf(activeDoc))) {
+                                                is ShareActionResult.Launched -> onShowMessage(res.message)
+                                                is ShareActionResult.Failure -> onShowMessage(res.error)
+                                            }
                                         }
                                     },
                                     modifier = Modifier.testTag("reader_menu_share")

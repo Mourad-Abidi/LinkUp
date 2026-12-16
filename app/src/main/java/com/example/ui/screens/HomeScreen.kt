@@ -98,6 +98,7 @@ fun HomeScreen(
     onOpenConverter: () -> Unit = {},
     onOpenWifiTransfer: () -> Unit = {},
     onOpenAiAssistant: () -> Unit = {},
+    onOpenRecentFiles: () -> Unit = {},
     onSeeAllTools: () -> Unit,
     hasStoragePermission: Boolean = true,
     linkupStorageStatus: com.example.data.local.LinkupStorageStatus? = null,
@@ -501,12 +502,13 @@ fun HomeScreen(
                             )
                             GlassmorphicLabel(
                                 text = stringResource(R.string.home_see_all),
+                                modifier = Modifier.testTag("home_recent_see_all"),
                                 accentColor = primaryAccent,
                                 shape = RoundedCornerShape(8.dp),
                                 fontSize = 12.sp,
                                 horizontalPadding = 8.dp,
                                 verticalPadding = 3.dp,
-                                onClick = { onSeeAllTools() }
+                                onClick = { onOpenRecentFiles() }
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
