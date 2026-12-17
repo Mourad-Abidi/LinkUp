@@ -2865,4 +2865,17 @@
     <string name="notif_channel_subscription_desc">Plan and subscription status notifications</string>
     <string name="notif_channel_updates">App Updates</string>
     <string name="notif_channel_updates_desc">LinkUp feature and version updates</string>
+
+    <!-- Storage Management Upgrade -->
+    <string name="storage_mgmt_files_folders_header">Files &amp; Folders</string>
+    <string name="storage_mgmt_new_folder">New Folder</string>
+    <string name="storage_mgmt_up_folder">Up</string>
+    <string name="storage_mgmt_empty_folder">This folder is empty</string>
+    <string name="storage_mgmt_unavailable_title">Storage Unavailable</string>
+    <string name="storage_mgmt_unavailable_desc">This storage location is currently disconnected or unmounted.</string>
+    <string name="storage_mgmt_cloud_unavailable_desc">Connect a Google Drive account in Cloud Storage to browse and manage cloud files.</string>
+    <string name="storage_mgmt_open_cloud_hub">Open Cloud Storage</string>
+    <string name="storage_mgmt_open_full_browser">Full Browser</string>
+    <string name="storage_mgmt_quota_syncing">Connected • Quota info syncing</string>
+    <string name="storage_mgmt_cloud_used_fmt">%1$s used</string>
 </resources>

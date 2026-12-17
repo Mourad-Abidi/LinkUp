@@ -187,7 +187,7 @@ class UnifiedShareAndRemoteTest {
         assertEquals(TransferMode.REMOTE_SECURE, manager.activeMode.value)
         assertEquals(ShareScreenDestination.REMOTE_SHARE_CONFIG, manager.currentScreen.value)
         assertEquals(1, manager.selectedFiles.value.size)
-        manager.dispose()
+        manager.cleanup()
     }
 
     @Test
@@ -241,7 +241,7 @@ class UnifiedShareAndRemoteTest {
             onError = {}
         )
 
-        waitUntil { createdAccessCode != null && engine.remoteState.value == TransferState.COMPLETED }
+        waitUntil { createdAccessCode != null && engine.transferState.value == TransferState.COMPLETED }
         val code = createdAccessCode!!
         val invId = createdInvitationId!!
 
@@ -364,6 +364,6 @@ class UnifiedShareAndRemoteTest {
         val invId = createdInvId!!
         composeRule.onNodeWithTag("copy_remote_link_$invId").assertIsDisplayed()
         composeRule.onNodeWithTag("copy_remote_link_$invId").performClick()
-        manager.dispose()
+        manager.cleanup()
     }
 }

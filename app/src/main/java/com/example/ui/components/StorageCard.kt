@@ -200,6 +200,33 @@ fun StorageCard(
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            } else if (device.source == StorageSource.GOOGLE_DRIVE && device.isConnected) {
+                if (device.volumeLabel.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            tint = Color(0xFF0284C7),
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = device.volumeLabel,
+                            fontSize = 10.sp,
+                            color = Color(0xFF0284C7)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+                Text(
+                    text = if (device.usedBytes > 0L) {
+                        stringResource(R.string.storage_mgmt_cloud_used_fmt, device.formattedUsed)
+                    } else {
+                        stringResource(R.string.storage_mgmt_quota_syncing)
+                    },
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             } else {
                 Text(
                     text = stringResource(

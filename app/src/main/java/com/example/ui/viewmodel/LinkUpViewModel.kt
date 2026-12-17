@@ -463,6 +463,12 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     private val _isStorageAnalyzerOpen = MutableStateFlow(false)
     val isStorageAnalyzerOpen: StateFlow<Boolean> = _isStorageAnalyzerOpen.asStateFlow()
 
+    private val _managedStorageSource = MutableStateFlow(StorageSource.LOCAL)
+    val managedStorageSource: StateFlow<StorageSource> = _managedStorageSource.asStateFlow()
+
+    private val _managedCloudAccountId = MutableStateFlow<String?>(null)
+    val managedCloudAccountId: StateFlow<String?> = _managedCloudAccountId.asStateFlow()
+
     private val _isDuplicateScannerOpen = MutableStateFlow(false)
     val isDuplicateScannerOpen: StateFlow<Boolean> = _isDuplicateScannerOpen.asStateFlow()
 
@@ -1918,8 +1924,84 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         com.example.data.processing.ToolResult.Success(updated, "Moved to ${targetDir.name}", destFile)
     }
 
-    fun openStorageAnalyzer() { _isStorageAnalyzerOpen.value = true }
-    fun closeStorageAnalyzer() { _isStorageAnalyzerOpen.value = false }
+    fun openStorageAnalyzer(
+        source: StorageSource = StorageSource.LOCAL,
+        cloudAccountId: String? = null
+    ) {
+        selectManagedStorage(source, cloudAccountId)
+        _isStorageAnalyzerOpen.value = true
+    }
+
+    fun closeStorageAnalyzer() {
+        _isStorageAnalyzerOpen.value = false
+        _managedStorageSource.value = StorageSource.LOCAL
+        _managedCloudAccountId.value = null
+    }
+
+    fun selectManagedStorage(
+        source: StorageSource,
+        cloudAccountId: String? = null
+    ) {
+        _managedStorageSource.value = source
+        _managedCloudAccountId.value = cloudAccountId
+        if (source == StorageSource.GOOGLE_DRIVE) {
+            val targetAccount = cloudAccounts.value.firstOrNull { acc ->
+                if (!cloudAccountId.isNullOrBlank()) {
+                    acc.id == cloudAccountId
+                } else {
+                    acc.provider == com.example.data.cloud.CloudProvider.GOOGLE_DRIVE &&
+                        (acc.status == com.example.data.cloud.CloudConnectionStatus.CONNECTED ||
+                            acc.status == com.example.data.cloud.CloudConnectionStatus.REFRESHING)
+                }
+            } ?: cloudAccounts.value.firstOrNull {
+                it.provider == com.example.data.cloud.CloudProvider.GOOGLE_DRIVE
+            }
+            if (targetAccount != null) {
+                cloudController.openAccountFolder(targetAccount)
+            }
+        } else {
+            setSource(source)
+        }
+    }
+
+    fun getStorageBreakdownAndStatsFor(
+        source: StorageSource,
+        device: StorageDevice?
+    ): Pair<Map<FileCategory, Long>, StorageDashboardStats> {
+        if (source == StorageSource.LOCAL) {
+            return getCategoryStorageBreakdown() to dashboardStats.value
+        }
+        val mountNorm = device?.mountPath?.takeIf { it.isNotBlank() }?.let {
+            StorageScannerEngine.normalizePathKey(it)
+        }.orEmpty()
+        val matchingItems = indexedFiles.value.filter { item ->
+            val pathNorm = StorageScannerEngine.normalizePathKey(item.path)
+            item.source == source || (mountNorm.isNotBlank() && (pathNorm == mountNorm || pathNorm.startsWith("$mountNorm/")))
+        }
+        val filesOnly = matchingItems.filter { !it.isDirectory }
+        val foldersOnly = matchingItems.filter { it.isDirectory }
+        val categorySizes = HashMap<FileCategory, Long>()
+        val categoryCounts = HashMap<FileCategory, Int>()
+        filesOnly.forEach { file ->
+            categorySizes[file.category] = (categorySizes[file.category] ?: 0L) + file.sizeBytes
+            categoryCounts[file.category] = (categoryCounts[file.category] ?: 0) + 1
+        }
+        val totalBytes = device?.totalBytes ?: 0L
+        val freeBytes = device?.freeBytes ?: 0L
+        val usedBytes = (totalBytes - freeBytes).coerceAtLeast(0L)
+        val stats = StorageDashboardStats(
+            totalBytes = totalBytes,
+            usedBytes = usedBytes,
+            availableBytes = freeBytes,
+            totalFilesCount = filesOnly.size,
+            totalFoldersCount = foldersOnly.size,
+            hiddenItemsCount = matchingItems.count { it.isHidden },
+            totalIndexedBytes = filesOnly.sumOf { it.sizeBytes },
+            categorySizes = categorySizes,
+            categoryCounts = categoryCounts
+        )
+        return categorySizes to stats
+    }
 
     fun openDuplicateScanner() { _isDuplicateScannerOpen.value = true }
     fun closeDuplicateScanner() { _isDuplicateScannerOpen.value = false }

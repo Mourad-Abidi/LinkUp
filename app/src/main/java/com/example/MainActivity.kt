@@ -1401,6 +1401,7 @@ fun MainAppContent(
                 }
                 "tasks_tool", "tasks" -> UnifiedSearchContext(context.getString(R.string.search_hint_tasks), showTypeFilters = false)
                 "recent_files" -> UnifiedSearchContext(context.getString(R.string.tool_recent_files), showTypeFilters = false)
+                "storage_analyzer" -> UnifiedSearchContext(context.getString(R.string.search_hint_files_tab), showTypeFilters = true)
                 else -> UnifiedSearchContext("", showTypeFilters = false, isSearchAvailable = false)
             }
         } else {
@@ -1578,7 +1579,8 @@ fun MainAppContent(
                     },
                     onPickSystemRestoreFolder = {
                         restoreTreePickerLauncher.launch(null)
-                    }
+                    },
+                    onFileMoreClick = { file -> sheetFileItem = file }
                 )
             } else {
                 val perfProfile = com.example.util.LocalDevicePerformanceProfile.current
@@ -1617,7 +1619,10 @@ fun MainAppContent(
                             },
                             onToggleNoteDone = { note -> viewModel.toggleNoteDone(note) },
                             onFileClick = { file -> openFileItem(file) },
-                            onOpenStorageDashboard = { activeToolId = "storage_analyzer" },
+                            onOpenStorageDashboard = {
+                                viewModel.selectManagedStorage(StorageSource.LOCAL)
+                                activeToolId = "storage_analyzer"
+                            },
                             onOpenTool = { toolId ->
                                 if ((toolId == "tasks_tool" || toolId == "hidden_files") && !viewModel.vaultManager.isPremiumActive()) {
                                     activeToolId = "subscription_page"
@@ -1842,21 +1847,33 @@ fun MainAppContent(
                             scanState = scanState,
                             dashboardStats = dashboardStats,
                             onRescan = { viewModel.manualRescan() },
+                            cloudAccounts = cloudAccounts,
                             onStorageClick = { dev ->
                                 when (dev.source) {
                                     StorageSource.ADD_STORAGE -> activeToolId = "quick_cloud_storage"
                                     StorageSource.GOOGLE_DRIVE -> {
-                                        val match = cloudAccounts.firstOrNull {
-                                            it.provider == com.example.data.cloud.CloudProvider.GOOGLE_DRIVE
+                                        val match = cloudAccounts.firstOrNull { acc ->
+                                            (acc.id == dev.mountPath || acc.provider == com.example.data.cloud.CloudProvider.GOOGLE_DRIVE) &&
+                                                (acc.status == com.example.data.cloud.CloudConnectionStatus.CONNECTED ||
+                                                    acc.status == com.example.data.cloud.CloudConnectionStatus.REFRESHING)
                                         }
                                         if (match != null) {
-                                            viewModel.cloudController.openAccountFolder(match)
+                                            viewModel.selectManagedStorage(StorageSource.GOOGLE_DRIVE, match.id)
+                                            activeToolId = "storage_analyzer"
+                                        } else {
+                                            viewModel.showSnackbar(context.getString(R.string.storage_mgmt_unavailable_desc))
+                                            activeToolId = "quick_cloud_storage"
                                         }
-                                        activeToolId = "quick_cloud_storage"
                                     }
                                     else -> {
-                                        viewModel.setSource(dev.source)
-                                        viewModel.selectTab(1)
+                                        val liveDevice = storageDevices.firstOrNull { it.source == dev.source && it.isConnected }
+                                        if (liveDevice != null || dev.isConnected) {
+                                            viewModel.selectManagedStorage(dev.source)
+                                            activeToolId = "storage_analyzer"
+                                        } else {
+                                            viewModel.refreshStorageDevices()
+                                            viewModel.showSnackbar(context.getString(R.string.storage_mgmt_unavailable_desc))
+                                        }
                                     }
                                 }
                             },
@@ -1867,7 +1884,10 @@ fun MainAppContent(
                             onFileClick = { file -> openFileItem(file) },
                             onFileFavoriteToggle = { file -> viewModel.toggleFavorite(file) },
                             onFileMoreClick = { file -> sheetFileItem = file },
-                            onOpenStorageAnalyzer = { activeToolId = "storage_analyzer" },
+                            onOpenStorageAnalyzer = {
+                                viewModel.selectManagedStorage(StorageSource.LOCAL)
+                                activeToolId = "storage_analyzer"
+                            },
                             onOpenLargeFiles = { activeToolId = "large_files" },
                             onOpenVault = { activeToolId = "private_vault" },
                             onOpenConverter = { activeToolId = "file_converter" },
@@ -1885,6 +1905,9 @@ fun MainAppContent(
                                 if ((toolId == "tasks_tool" || toolId == "hidden_files") && !viewModel.vaultManager.isPremiumActive()) {
                                     activeToolId = "subscription_page"
                                 } else {
+                                    if (toolId == "storage_analyzer") {
+                                        viewModel.selectManagedStorage(StorageSource.LOCAL)
+                                    }
                                     activeToolId = toolId
                                 }
                             },
@@ -1917,7 +1940,10 @@ fun MainAppContent(
                             onOpenPremium = { activeToolId = "subscription_page" },
                             onOpenAccountProfile = { activeToolId = "account_profile" },
                             onOpenNotifications = { viewModel.openNotificationCenter() },
-                            onOpenStorageAnalyzer = { activeToolId = "storage_analyzer" },
+                            onOpenStorageAnalyzer = {
+                                viewModel.selectManagedStorage(StorageSource.LOCAL)
+                                activeToolId = "storage_analyzer"
+                            },
                             onOpenCleaner = { activeToolId = "clean_duplicates" },
                             onShowMessage = { msg -> viewModel.showSnackbar(msg) },
                             vaultManager = viewModel.vaultManager,
@@ -2264,6 +2290,7 @@ fun MainAppContent(
             onCleanCache = { viewModel.cleanJunkCache() },
             onOpenStorageAnalyzer = {
                 viewModel.closeProfile()
+                viewModel.selectManagedStorage(StorageSource.LOCAL)
                 activeToolId = "storage_analyzer"
             },
             onOpenPremium = {

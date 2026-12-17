@@ -68,7 +68,8 @@ internal fun ActiveToolRouteHost(
     onRequestVideoPermissions: () -> Unit,
     onRequestMusicPermissions: () -> Unit,
     onRequestGalleryPermissions: () -> Unit,
-    onPickSystemRestoreFolder: () -> Unit
+    onPickSystemRestoreFolder: () -> Unit,
+    onFileMoreClick: (FileItem) -> Unit = {}
 ) {
     when (toolId) {
         "linkup_share", "nearby_devices", "share_anything",
@@ -105,9 +106,11 @@ internal fun ActiveToolRouteHost(
                 requestStorageAccess = requestStorageAccess,
                 openFileItem = openFileItem,
                 openWithExternalApp = openWithExternalApp,
+                launchGoogleDriveSignIn = launchGoogleDriveSignIn,
                 onRequestVideoPermissions = onRequestVideoPermissions,
                 onRequestMusicPermissions = onRequestMusicPermissions,
-                onRequestGalleryPermissions = onRequestGalleryPermissions
+                onRequestGalleryPermissions = onRequestGalleryPermissions,
+                onFileMoreClick = onFileMoreClick
             )
         }
 
@@ -195,13 +198,21 @@ private fun CoreAndMediaToolRoute(
     requestStorageAccess: () -> Unit,
     openFileItem: (FileItem) -> Unit,
     openWithExternalApp: (String, String, String?, String) -> Unit,
+    launchGoogleDriveSignIn: (String, String?) -> Unit,
     onRequestVideoPermissions: () -> Unit,
     onRequestMusicPermissions: () -> Unit,
-    onRequestGalleryPermissions: () -> Unit
+    onRequestGalleryPermissions: () -> Unit,
+    onFileMoreClick: (FileItem) -> Unit
 ) {
     val context = LocalContext.current
     val currentPath by viewModel.currentPath.collectAsState()
     val storageDevices by viewModel.storageDevices.collectAsState()
+    val managedStorageSource by viewModel.managedStorageSource.collectAsState()
+    val managedCloudAccountId by viewModel.managedCloudAccountId.collectAsState()
+    val filesInCurrentDir by viewModel.filesInCurrentDir.collectAsState()
+    val cloudAccounts by viewModel.cloudAccounts.collectAsState()
+    val cloudBrowserState by viewModel.cloudBrowserState.collectAsState()
+    val cloudTransfers by viewModel.cloudTransfers.collectAsState()
     val musicState by viewModel.musicState.collectAsState()
     val galleryUiState by viewModel.galleryUiState.collectAsState()
     val videoUiState by viewModel.videoUiState.collectAsState()
@@ -522,17 +533,85 @@ private fun CoreAndMediaToolRoute(
         }
 
         "storage_analyzer" -> {
+            val selectedDevice = storageDevices.firstOrNull { it.source == managedStorageSource }
+            val selectedCloudAccount = if (managedStorageSource == StorageSource.GOOGLE_DRIVE) {
+                cloudAccounts.firstOrNull { acc ->
+                    if (!managedCloudAccountId.isNullOrBlank()) acc.id == managedCloudAccountId
+                    else acc.provider == com.example.data.cloud.CloudProvider.GOOGLE_DRIVE
+                }
+            } else {
+                null
+            }
+            val (sourceBreakdown, sourceStats) = viewModel.getStorageBreakdownAndStatsFor(
+                source = managedStorageSource,
+                device = selectedDevice
+            )
             StorageAnalyzerPage(
-                breakdown = viewModel.getCategoryStorageBreakdown(),
-                storageDevice = storageDevices.firstOrNull { it.source == StorageSource.LOCAL },
-                dashboardStats = dashboardStats,
+                managedSource = managedStorageSource,
+                breakdown = sourceBreakdown,
+                storageDevice = selectedDevice,
+                dashboardStats = sourceStats,
                 scanState = scanState,
                 onRescan = { viewModel.manualRescan() },
                 onCleanCache = { viewModel.cleanJunkCache() },
                 onBack = {
                     viewModel.closeStorageAnalyzer()
                     onSetActiveToolId(null)
-                }
+                },
+                hasStoragePermission = permissionStatus.hasAnyAccess,
+                onRequestStoragePermission = requestStorageAccess,
+                currentPath = currentPath,
+                files = filesInCurrentDir,
+                onNavigateToFolder = { path -> viewModel.loadDirectory(path) },
+                onNavigateUp = { viewModel.navigateUp() },
+                onFileClick = openFileItem,
+                onFileFavoriteToggle = { file -> viewModel.toggleFavorite(file) },
+                onFileMoreClick = onFileMoreClick,
+                onCreateFolder = { name -> viewModel.createFolder(name) },
+                onOpenFullBrowser = {
+                    viewModel.setSource(managedStorageSource)
+                    onSetActiveToolId(null)
+                    viewModel.selectTab(1)
+                },
+                cloudAccount = selectedCloudAccount,
+                cloudBrowserState = cloudBrowserState,
+                cloudTransfers = cloudTransfers,
+                onNavigateIntoCloudFolder = { folder -> viewModel.cloudController.navigateIntoFolder(folder) },
+                onNavigateBackCloudFolder = { viewModel.cloudController.navigateBackFolder() },
+                onNavigateToCloudBreadcrumb = { idx -> viewModel.cloudController.navigateToBreadcrumb(idx) },
+                onRefreshCloudFolder = { viewModel.cloudController.refreshCurrentFolder() },
+                onReconnectCloudAccount = { acc -> launchGoogleDriveSignIn(acc.emailOrUsername, acc.id) },
+                onOpenCloudFile = { item ->
+                    viewModel.cloudController.prepareLocalCopyForOpenOrShare(item) { localCopy ->
+                        openFileItem(localCopy)
+                    }
+                },
+                onDownloadCloudFile = { item -> viewModel.cloudController.downloadCloudFile(item) },
+                onShareCloudFile = { item ->
+                    viewModel.cloudController.prepareLocalCopyForOpenOrShare(item) { localCopy ->
+                        launchUnifiedShare(listOf(localCopy))
+                    }
+                },
+                onUploadCloudUri = { accountId, uri, folderId ->
+                    viewModel.cloudController.uploadUriToCloud(accountId, uri, folderId)
+                },
+                onCreateCloudFolder = { name -> viewModel.cloudController.createFolder(name) },
+                onRenameCloudItem = { item, newName -> viewModel.cloudController.renameItem(item, newName) },
+                onMoveCloudItem = { item, targetFolder -> viewModel.cloudController.moveItem(item, targetFolder) },
+                onCopyCloudItem = { item, targetFolder -> viewModel.cloudController.copyItem(item, targetFolder) },
+                onDeleteCloudItem = { item -> viewModel.cloudController.deleteItem(item) },
+                onListCloudSubfoldersForPicker = { accountId, folderId ->
+                    viewModel.cloudController.listSubfoldersForPicker(accountId, folderId)
+                },
+                onCancelCloudTransfer = { workId -> viewModel.cloudController.cancelTransfer(workId) },
+                onDismissCloudTransfer = { workId -> viewModel.cloudController.dismissCompletedTransfer(workId) },
+                onOpenCloudHub = {
+                    viewModel.cloudController.closeBrowser()
+                    onSetActiveToolId("quick_cloud_storage")
+                },
+                externalSearchQuery = searchQuery,
+                externalTypeFilter = searchTypeFilter,
+                onClearExternalSearch = { viewModel.clearSearchQuery() }
             )
         }
 
@@ -958,7 +1037,10 @@ private fun PremiumAndStudioToolRoute(
             storageDevices = storageDevices,
             categoryBreakdown = viewModel.getCategoryStorageBreakdown(),
             onCleanCache = { viewModel.cleanJunkCache() },
-            onOpenStorageAnalyzer = { onSetActiveToolId("storage_analyzer") },
+            onOpenStorageAnalyzer = {
+                viewModel.selectManagedStorage(StorageSource.LOCAL)
+                onSetActiveToolId("storage_analyzer")
+            },
             onOpenPremium = { onSetActiveToolId("subscription_page") },
             authManager = viewModel.authManager,
             onOpenLogin = {
