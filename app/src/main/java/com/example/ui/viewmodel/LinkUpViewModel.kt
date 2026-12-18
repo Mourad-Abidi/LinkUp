@@ -469,6 +469,18 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     private val _managedCloudAccountId = MutableStateFlow<String?>(null)
     val managedCloudAccountId: StateFlow<String?> = _managedCloudAccountId.asStateFlow()
 
+    private val _secondaryRouteStack = MutableStateFlow<List<String>>(emptyList())
+    val secondaryRouteStack: StateFlow<List<String>> = _secondaryRouteStack.asStateFlow()
+
+    private val _activeToolId = MutableStateFlow<String?>(null)
+    val activeToolId: StateFlow<String?> = _activeToolId.asStateFlow()
+
+    private val _settingsSubPage = MutableStateFlow<com.example.ui.screens.settings.SettingsSubPage?>(null)
+    val settingsSubPage: StateFlow<com.example.ui.screens.settings.SettingsSubPage?> = _settingsSubPage.asStateFlow()
+
+    private val _isLauncherShortcutSession = MutableStateFlow(false)
+    val isLauncherShortcutSession: StateFlow<Boolean> = _isLauncherShortcutSession.asStateFlow()
+
     private val _isDuplicateScannerOpen = MutableStateFlow(false)
     val isDuplicateScannerOpen: StateFlow<Boolean> = _isDuplicateScannerOpen.asStateFlow()
 
@@ -783,10 +795,91 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun selectTab(tabIndex: Int) {
+        resetSearchState()
+        _secondaryRouteStack.value = emptyList()
+        _activeToolId.value = null
+        _isLauncherShortcutSession.value = false
+        _settingsSubPage.value = null
         _selectedTab.value = tabIndex
         if (tabIndex == 0) {
             refreshExploreStorageInsights()
         }
+    }
+
+    fun openSecondaryRoute(
+        routeId: String,
+        replaceRoot: Boolean = false,
+        isLauncherShortcut: Boolean = false
+    ) {
+        if (routeId.isBlank()) return
+        resetSearchState()
+        val nextStack = if (replaceRoot) {
+            listOf(routeId)
+        } else {
+            val current = _secondaryRouteStack.value
+            if (current.lastOrNull() == routeId) {
+                current
+            } else {
+                current.filterNot { it == routeId } + routeId
+            }
+        }
+        _secondaryRouteStack.value = nextStack
+        _activeToolId.value = nextStack.lastOrNull()
+        _isLauncherShortcutSession.value = isLauncherShortcut
+    }
+
+    fun popSecondaryRoute(): Boolean {
+        val current = _secondaryRouteStack.value
+        if (current.isEmpty()) {
+            _activeToolId.value = null
+            _isLauncherShortcutSession.value = false
+            return false
+        }
+        resetSearchState()
+        val popped = current.last()
+        val nextStack = current.dropLast(1)
+        _secondaryRouteStack.value = nextStack
+        _activeToolId.value = nextStack.lastOrNull()
+        if (nextStack.isEmpty()) {
+            _isLauncherShortcutSession.value = false
+        }
+        if (popped == "storage_analyzer" && "storage_analyzer" !in nextStack) {
+            closeStorageAnalyzer()
+        }
+        if ((popped == "documents_reader" || popped == "pdf_reader") &&
+            "documents_reader" !in nextStack && "pdf_reader" !in nextStack
+        ) {
+            closeDocumentReader()
+        }
+        if (popped == "text_editor" && "text_editor" !in nextStack) {
+            closeTextEditor()
+        }
+        return true
+    }
+
+    fun clearSecondaryRoutes() {
+        val current = _secondaryRouteStack.value
+        if (current.isNotEmpty()) {
+            resetSearchState()
+        }
+        if ("storage_analyzer" in current) {
+            closeStorageAnalyzer()
+        }
+        _secondaryRouteStack.value = emptyList()
+        _activeToolId.value = null
+        _isLauncherShortcutSession.value = false
+    }
+
+    fun openSettingsSubPage(subPage: com.example.ui.screens.settings.SettingsSubPage?) {
+        resetSearchState()
+        _settingsSubPage.value = subPage
+    }
+
+    fun navigateToSettingsSubPage(subPage: com.example.ui.screens.settings.SettingsSubPage) {
+        clearSecondaryRoutes()
+        resetSearchState()
+        _selectedTab.value = 4
+        _settingsSubPage.value = subPage
     }
 
     fun refreshExploreStorageInsights() {

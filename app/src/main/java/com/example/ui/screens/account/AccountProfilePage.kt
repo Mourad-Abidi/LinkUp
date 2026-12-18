@@ -1,5 +1,8 @@
 package com.example.ui.screens.account
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -28,6 +31,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.Edit
@@ -48,6 +52,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -76,6 +81,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -84,14 +90,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.firebase.signOutFirebase
 import com.example.data.local.VaultManager
 import com.example.data.model.FileCategory
 import com.example.data.model.StorageDevice
+import com.example.ui.components.FirebaseCloudSyncCard
 import com.example.ui.components.GlassmorphicBadge
 import com.example.ui.screens.toolpages.ToolPageLayout
 import com.example.ui.theme.DarkPrimaryBackground
 import com.example.util.LocalAppPreferences
-import kotlin.math.abs
+import kotlinx.coroutines.delay
 
 @Composable
 fun AccountProfilePage(
@@ -124,9 +132,9 @@ fun AccountProfilePage(
     val email = user?.email ?: stringResource(R.string.account_not_signed_in)
     var username by remember(user) { mutableStateOf(user?.username ?: "guest") }
     val dateJoined = user?.dateJoined ?: stringResource(R.string.account_not_registered)
-    val userUid = remember(user?.email) {
-        user?.email?.let { "LK-${abs(it.hashCode()).toString().take(6)}" } ?: "GUEST"
-    }
+    val displayAccountId = user?.formattedAccountId()
+    val exactAccountId = user?.exactNumericAccountId()
+    var accountIdCopiedVisible by remember { mutableStateOf(false) }
     var isEditingProfile by remember { mutableStateOf(false) }
 
     var currentSelectedPlan by remember { mutableStateOf(vaultManager.getSelectedPlanId()) }
@@ -239,7 +247,11 @@ fun AccountProfilePage(
                                 )
 
                                 Text(
-                                    text = stringResource(R.string.account_uid_label, username, userUid),
+                                    text = if (user != null) {
+                                        stringResource(R.string.account_handle_fmt, username)
+                                    } else {
+                                        guestLabel
+                                    },
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -338,6 +350,70 @@ fun AccountProfilePage(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(stringResource(R.string.account_save_changes), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+
+                        // Account ID Section (6-digit padded display; copies exact numerical ID)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(primaryColor.copy(alpha = 0.08f))
+                                .border(1.dp, primaryColor.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .testTag("account_id_section"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.account_id_label),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = displayAccountId ?: stringResource(R.string.account_id_unavailable),
+                                    fontSize = if (displayAccountId != null) 18.sp else 12.sp,
+                                    fontWeight = if (displayAccountId != null) FontWeight.ExtraBold else FontWeight.Medium,
+                                    fontFamily = if (displayAccountId != null) FontFamily.Monospace else FontFamily.Default,
+                                    letterSpacing = if (displayAccountId != null) 2.sp else 0.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.testTag("account_id_value")
+                                )
+                                if (accountIdCopiedVisible) {
+                                    Text(
+                                        text = stringResource(R.string.account_id_copied_msg),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF10B981),
+                                        modifier = Modifier.testTag("account_id_copied_feedback")
+                                    )
+                                }
+                            }
+
+                            if (exactAccountId != null) {
+                                IconButton(
+                                    onClick = {
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText("Account ID", exactAccountId))
+                                        val msg = context.getString(R.string.account_id_copied_msg)
+                                        accountIdCopiedVisible = true
+                                        onShowMessage(msg)
+                                        coroutineScope.launch {
+                                            delay(2500L)
+                                            accountIdCopiedVisible = false
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("account_id_copy_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ContentCopy,
+                                        contentDescription = stringResource(R.string.account_id_copy_desc),
+                                        tint = primaryColor,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
                             }
                         }
@@ -671,6 +747,17 @@ fun AccountProfilePage(
                 }
             }
 
+            // 2B. FIREBASE CLOUD BACKUP & SYNC CARD
+            item {
+                FirebaseCloudSyncCard(
+                    displayName = fullName,
+                    email = user?.email ?: "",
+                    accountNumber = user?.accountNumber ?: 0L,
+                    storageUsedBytes = usedBytes,
+                    onShowMessage = onShowMessage
+                )
+            }
+
             // 3. GENERAL STORAGE ANALYSIS CARD
             item {
                 Card(
@@ -889,6 +976,7 @@ fun AccountProfilePage(
                             Button(
                                 onClick = {
                                     coroutineScope.launch {
+                                        signOutFirebase(context, coroutineScope)
                                         authManager?.logout()
                                         onLogout()
                                         onShowMessage(context.getString(R.string.account_logged_out_success))

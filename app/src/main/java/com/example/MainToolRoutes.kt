@@ -171,7 +171,9 @@ internal fun ActiveToolRouteHost(
         }
 
         else -> {
-            onSetActiveToolId(null)
+            LaunchedEffect(toolId) {
+                onSetActiveToolId(null)
+            }
         }
     }
 }

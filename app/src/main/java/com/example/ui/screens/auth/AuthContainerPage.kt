@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.MarkEmailRead
+import androidx.compose.material.icons.filled.PhonelinkLock
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -78,9 +79,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.HorizontalDivider
+import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.R
+import com.example.data.firebase.GoogleSignInButton
+import com.example.data.firebase.attemptAutoSignIn
 import com.example.data.local.AuthManager
 import com.example.data.local.AuthSessionState
 import com.example.ui.components.BackgroundAtmosphere
@@ -138,6 +143,16 @@ fun AuthContainerPage(
                     when (state) {
                         is AuthSessionState.RestoringSession -> {
                             SessionRestoringCard(isDark = isDark, primaryAccent = primaryAccent)
+                        }
+
+                        is AuthSessionState.DeviceConflict -> {
+                            DeviceActiveConflictScreen(
+                                state = state,
+                                authManager = authManager,
+                                isDark = isDark,
+                                primaryAccent = primaryAccent,
+                                onShowMessage = onShowMessage
+                            )
                         }
 
                         is AuthSessionState.AwaitingVerification -> {
@@ -249,6 +264,25 @@ private fun EmailAuthScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember(initialNotice) { mutableStateOf(initialNotice) }
 
+    LaunchedEffect(Unit) {
+        val credentialManager = CredentialManager.create(context)
+        attemptAutoSignIn(
+            context = context,
+            credentialManager = credentialManager,
+            onAuthSuccess = { fbUser ->
+                if (fbUser != null && authManager.currentUser.value == null) {
+                    authManager.completeFirebaseGoogleSignIn(
+                        firebaseUid = fbUser.uid,
+                        email = fbUser.email,
+                        displayName = fbUser.displayName
+                    )
+                }
+            },
+            onUnauthenticated = {},
+            scope = scope
+        )
+    }
+
     val submitEmail: () -> Unit = {
         focusManager.clearFocus()
         if (!isLoading) {
@@ -355,6 +389,43 @@ private fun EmailAuthScreen(
                     )
                 }
             }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                HorizontalDivider(
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                )
+                Text(
+                    text = stringResource(R.string.auth_or_divider),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                HorizontalDivider(
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                )
+            }
+
+            GoogleSignInButton(
+                enabled = !isLoading,
+                onAuthSuccess = { fbUser ->
+                    if (fbUser != null) {
+                        val account = authManager.completeFirebaseGoogleSignIn(
+                            firebaseUid = fbUser.uid,
+                            email = fbUser.email,
+                            displayName = fbUser.displayName
+                        )
+                        onShowMessage(context.getString(R.string.auth_signed_in_snackbar, account.email))
+                    }
+                },
+                onAuthError = { msg ->
+                    errorMessage = msg
+                }
+            )
 
             OutlinedButton(
                 onClick = {
@@ -487,7 +558,10 @@ private fun OtpVerificationScreen(
                 Spacer(modifier = Modifier.width(4.dp))
 
                 Text(
-                    text = stringResource(R.string.auth_verification_title),
+                    text = stringResource(
+                        if (state.isRecoveryMode) R.string.auth_recovery_title
+                        else R.string.auth_verification_title
+                    ),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -511,7 +585,10 @@ private fun OtpVerificationScreen(
             }
 
             Text(
-                text = stringResource(R.string.auth_enter_code_prompt),
+                text = stringResource(
+                    if (state.isRecoveryMode) R.string.auth_enter_recovery_code_prompt
+                    else R.string.auth_enter_code_prompt
+                ),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -620,7 +697,10 @@ private fun OtpVerificationScreen(
                     )
                 } else {
                     Text(
-                        text = stringResource(R.string.auth_verify_button),
+                        text = stringResource(
+                            if (state.isRecoveryMode) R.string.auth_verify_recovery_button
+                            else R.string.auth_verify_button
+                        ),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -635,7 +715,11 @@ private fun OtpVerificationScreen(
                         errorMessage = null
                         infoMessage = null
                         scope.launch {
-                            val res = authManager.requestVerificationCode(state.email)
+                            val res = if (state.isRecoveryMode) {
+                                authManager.requestRecoveryCode(state.email)
+                            } else {
+                                authManager.requestVerificationCode(state.email)
+                            }
                             isResending = false
                             res.onSuccess {
                                 codeInput = ""
@@ -673,6 +757,159 @@ private fun OtpVerificationScreen(
                     } else {
                         primaryAccent
                     }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceActiveConflictScreen(
+    state: AuthSessionState.DeviceConflict,
+    authManager: AuthManager,
+    isDark: Boolean,
+    primaryAccent: Color,
+    onShowMessage: (String) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var isRequestingRecovery by remember { mutableStateOf(false) }
+    var recoveryError by remember { mutableStateOf<String?>(null) }
+
+    BackHandler(enabled = !isRequestingRecovery) {
+        authManager.backToEmailEntry()
+    }
+
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isDark) {
+                Color(0xFF0F172A).copy(alpha = 0.90f)
+            } else {
+                Color.White.copy(alpha = 0.96f)
+            }
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        border = BorderStroke(
+            1.dp,
+            if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFD4E9F8)
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("auth_device_conflict_screen")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFF59E0B).copy(alpha = 0.14f))
+                    .border(1.5.dp, Color(0xFFF59E0B).copy(alpha = 0.45f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PhonelinkLock,
+                    contentDescription = stringResource(R.string.auth_device_conflict_title),
+                    tint = Color(0xFFF59E0B),
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+
+            Text(
+                text = stringResource(R.string.auth_device_conflict_title),
+                fontSize = 19.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = primaryAccent.copy(alpha = 0.10f),
+                border = BorderStroke(1.dp, primaryAccent.copy(alpha = 0.25f))
+            ) {
+                Text(
+                    text = state.email,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = primaryAccent,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                )
+            }
+
+            AuthErrorBanner(message = state.message)
+
+            Text(
+                text = stringResource(R.string.auth_device_conflict_desc),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                lineHeight = 18.sp
+            )
+
+            if (!recoveryError.isNullOrBlank()) {
+                AuthErrorBanner(message = recoveryError!!)
+            }
+
+            Button(
+                onClick = {
+                    if (!isRequestingRecovery) {
+                        isRequestingRecovery = true
+                        recoveryError = null
+                        scope.launch {
+                            val res = authManager.requestRecoveryCode(state.email)
+                            isRequestingRecovery = false
+                            res.onSuccess {
+                                onShowMessage(context.getString(R.string.auth_new_code_snackbar))
+                            }.onFailure { err ->
+                                recoveryError = err.message ?: context.getString(R.string.auth_send_code_error)
+                            }
+                        }
+                    }
+                },
+                enabled = !isRequestingRecovery,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = primaryAccent),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("auth_recover_device_button")
+            ) {
+                if (isRequestingRecovery) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.auth_recover_device_button),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            }
+
+            OutlinedButton(
+                onClick = { authManager.backToEmailEntry() },
+                enabled = !isRequestingRecovery,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("auth_conflict_back_button")
+            ) {
+                Text(
+                    text = stringResource(R.string.auth_conflict_back_button),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }

@@ -57,3 +57,8 @@
 -keep class com.google.mlkit.** { *; }
 -dontwarn com.google.mlkit.**
 -keep class com.google.zxing.** { *; }
+
+# Keep Firebase / Firestore deserialized models
+-keep @androidx.annotation.Keep class * { *; }
+-keep class com.example.data.firebase.** { *; }
+

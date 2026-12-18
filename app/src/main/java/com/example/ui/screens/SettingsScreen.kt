@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.data.firebase.signOutFirebase
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -182,6 +183,8 @@ fun SettingsScreen(
     onRunDiagnostics: (suspend () -> DiagnosticReport)? = null,
     externalSearchQuery: String = "",
     onClearExternalSearch: () -> Unit = {},
+    activeSubPage: SettingsSubPage? = null,
+    onSelectSubPage: ((SettingsSubPage?) -> Unit)? = null,
     onSubPageChanged: (Boolean) -> Unit = {},
     requestedSubPage: SettingsSubPage? = null,
     onRequestedSubPageConsumed: () -> Unit = {}
@@ -204,23 +207,28 @@ fun SettingsScreen(
             ?: "GU"
     }
 
-    var currentSubPage by remember { mutableStateOf<SettingsSubPage?>(null) }
+    var localSubPage by remember { mutableStateOf<SettingsSubPage?>(null) }
+    val currentSubPage = if (onSelectSubPage != null) activeSubPage else localSubPage
+    val navigateToSubPage: (SettingsSubPage?) -> Unit = { target ->
+        if (onSelectSubPage != null) {
+            onSelectSubPage(target)
+        } else {
+            localSubPage = target
+            onSubPageChanged(target != null)
+        }
+    }
     var showLogoutDialog by remember { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(requestedSubPage) {
         if (requestedSubPage != null) {
-            currentSubPage = requestedSubPage
+            navigateToSubPage(requestedSubPage)
             onRequestedSubPageConsumed()
         }
     }
 
-    androidx.compose.runtime.LaunchedEffect(currentSubPage) {
-        onSubPageChanged(currentSubPage != null)
-    }
-
     // Intercept back press when inside a settings sub-page to smoothly return to the main Settings list
     BackHandler(enabled = currentSubPage != null) {
-        currentSubPage = null
+        navigateToSubPage(null)
     }
 
     AnimatedContent(
@@ -241,7 +249,7 @@ fun SettingsScreen(
                     onOpenLogin = onOpenLogin,
                     onOpenSignUp = onOpenSignUp,
                     onLogout = onLogout,
-                    onBack = { currentSubPage = null },
+                    onBack = { navigateToSubPage(null) },
                     onShowMessage = onShowMessage,
                     twoFactorEnabled = appSettings.twoFactorEnabled,
                     onToggleTwoFactor = onToggleTwoFactor,
@@ -256,7 +264,7 @@ fun SettingsScreen(
                     onToggleBiometrics = onToggleBiometrics,
                     onToggleAppLock = onToggleAppLock,
                     onOpenVault = onOpenVaultPinChange,
-                    onBack = { currentSubPage = null },
+                    onBack = { navigateToSubPage(null) },
                     onShowMessage = onShowMessage,
                     appSettings = appSettings,
                     permissionAudit = permissionAudit,
@@ -277,7 +285,7 @@ fun SettingsScreen(
 
             SettingsSubPage.NOTIFICATIONS -> {
                 NotificationsSettingsPage(
-                    onBack = { currentSubPage = null },
+                    onBack = { navigateToSubPage(null) },
                     onShowMessage = onShowMessage,
                     appSettings = appSettings,
                     onToggleMaster = onToggleNotificationsMaster,
@@ -301,7 +309,7 @@ fun SettingsScreen(
                 AppearanceSettingsPage(
                     currentTheme = currentTheme,
                     onThemeChange = onThemeChange,
-                    onBack = { currentSubPage = null },
+                    onBack = { navigateToSubPage(null) },
                     onShowMessage = onShowMessage,
                     appSettings = appSettings,
                     onAccentColorChange = onAccentColorChange,
@@ -317,7 +325,7 @@ fun SettingsScreen(
                     onCleanCache = onCleanCache,
                     onOpenStorageAnalyzer = onOpenStorageAnalyzer,
                     onOpenCleaner = onOpenCleaner,
-                    onBack = { currentSubPage = null },
+                    onBack = { navigateToSubPage(null) },
                     onShowMessage = onShowMessage,
                     appSettings = appSettings,
                     storageDevices = storageDevices,
@@ -351,14 +359,14 @@ fun SettingsScreen(
 
             SettingsSubPage.HOME_SHORTCUTS -> {
                 HomeShortcutsSettingsPage(
-                    onBack = { currentSubPage = null },
+                    onBack = { navigateToSubPage(null) },
                     onShowMessage = onShowMessage
                 )
             }
 
             SettingsSubPage.LANGUAGE -> {
                 LanguageSettingsPage(
-                    onBack = { currentSubPage = null },
+                    onBack = { navigateToSubPage(null) },
                     onShowMessage = onShowMessage,
                     appSettings = appSettings,
                     onLanguageChange = onLanguageChange,
@@ -369,7 +377,7 @@ fun SettingsScreen(
 
             SettingsSubPage.HELP_SUPPORT -> {
                 HelpSupportSettingsPage(
-                    onBack = { currentSubPage = null },
+                    onBack = { navigateToSubPage(null) },
                     onShowMessage = onShowMessage,
                     onRunDiagnostics = onRunDiagnostics
                 )
@@ -378,7 +386,7 @@ fun SettingsScreen(
             SettingsSubPage.ABOUT -> {
                 AboutSettingsPage(
                     onOpenIntro = onOpenIntro,
-                    onBack = { currentSubPage = null },
+                    onBack = { navigateToSubPage(null) },
                     onShowMessage = onShowMessage
                 )
             }
@@ -502,7 +510,7 @@ fun SettingsScreen(
                                         if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFD4E9F8),
                                         RoundedCornerShape(16.dp)
                                     )
-                                    .clickable { currentSubPage = SettingsSubPage.ACCOUNT }
+                                    .clickable { navigateToSubPage(SettingsSubPage.ACCOUNT) }
                                     .testTag("settings_profile_card")
                             ) {
                                 Row(
@@ -574,7 +582,7 @@ fun SettingsScreen(
                                             icon = info.third,
                                             iconColor = meta.first,
                                             tagKey = meta.second,
-                                            onClick = { currentSubPage = targetSubPage }
+                                            onClick = { navigateToSubPage(targetSubPage) }
                                         )
                                     }
                                 }
@@ -665,6 +673,7 @@ fun SettingsScreen(
                     onClick = {
                         showLogoutDialog = false
                         coroutineScope.launch {
+                            signOutFirebase(context, coroutineScope)
                             authManager?.logout()
                             onLogout()
                             onShowMessage(context.getString(R.string.settings_logged_out_msg))

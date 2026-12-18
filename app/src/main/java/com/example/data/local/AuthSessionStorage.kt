@@ -13,12 +13,13 @@ data class PersistedAuthSession(
     val accessToken: String,
     val refreshToken: String,
     val expiresAtEpochMs: Long,
-    val refreshExpiresAtEpochMs: Long
+    val refreshExpiresAtEpochMs: Long,
+    val accountNumber: Long = 0L
 )
 
 /**
- * Hardware-backed AES-256-GCM encrypted session storage for LinkUp authentication tokens.
- * Tokens are never persisted in plaintext SharedPreferences.
+ * Hardware-backed AES-256-GCM encrypted session storage for LinkUp authentication tokens
+ * and immutable backend-assigned numerical account IDs.
  */
 class AuthSessionStorage(context: Context) {
 
@@ -33,6 +34,7 @@ class AuthSessionStorage(context: Context) {
     fun saveSession(session: PersistedAuthSession) {
         val payload = JSONObject().apply {
             put("userId", session.userId)
+            put("accountNumber", session.accountNumber)
             put("email", session.email)
             put("fullName", session.fullName)
             put("username", session.username)
@@ -81,7 +83,8 @@ class AuthSessionStorage(context: Context) {
                 accessToken = accessToken,
                 refreshToken = refreshToken,
                 expiresAtEpochMs = obj.optLong("expiresAtEpochMs", 0L),
-                refreshExpiresAtEpochMs = obj.optLong("refreshExpiresAtEpochMs", 0L)
+                refreshExpiresAtEpochMs = obj.optLong("refreshExpiresAtEpochMs", 0L),
+                accountNumber = obj.optLong("accountNumber", 0L).coerceAtLeast(0L)
             )
         } catch (_: Exception) {
             clearSession()

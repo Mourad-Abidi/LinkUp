@@ -114,6 +114,7 @@ import com.example.ui.screens.vault.LinkUpVaultContainer
 import com.example.ui.screens.vault.VaultScreenMode
 import com.example.ui.search.UnifiedSearchBarStrip
 import com.example.ui.search.UnifiedSearchContext
+import com.example.ui.navigation.LinkUpNavigationState
 import com.example.ui.theme.LinkUpTheme
 import com.example.ui.viewmodel.LinkUpViewModel
 import com.example.data.local.AuthSessionState
@@ -479,9 +480,11 @@ fun MainAppContent(
     val favoritePaths by viewModel.favoritePaths.collectAsState()
     val isStorageAnalyzerOpen by viewModel.isStorageAnalyzerOpen.collectAsState()
     var isNearbyDevicesOpen by remember { mutableStateOf(false) }
-    var activeToolId by rememberSaveable { mutableStateOf<String?>(null) }
+    val secondaryRouteStack by viewModel.secondaryRouteStack.collectAsState()
+    val activeToolId by viewModel.activeToolId.collectAsState()
+    val settingsSubPage by viewModel.settingsSubPage.collectAsState()
     var selectedToolCategoryTab by rememberSaveable { mutableStateOf(com.example.ui.screens.ToolCategoryTab.NORMAL) }
-    var isLauncherShortcutSession by rememberSaveable { mutableStateOf(false) }
+    val isLauncherShortcutSession by viewModel.isLauncherShortcutSession.collectAsState()
     var activeGalleryInitialPath by remember { mutableStateOf<String?>(null) }
     var standaloneVideoPlayerLaunched by remember { mutableStateOf(false) }
     var musicActiveSection by remember { mutableStateOf(MusicSection.ALL_SONGS) }
@@ -490,8 +493,6 @@ fun MainAppContent(
     var vaultMode by remember { mutableStateOf(VaultScreenMode.ENTRY) }
     var blockNoteScreen by remember { mutableStateOf(BlockNoteScreen.HOME) }
     var archiveManagerMode by remember { mutableStateOf(ArchiveMode.CREATE) }
-    var isSettingsInSubPage by remember { mutableStateOf(false) }
-    var requestedSettingsSubPage by remember { mutableStateOf<com.example.ui.screens.settings.SettingsSubPage?>(null) }
     var pendingUnifiedShareFiles by remember { mutableStateOf<List<FileItem>?>(null) }
     var stagedShareFiles by remember { mutableStateOf<List<FileItem>>(emptyList()) }
     var stagedShareMode by remember { mutableStateOf(com.example.share.model.TransferMode.NEARBY_WIFI) }
@@ -560,7 +561,6 @@ fun MainAppContent(
     LaunchedEffect(activeToolId, selectedTab) {
         viewModel.resetSearchState()
         if (activeToolId == null) {
-            isLauncherShortcutSession = false
             if (selectedTab == 0) {
                 viewModel.refreshExploreStorageInsights()
             }
@@ -584,9 +584,6 @@ fun MainAppContent(
         if (activeToolId != "advanced_archive_manager" && activeToolId != "archive_master") {
             archiveManagerMode = ArchiveMode.CREATE
         }
-        if (selectedTab != 4 || activeToolId != null) {
-            isSettingsInSubPage = false
-        }
     }
 
     LaunchedEffect(
@@ -596,7 +593,7 @@ fun MainAppContent(
         blockNoteScreen,
         archiveManagerMode,
         musicActiveSection,
-        isSettingsInSubPage
+        settingsSubPage
     ) {
         viewModel.resetSearchState()
     }
@@ -622,8 +619,6 @@ fun MainAppContent(
             sheetFileItem = null
             standaloneVideoPlayerLaunched = false
             activeGalleryInitialPath = null
-            isLauncherShortcutSession = false
-            activeToolId = null
             viewModel.selectTab(2)
         }
     }
@@ -646,17 +641,16 @@ fun MainAppContent(
         sheetFileItem = null
         standaloneVideoPlayerLaunched = false
         activeGalleryInitialPath = null
-        isLauncherShortcutSession = true
-        activeToolId = route
+        viewModel.openSecondaryRoute(route, replaceRoot = true, isLauncherShortcut = true)
         onConsumeLauncherShortcut()
     }
 
     LaunchedEffect(pendingCloudOAuthRedirectUri, authState) {
         if (!authState.canAccessApp) return@LaunchedEffect
         val redirectUri = pendingCloudOAuthRedirectUri ?: return@LaunchedEffect
-        activeToolId = "quick_cloud_storage"
+        viewModel.openSecondaryRoute("quick_cloud_storage", replaceRoot = true)
         viewModel.cloudController.handleOAuthRedirect(redirectUri) {
-            activeToolId = "quick_cloud_storage"
+            viewModel.openSecondaryRoute("quick_cloud_storage", replaceRoot = true)
         }
         onConsumeCloudOAuthRedirect()
     }
@@ -664,7 +658,7 @@ fun MainAppContent(
     LaunchedEffect(widgetOpenMusicCounter, authState) {
         if (authState.canAccessApp && widgetOpenMusicCounter > handledWidgetMusicCounter) {
             handledWidgetMusicCounter = widgetOpenMusicCounter
-            activeToolId = "music_player"
+            viewModel.openSecondaryRoute("music_player", replaceRoot = true)
             if (widgetOpenFullPlayer && viewModel.musicController.state.value.currentTrack != null) {
                 viewModel.musicController.openFullPlayer()
             }
@@ -676,7 +670,7 @@ fun MainAppContent(
             handledWidgetVideoCounter = widgetOpenVideoCounter
             standaloneVideoPlayerLaunched = true
             viewModel.videoController.reopenPlayerFromBackground()
-            activeToolId = "video_player"
+            viewModel.openSecondaryRoute("video_player", replaceRoot = true)
         }
     }
 
@@ -692,17 +686,16 @@ fun MainAppContent(
             sheetFileItem = null
             standaloneVideoPlayerLaunched = false
             activeGalleryInitialPath = null
-            isLauncherShortcutSession = false
             focusedTaskIdForScreen = pendingOpenTasksTaskId
             onConsumeOpenTasksTaskId()
             initialTasksCategoryForScreen = pendingOpenTasksCategory
             onConsumeOpenTasksCategory()
-            activeToolId = if (viewModel.vaultManager.isPremiumActive()) {
-                "tasks_tool"
+            if (viewModel.vaultManager.isPremiumActive()) {
+                viewModel.openSecondaryRoute("tasks_tool", replaceRoot = true)
             } else {
                 focusedTaskIdForScreen = null
                 initialTasksCategoryForScreen = null
-                "subscription_page"
+                viewModel.openSecondaryRoute("subscription_page", replaceRoot = true)
             }
         }
     }
@@ -719,8 +712,7 @@ fun MainAppContent(
             sheetFileItem = null
             standaloneVideoPlayerLaunched = false
             activeGalleryInitialPath = null
-            isLauncherShortcutSession = false
-            activeToolId = "subscription_page"
+            viewModel.openSecondaryRoute("subscription_page", replaceRoot = true)
         }
     }
 
@@ -929,7 +921,7 @@ fun MainAppContent(
                         loginHintEmail = pendingGoogleGmailHint,
                         reconnectAccountId = pendingGoogleReconnectAccountId
                     ) {
-                        activeToolId = "quick_cloud_storage"
+                        viewModel.openSecondaryRoute("quick_cloud_storage", replaceRoot = true)
                     }
                 } else {
                     viewModel.cloudController.onGoogleAuthFailed("Google did not return an access token for Drive.")
@@ -1018,7 +1010,7 @@ fun MainAppContent(
                                 loginHintEmail = trimmedHint,
                                 reconnectAccountId = reconnectAccountId
                             ) {
-                                activeToolId = "quick_cloud_storage"
+                                viewModel.openSecondaryRoute("quick_cloud_storage", replaceRoot = true)
                             }
                         } else {
                             fallbackToGooglePkceBrowser(trimmedHint, reconnectAccountId, null)
@@ -1090,7 +1082,7 @@ fun MainAppContent(
         } else if (com.example.data.video.VideoLibraryStore.isVideoFileItem(file) || hasMixedVideoStream) {
             standaloneVideoPlayerLaunched = true
             viewModel.videoController.openVideoFromFile(file)
-            activeToolId = "video_player"
+            viewModel.openSecondaryRoute("video_player")
         } else if (com.example.data.music.MusicFormatPolicy.isAudioOnlySupportedMusicItem(context, file)) {
             viewModel.playAudio(file)
             viewModel.musicController.openFullPlayer()
@@ -1100,7 +1092,7 @@ fun MainAppContent(
             file.extension.lowercase() in listOf("txt", "json", "xml", "md", "csv", "log", "kt", "java", "html", "css", "js", "ini", "yaml", "yml", "properties")
         ) {
             viewModel.openTextEditor(file)
-            activeToolId = "text_editor"
+            viewModel.openSecondaryRoute("text_editor")
         } else if (file.category == FileCategory.PDF ||
             file.extension.lowercase() in listOf("pdf", "doc", "docx", "odt", "rtf", "pptx", "xlsx", "ppt", "xls")
         ) {
@@ -1136,15 +1128,15 @@ fun MainAppContent(
             if (!openedWithIntent) {
                 when (file.category) {
                     FileCategory.IMAGES -> openImageInInternalViewer(file)
-                    FileCategory.VIDEOS -> activeToolId = "video_player"
-                    FileCategory.AUDIO -> activeToolId = "music_player"
+                    FileCategory.VIDEOS -> viewModel.openSecondaryRoute("video_player")
+                    FileCategory.AUDIO -> viewModel.openSecondaryRoute("music_player")
                     FileCategory.PDF -> {
                         viewModel.openDocumentReader(file)
                     }
                     FileCategory.DOCUMENTS -> {
                         viewModel.openDocumentReader(file)
                     }
-                    FileCategory.ARCHIVES -> activeToolId = "extract_archive"
+                    FileCategory.ARCHIVES -> viewModel.openSecondaryRoute("extract_archive")
                     else -> sheetFileItem = file
                 }
             }
@@ -1205,7 +1197,7 @@ fun MainAppContent(
                 viewModel.videoController.exitPlayerWithoutBackground()
                 if (standaloneVideoPlayerLaunched) {
                     standaloneVideoPlayerLaunched = false
-                    activeToolId = null
+                    viewModel.popSecondaryRoute()
                 }
             }
         } else if (musicState.isFullPlayerOpen) {
@@ -1215,8 +1207,9 @@ fun MainAppContent(
         } else if (activeToolId != null) {
             activeGalleryInitialPath = null
             standaloneVideoPlayerLaunched = false
-            isLauncherShortcutSession = false
-            activeToolId = null
+            viewModel.popSecondaryRoute()
+        } else if (selectedTab == 4 && settingsSubPage != null) {
+            viewModel.openSettingsSubPage(null)
         } else if (viewModel.isMultiSelectMode) {
             viewModel.clearSelection()
         } else if (selectedTab == 1 && viewModel.navigateUp()) {
@@ -1304,11 +1297,38 @@ fun MainAppContent(
         return
     }
 
-    val hideBottomNavForShortcut = isLauncherShortcutSession && activeToolId != null
     val isFullScreenDocReaderOpen = activeReaderDocument != null
     val isVideoPlayerShowing = (videoPlaybackState.isPlayerOpen || videoPlaybackState.isFullscreen) &&
         videoPlaybackState.currentVideo != null
     val isFullMusicPlayerShowing = musicState.isFullPlayerOpen && musicState.currentTrack != null
+    val navigationState = remember(
+        selectedTab,
+        secondaryRouteStack,
+        settingsSubPage,
+        isFullScreenDocReaderOpen,
+        isVideoPlayerShowing,
+        isFullMusicPlayerShowing,
+        directImageViewerSession,
+        isNotificationCenterOpen,
+        isProfileOpen,
+        isVaultDialogOpen,
+        isAppLocked
+    ) {
+        LinkUpNavigationState(
+            selectedTab = selectedTab,
+            secondaryRouteStack = secondaryRouteStack,
+            settingsSubPage = settingsSubPage,
+            isDocumentReaderOpen = isFullScreenDocReaderOpen,
+            isVideoPlayerOpen = isVideoPlayerShowing,
+            isMusicFullPlayerOpen = isFullMusicPlayerShowing,
+            isImageViewerOpen = directImageViewerSession != null,
+            isNotificationCenterOpen = isNotificationCenterOpen,
+            isProfileOverlayOpen = isProfileOpen,
+            isVaultDialogOpen = isVaultDialogOpen,
+            isAppLocked = isAppLocked
+        )
+    }
+    val isSettingsInSubPage = navigationState.isSettingsInSubPage
     val activeCloudAccountName = cloudAccounts
         .firstOrNull { it.id == cloudBrowserState.activeAccountId }
         ?.storageName
@@ -1431,13 +1451,13 @@ fun MainAppContent(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            if (!isFullScreenDocReaderOpen && !isVideoPlayerShowing) {
+            if (navigationState.shouldShowTopBarAndFooter) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     LinkUpTopBar(
                         onThemeToggleClick = { viewModel.toggleTheme() },
                         onSearchClick = { viewModel.toggleSearch() },
-                        onPremiumClick = { activeToolId = "subscription_page" },
-                        onProfileClick = { activeToolId = "account_profile" },
+                        onPremiumClick = { viewModel.openSecondaryRoute("subscription_page") },
+                        onProfileClick = { viewModel.openSecondaryRoute("account_profile") },
                         unreadNotifications = unreadNotificationsCount,
                         onNotificationsClick = { viewModel.openNotificationCenter() },
                         isSearchActive = isSearchExpanded && searchContext.isSearchAvailable,
@@ -1463,35 +1483,34 @@ fun MainAppContent(
             }
         },
         bottomBar = {
-            if (!isFullScreenDocReaderOpen && !isVideoPlayerShowing) {
+            val showBgVideoMiniBar = videoPlaybackState.isBackgroundAudioActive &&
+                videoPlaybackState.currentVideo != null &&
+                !videoPlaybackState.isPlayerOpen &&
+                !videoPlaybackState.isFullscreen
+            if (navigationState.shouldShowTopBarAndFooter &&
+                (showBgVideoMiniBar || navigationState.shouldShowBottomNav)
+            ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    if (videoPlaybackState.isBackgroundAudioActive &&
-                        videoPlaybackState.currentVideo != null &&
-                        !videoPlaybackState.isPlayerOpen &&
-                        !videoPlaybackState.isFullscreen
-                    ) {
+                    if (showBgVideoMiniBar) {
                         com.example.ui.screens.videos.BackgroundVideoMiniBar(
                             playbackState = videoPlaybackState,
                             onOpenPlayer = {
                                 standaloneVideoPlayerLaunched = true
                                 viewModel.videoController.reopenPlayerFromBackground()
-                                activeToolId = "video_player"
+                                viewModel.openSecondaryRoute("video_player")
                             },
                             onTogglePlayPause = { viewModel.videoController.togglePlayPause() },
                             onStop = { viewModel.videoController.stopBackgroundPlayback() }
                         )
                     }
-                    if (!hideBottomNavForShortcut) {
+                    if (navigationState.shouldShowBottomNav) {
                         LinkUpBottomNav(
                             selectedTab = selectedTab,
                             onTabSelected = { tab ->
                                 if (videoPlaybackState.isPlayerOpen && !videoPlaybackState.isBackgroundAudioActive) {
                                     viewModel.videoController.exitPlayerWithoutBackground()
                                 }
-                                viewModel.resetSearchState()
                                 standaloneVideoPlayerLaunched = false
-                                isLauncherShortcutSession = false
-                                activeToolId = null
                                 viewModel.selectTab(tab)
                             }
                         )
@@ -1549,8 +1568,14 @@ fun MainAppContent(
                     stagedShareFiles = stagedShareFiles,
                     stagedShareMode = stagedShareMode,
                     stagedShareRequestKey = stagedShareRequestKey,
-                    onSetActiveToolId = { activeToolId = it },
-                    onClearLauncherShortcutSession = { isLauncherShortcutSession = false },
+                    onSetActiveToolId = { target ->
+                        if (target == null) {
+                            viewModel.popSecondaryRoute()
+                        } else {
+                            viewModel.openSecondaryRoute(target)
+                        }
+                    },
+                    onClearLauncherShortcutSession = { viewModel.clearSecondaryRoutes() },
                     onClearGalleryInitialPath = { activeGalleryInitialPath = null },
                     onSetStandaloneVideoPlayerLaunched = { standaloneVideoPlayerLaunched = it },
                     onSetMusicActiveSection = { musicActiveSection = it },
@@ -1604,16 +1629,16 @@ fun MainAppContent(
                             recentFiles = recentFiles,
                             notes = allNotes,
                             isPlayingAudio = isPlayingAudio,
-                            onFreeUpSpace = { activeToolId = "discovery_large_files" },
-                            onFindDuplicates = { activeToolId = "discovery_duplicates" },
-                            onOrganizeDownloads = { activeToolId = "discovery_old_downloads" },
-                            onProtectFiles = { activeToolId = "private_vault" },
+                            onFreeUpSpace = { viewModel.openSecondaryRoute("discovery_large_files") },
+                            onFindDuplicates = { viewModel.openSecondaryRoute("discovery_duplicates") },
+                            onOrganizeDownloads = { viewModel.openSecondaryRoute("discovery_old_downloads") },
+                            onProtectFiles = { viewModel.openSecondaryRoute("private_vault") },
                             onCategoryClick = { cat ->
                                 viewModel.selectTab(1)
                                 viewModel.setFilterCategory(cat)
                             },
                             onToggleAudio = { viewModel.toggleAudioPlayback() },
-                            onOpenNote = { _ -> activeToolId = "block_note" },
+                            onOpenNote = { _ -> viewModel.openSecondaryRoute("block_note") },
                             onNewNote = {
                                 viewModel.addNote("Quick Task ${System.currentTimeMillis() % 1000}", "Created from Explore tab", category = "TASKS")
                             },
@@ -1621,16 +1646,16 @@ fun MainAppContent(
                             onFileClick = { file -> openFileItem(file) },
                             onOpenStorageDashboard = {
                                 viewModel.selectManagedStorage(StorageSource.LOCAL)
-                                activeToolId = "storage_analyzer"
+                                viewModel.openSecondaryRoute("storage_analyzer")
                             },
                             onOpenTool = { toolId ->
                                 if ((toolId == "tasks_tool" || toolId == "hidden_files") && !viewModel.vaultManager.isPremiumActive()) {
-                                    activeToolId = "subscription_page"
+                                    viewModel.openSecondaryRoute("subscription_page")
                                 } else {
-                                    activeToolId = toolId
+                                    viewModel.openSecondaryRoute(toolId)
                                 }
                             },
-                            onOpenPremium = { activeToolId = "subscription_page" },
+                            onOpenPremium = { viewModel.openSecondaryRoute("subscription_page") },
                             vaultManager = viewModel.vaultManager,
                             musicUiState = musicState,
                             onMusicPrevious = { viewModel.musicController.skipPrevious() },
@@ -1639,7 +1664,7 @@ fun MainAppContent(
                             onRefreshStorageInsights = { viewModel.refreshExploreStorageInsights() },
                             onAddTask = { title, details ->
                                 if (!viewModel.vaultManager.isPremiumActive()) {
-                                    activeToolId = "subscription_page"
+                                    viewModel.openSecondaryRoute("subscription_page")
                                 } else {
                                     viewModel.createTask(
                                         title = title,
@@ -1651,38 +1676,38 @@ fun MainAppContent(
                             tasks = allTasks,
                             onOpenTasksPage = {
                                 if (!viewModel.vaultManager.isPremiumActive()) {
-                                    activeToolId = "subscription_page"
+                                    viewModel.openSecondaryRoute("subscription_page")
                                 } else {
                                     initialTasksCategoryForScreen = null
-                                    activeToolId = "tasks_tool"
+                                    viewModel.openSecondaryRoute("tasks_tool")
                                 }
                             },
                             onOpenUpcomingTasks = {
                                 if (!viewModel.vaultManager.isPremiumActive()) {
-                                    activeToolId = "subscription_page"
+                                    viewModel.openSecondaryRoute("subscription_page")
                                 } else {
                                     initialTasksCategoryForScreen = com.example.data.model.TaskCategoryTab.UPCOMING
-                                    activeToolId = "tasks_tool"
+                                    viewModel.openSecondaryRoute("tasks_tool")
                                 }
                             },
                             onOpenTaskDetails = { task ->
                                 if (!viewModel.vaultManager.isPremiumActive()) {
-                                    activeToolId = "subscription_page"
+                                    viewModel.openSecondaryRoute("subscription_page")
                                 } else {
                                     focusedTaskIdForScreen = task.id
-                                    activeToolId = "tasks_tool"
+                                    viewModel.openSecondaryRoute("tasks_tool")
                                 }
                             },
                             onToggleTaskComplete = { task ->
                                 if (viewModel.vaultManager.isPremiumActive()) {
                                     viewModel.toggleTaskCompletion(task)
                                 } else {
-                                    activeToolId = "subscription_page"
+                                    viewModel.openSecondaryRoute("subscription_page")
                                 }
                             },
                             onCreateTask = { title, desc, dueAt, hasTime, priority, reminder, reminderAt, repeat ->
                                 if (!viewModel.vaultManager.isPremiumActive()) {
-                                    activeToolId = "subscription_page"
+                                    viewModel.openSecondaryRoute("subscription_page")
                                 } else {
                                     viewModel.createTask(
                                         title = title,
@@ -1696,17 +1721,17 @@ fun MainAppContent(
                                     )
                                 }
                             },
-                            onOpenLargeFiles = { activeToolId = "discovery_large_files" },
-                            onOpenDuplicateFiles = { activeToolId = "discovery_duplicates" },
-                            onOpenEmptyFolders = { activeToolId = "discovery_empty_folders" },
-                            onOpenOldDownloads = { activeToolId = "discovery_old_downloads" },
-                            onOpenRecentlyModified = { activeToolId = "discovery_recently_modified" },
+                            onOpenLargeFiles = { viewModel.openSecondaryRoute("discovery_large_files") },
+                            onOpenDuplicateFiles = { viewModel.openSecondaryRoute("discovery_duplicates") },
+                            onOpenEmptyFolders = { viewModel.openSecondaryRoute("discovery_empty_folders") },
+                            onOpenOldDownloads = { viewModel.openSecondaryRoute("discovery_old_downloads") },
+                            onOpenRecentlyModified = { viewModel.openSecondaryRoute("discovery_recently_modified") },
                             externalSearchQuery = searchQuery,
                             externalTypeFilter = searchTypeFilter,
                             onClearExternalSearch = { viewModel.clearSearchQuery() },
                             onCreateTaskFull = { item ->
                                 if (!viewModel.vaultManager.isPremiumActive()) {
-                                    activeToolId = "subscription_page"
+                                    viewModel.openSecondaryRoute("subscription_page")
                                 } else {
                                     viewModel.createTask(
                                         title = item.title,
@@ -1768,7 +1793,7 @@ fun MainAppContent(
                                         }
                                         if (match != null) {
                                             viewModel.cloudController.openAccountFolder(match)
-                                            activeToolId = "quick_cloud_storage"
+                                            viewModel.openSecondaryRoute("quick_cloud_storage")
                                         } else {
                                             viewModel.setSource(source)
                                         }
@@ -1850,7 +1875,7 @@ fun MainAppContent(
                             cloudAccounts = cloudAccounts,
                             onStorageClick = { dev ->
                                 when (dev.source) {
-                                    StorageSource.ADD_STORAGE -> activeToolId = "quick_cloud_storage"
+                                    StorageSource.ADD_STORAGE -> viewModel.openSecondaryRoute("quick_cloud_storage")
                                     StorageSource.GOOGLE_DRIVE -> {
                                         val match = cloudAccounts.firstOrNull { acc ->
                                             (acc.id == dev.mountPath || acc.provider == com.example.data.cloud.CloudProvider.GOOGLE_DRIVE) &&
@@ -1859,17 +1884,17 @@ fun MainAppContent(
                                         }
                                         if (match != null) {
                                             viewModel.selectManagedStorage(StorageSource.GOOGLE_DRIVE, match.id)
-                                            activeToolId = "storage_analyzer"
+                                            viewModel.openSecondaryRoute("storage_analyzer")
                                         } else {
                                             viewModel.showSnackbar(context.getString(R.string.storage_mgmt_unavailable_desc))
-                                            activeToolId = "quick_cloud_storage"
+                                            viewModel.openSecondaryRoute("quick_cloud_storage")
                                         }
                                     }
                                     else -> {
                                         val liveDevice = storageDevices.firstOrNull { it.source == dev.source && it.isConnected }
                                         if (liveDevice != null || dev.isConnected) {
                                             viewModel.selectManagedStorage(dev.source)
-                                            activeToolId = "storage_analyzer"
+                                            viewModel.openSecondaryRoute("storage_analyzer")
                                         } else {
                                             viewModel.refreshStorageDevices()
                                             viewModel.showSnackbar(context.getString(R.string.storage_mgmt_unavailable_desc))
@@ -1878,22 +1903,21 @@ fun MainAppContent(
                                 }
                             },
                             onQuickAccessClick = { toolId ->
-                                isLauncherShortcutSession = true
-                                activeToolId = toolId
+                                viewModel.openSecondaryRoute(toolId, isLauncherShortcut = true)
                             },
                             onFileClick = { file -> openFileItem(file) },
                             onFileFavoriteToggle = { file -> viewModel.toggleFavorite(file) },
                             onFileMoreClick = { file -> sheetFileItem = file },
                             onOpenStorageAnalyzer = {
                                 viewModel.selectManagedStorage(StorageSource.LOCAL)
-                                activeToolId = "storage_analyzer"
+                                viewModel.openSecondaryRoute("storage_analyzer")
                             },
-                            onOpenLargeFiles = { activeToolId = "large_files" },
-                            onOpenVault = { activeToolId = "private_vault" },
-                            onOpenConverter = { activeToolId = "file_converter" },
-                            onOpenWifiTransfer = { activeToolId = "nearby_devices" },
-                            onOpenAiAssistant = { activeToolId = "ai_file_assistant" },
-                            onOpenRecentFiles = { activeToolId = "recent_files" },
+                            onOpenLargeFiles = { viewModel.openSecondaryRoute("large_files") },
+                            onOpenVault = { viewModel.openSecondaryRoute("private_vault") },
+                            onOpenConverter = { viewModel.openSecondaryRoute("file_converter") },
+                            onOpenWifiTransfer = { viewModel.openSecondaryRoute("nearby_devices") },
+                            onOpenAiAssistant = { viewModel.openSecondaryRoute("ai_file_assistant") },
+                            onOpenRecentFiles = { viewModel.openSecondaryRoute("recent_files") },
                             onSeeAllTools = { viewModel.selectTab(3) },
                             externalSearchQuery = searchQuery,
                             externalTypeFilter = searchTypeFilter,
@@ -1903,16 +1927,16 @@ fun MainAppContent(
                         3 -> ToolsScreen(
                             onToolClick = { toolId ->
                                 if ((toolId == "tasks_tool" || toolId == "hidden_files") && !viewModel.vaultManager.isPremiumActive()) {
-                                    activeToolId = "subscription_page"
+                                    viewModel.openSecondaryRoute("subscription_page")
                                 } else {
                                     if (toolId == "storage_analyzer") {
                                         viewModel.selectManagedStorage(StorageSource.LOCAL)
                                     }
-                                    activeToolId = toolId
+                                    viewModel.openSecondaryRoute(toolId)
                                 }
                             },
                             isPremiumActive = isPremiumActive,
-                            onOpenPremiumPaywall = { activeToolId = "subscription_page" },
+                            onOpenPremiumPaywall = { viewModel.openSecondaryRoute("subscription_page") },
                             isPrivateVaultEnabled = appSettings.privateVaultEnabled,
                             showHiddenSpace = appSettings.showHiddenFiles,
                             externalSearchQuery = searchQuery,
@@ -1935,40 +1959,34 @@ fun MainAppContent(
                                 viewModel.setAppLockEnabled(enabled)
                                 viewModel.showSnackbar(if (enabled) "App Lock enabled" else "App Lock disabled")
                             },
-                            onOpenVaultPinChange = { activeToolId = "private_vault" },
+                            onOpenVaultPinChange = { viewModel.openSecondaryRoute("private_vault") },
                             onCleanCache = { viewModel.cleanJunkCache() },
-                            onOpenPremium = { activeToolId = "subscription_page" },
-                            onOpenAccountProfile = { activeToolId = "account_profile" },
+                            onOpenPremium = { viewModel.openSecondaryRoute("subscription_page") },
+                            onOpenAccountProfile = { viewModel.openSecondaryRoute("account_profile") },
                             onOpenNotifications = { viewModel.openNotificationCenter() },
                             onOpenStorageAnalyzer = {
                                 viewModel.selectManagedStorage(StorageSource.LOCAL)
-                                activeToolId = "storage_analyzer"
+                                viewModel.openSecondaryRoute("storage_analyzer")
                             },
-                            onOpenCleaner = { activeToolId = "clean_duplicates" },
+                            onOpenCleaner = { viewModel.openSecondaryRoute("clean_duplicates") },
                             onShowMessage = { msg -> viewModel.showSnackbar(msg) },
                             vaultManager = viewModel.vaultManager,
                             storageDevices = storageDevices,
                             authManager = viewModel.authManager,
                             onOpenLogin = {
-                                activeToolId = null
-                                isLauncherShortcutSession = false
                                 viewModel.selectTab(2)
                                 viewModel.authManager.exitGuestToLogin()
                             },
                             onOpenSignUp = {
-                                activeToolId = null
-                                isLauncherShortcutSession = false
                                 viewModel.selectTab(2)
                                 viewModel.authManager.exitGuestToLogin()
                             },
                             onLogout = {
-                                activeToolId = null
-                                isLauncherShortcutSession = false
                                 viewModel.closeProfile()
                                 viewModel.selectTab(2)
                             },
                             onOpenIntro = {
-                                activeToolId = "intro_pages"
+                                viewModel.openSecondaryRoute("intro_pages")
                             },
                             appSettings = appSettings,
                             cacheSizeBytes = cacheSizeBytes,
@@ -2047,9 +2065,8 @@ fun MainAppContent(
                             onRunDiagnostics = { viewModel.runDiagnosticsReport() },
                             externalSearchQuery = searchQuery,
                             onClearExternalSearch = { viewModel.clearSearchQuery() },
-                            onSubPageChanged = { isSettingsInSubPage = it },
-                            requestedSubPage = requestedSettingsSubPage,
-                            onRequestedSubPageConsumed = { requestedSettingsSubPage = null }
+                            activeSubPage = settingsSubPage,
+                            onSelectSubPage = { subPage -> viewModel.openSettingsSubPage(subPage) }
                         )
                     }
                 }
@@ -2069,12 +2086,10 @@ fun MainAppContent(
             },
             onCopy = { file ->
                 viewModel.copyFileToClipboard(file)
-                activeToolId = null
                 viewModel.selectTab(1)
             },
             onCut = { file ->
                 viewModel.cutFileToClipboard(file)
-                activeToolId = null
                 viewModel.selectTab(1)
             },
             onRename = { file, newName -> viewModel.renameFile(file, newName) },
@@ -2100,7 +2115,7 @@ fun MainAppContent(
                 when {
                     cloudAccounts.isEmpty() -> {
                         viewModel.showSnackbar(context.getString(R.string.msg_connect_cloud_first))
-                        activeToolId = "quick_cloud_storage"
+                        viewModel.openSecondaryRoute("quick_cloud_storage")
                     }
                     cloudAccounts.size == 1 -> {
                         viewModel.cloudController.uploadLocalFileToCloud(cloudAccounts.first().id, file)
@@ -2115,7 +2130,7 @@ fun MainAppContent(
             },
             onOpenByPath = { file ->
                 viewModel.openByPath(file)
-                activeToolId = null
+                viewModel.clearSecondaryRoutes()
             },
             confirmBeforeDelete = appSettings.confirmBeforeDelete
         )
@@ -2199,49 +2214,42 @@ fun MainAppContent(
                     "", "notification_center" -> viewModel.closeNotificationCenter()
                     "tasks_tool", "tasks" -> {
                         if (!viewModel.vaultManager.isPremiumActive()) {
-                            activeToolId = "subscription_page"
+                            viewModel.openSecondaryRoute("subscription_page", replaceRoot = true)
                         } else {
                             focusedTaskIdForScreen = entity.targetArg?.toLongOrNull()
-                            activeToolId = "tasks_tool"
+                            viewModel.openSecondaryRoute("tasks_tool", replaceRoot = true)
                         }
                         viewModel.closeNotificationCenter()
                     }
                     "linkup_share", "nearby_devices" -> {
-                        activeToolId = "linkup_share"
+                        viewModel.openSecondaryRoute("linkup_share", replaceRoot = true)
                         viewModel.closeNotificationCenter()
                     }
                     "remote_sharing", "secure_sharing" -> {
-                        activeToolId = "remote_sharing"
+                        viewModel.openSecondaryRoute("remote_sharing", replaceRoot = true)
                         viewModel.closeNotificationCenter()
                     }
                     "settings_about" -> {
-                        requestedSettingsSubPage = com.example.ui.screens.settings.SettingsSubPage.ABOUT
-                        activeToolId = null
-                        viewModel.selectTab(4)
+                        viewModel.navigateToSettingsSubPage(com.example.ui.screens.settings.SettingsSubPage.ABOUT)
                         viewModel.closeNotificationCenter()
                     }
                     "settings_notifications" -> {
-                        requestedSettingsSubPage = com.example.ui.screens.settings.SettingsSubPage.NOTIFICATIONS
-                        activeToolId = null
-                        viewModel.selectTab(4)
+                        viewModel.navigateToSettingsSubPage(com.example.ui.screens.settings.SettingsSubPage.NOTIFICATIONS)
                         viewModel.closeNotificationCenter()
                     }
                     "home" -> {
-                        activeToolId = null
                         viewModel.selectTab(2)
                         viewModel.closeNotificationCenter()
                     }
                     else -> {
-                        activeToolId = route
+                        viewModel.openSecondaryRoute(route, replaceRoot = true)
                         viewModel.closeNotificationCenter()
                     }
                 }
             },
             onOpenSettings = {
+                viewModel.navigateToSettingsSubPage(com.example.ui.screens.settings.SettingsSubPage.NOTIFICATIONS)
                 viewModel.closeNotificationCenter()
-                requestedSettingsSubPage = com.example.ui.screens.settings.SettingsSubPage.NOTIFICATIONS
-                activeToolId = null
-                viewModel.selectTab(4)
             }
         )
     }
@@ -2262,7 +2270,7 @@ fun MainAppContent(
                     viewModel.musicController.closeFullPlayer()
                 }
                 viewModel.closeDocumentReader()
-                activeToolId = "linkup_share"
+                viewModel.openSecondaryRoute("linkup_share")
             },
             onSelectRemoteShare = { chosen ->
                 pendingUnifiedShareFiles = null
@@ -2276,7 +2284,7 @@ fun MainAppContent(
                     viewModel.musicController.closeFullPlayer()
                 }
                 viewModel.closeDocumentReader()
-                activeToolId = "linkup_share"
+                viewModel.openSecondaryRoute("linkup_share")
             }
         )
     }
@@ -2289,34 +2297,28 @@ fun MainAppContent(
             categoryBreakdown = viewModel.getCategoryStorageBreakdown(),
             onCleanCache = { viewModel.cleanJunkCache() },
             onOpenStorageAnalyzer = {
-                viewModel.closeProfile()
                 viewModel.selectManagedStorage(StorageSource.LOCAL)
-                activeToolId = "storage_analyzer"
+                viewModel.openSecondaryRoute("storage_analyzer")
+                viewModel.closeProfile()
             },
             onOpenPremium = {
+                viewModel.openSecondaryRoute("subscription_page")
                 viewModel.closeProfile()
-                activeToolId = "subscription_page"
             },
             authManager = viewModel.authManager,
             onOpenLogin = {
-                viewModel.closeProfile()
-                activeToolId = null
-                isLauncherShortcutSession = false
                 viewModel.selectTab(2)
+                viewModel.closeProfile()
                 viewModel.authManager.exitGuestToLogin()
             },
             onOpenSignUp = {
-                viewModel.closeProfile()
-                activeToolId = null
-                isLauncherShortcutSession = false
                 viewModel.selectTab(2)
+                viewModel.closeProfile()
                 viewModel.authManager.exitGuestToLogin()
             },
             onLogout = {
-                viewModel.closeProfile()
-                activeToolId = null
-                isLauncherShortcutSession = false
                 viewModel.selectTab(2)
+                viewModel.closeProfile()
             },
             onBack = { viewModel.closeProfile() },
             onShowMessage = { msg -> viewModel.showSnackbar(msg) },
@@ -2330,7 +2332,7 @@ fun MainAppContent(
     LaunchedEffect(isPremiumOpen) {
         if (isPremiumOpen) {
             viewModel.closePremium()
-            activeToolId = "subscription_page"
+            viewModel.openSecondaryRoute("subscription_page")
         }
     }
 
@@ -2448,7 +2450,7 @@ fun MainAppContent(
                 viewModel.videoController.exitPlayerWithoutBackground()
                 if (standaloneVideoPlayerLaunched) {
                     standaloneVideoPlayerLaunched = false
-                    activeToolId = null
+                    viewModel.popSecondaryRoute()
                 }
             },
             onTogglePlayPause = { viewModel.videoController.togglePlayPause() },
@@ -2548,7 +2550,7 @@ fun MainAppContent(
                 viewModel.videoController.activateBackgroundPlayback()
                 if (standaloneVideoPlayerLaunched) {
                     standaloneVideoPlayerLaunched = false
-                    activeToolId = null
+                    viewModel.popSecondaryRoute()
                 }
             },
             onReconnectCast = {

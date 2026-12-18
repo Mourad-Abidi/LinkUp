@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated LinkUp user profile and account metadata stored securely in Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Authentication UID of the profile owner (immutable)."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name shown in Account & Cloud Sync (1..80 chars)."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address isolated to owner-only reads (3..254 chars)."
+        },
+        "accountNumber": {
+          "type": "integer",
+          "description": "Optional linked LinkUp sequential numeric Account ID (0 if unassigned)."
+        },
+        "storageUsedBytes": {
+          "type": "integer",
+          "description": "Reported device storage usage snapshot in bytes (>= 0)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() at creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp() on edits."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "accountNumber",
+        "storageUsedBytes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudNote": {
+      "title": "CloudNote",
+      "description": "User-scoped cloud-synced note, bookmark, or file backup entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Authentication UID of the note owner (immutable)."
+        },
+        "title": {
+          "type": "string",
+          "description": "Entry title (1..120 chars)."
+        },
+        "content": {
+          "type": "string",
+          "description": "Entry body or backup summary (0..4000 chars)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["note", "bookmark", "backup"],
+          "description": "Classification of the cloud-synced item."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the entry is pinned in the user's cloud list."
+        },
+        "tag": {
+          "type": "string",
+          "description": "Optional short label (1..40 chars, omitted when unset)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() at creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp() on edits."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "content",
+        "category",
+        "pinned",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner-only user profile document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/cloud_notes/{noteId}": {
+      "schema": { "$ref": "#/entities/CloudNote" },
+      "description": "Owner-scoped subcollection for LinkUp cloud-synced notes, bookmarks, and backups."
+    }
+  }
+}

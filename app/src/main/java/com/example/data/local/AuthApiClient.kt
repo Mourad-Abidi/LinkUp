@@ -21,6 +21,10 @@ enum class AuthApiErrorCode {
     TOO_MANY_ATTEMPTS,
     RATE_LIMITED,
     EMAIL_DELIVERY_FAILED,
+    DEVICE_ALREADY_ACTIVE,
+    DEVICE_SESSION_REVOKED,
+    DEVICE_ID_REQUIRED,
+    ACCOUNT_NOT_FOUND,
     SESSION_EXPIRED,
     NETWORK_ERROR,
     CONFIGURATION_REQUIRED,
@@ -42,6 +46,7 @@ data class CodeRequestResult(
 
 data class AuthSessionPayload(
     val userId: String,
+    val accountNumber: Long = 0L,
     val email: String,
     val fullName: String,
     val username: String,
@@ -50,7 +55,8 @@ data class AuthSessionPayload(
     val refreshToken: String,
     val expiresAtEpochMs: Long,
     val refreshExpiresAtEpochMs: Long,
-    val isNewUser: Boolean
+    val isNewUser: Boolean,
+    val activeDeviceName: String? = null
 )
 
 interface AuthBackendTransport {
@@ -58,6 +64,15 @@ interface AuthBackendTransport {
     suspend fun verifyCode(email: String, code: String): Result<AuthSessionPayload>
     suspend fun refreshSession(refreshToken: String): Result<AuthSessionPayload>
     suspend fun logout(refreshToken: String): Result<Unit>
+
+    suspend fun validateActiveSession(refreshToken: String): Result<AuthSessionPayload?> =
+        Result.success(null)
+
+    suspend fun requestRecoveryCode(email: String): Result<CodeRequestResult> =
+        requestVerificationCode(email)
+
+    suspend fun verifyRecoveryCode(email: String, code: String): Result<AuthSessionPayload> =
+        verifyCode(email, code)
 }
 
 /**
@@ -66,7 +81,9 @@ interface AuthBackendTransport {
  */
 class OkHttpAuthBackendTransport(
     private val baseUrlProvider: () -> String = { BuildConfig.LINKUP_AUTH_BASE_URL },
-    private val client: OkHttpClient = defaultClient()
+    private val client: OkHttpClient = defaultClient(),
+    private val deviceIdProvider: () -> String = { "" },
+    private val deviceNameProvider: () -> String = { "Android Device" }
 ) : AuthBackendTransport {
 
     override suspend fun requestVerificationCode(email: String): Result<CodeRequestResult> {
@@ -84,21 +101,89 @@ class OkHttpAuthBackendTransport(
         val body = JSONObject()
             .put("email", email)
             .put("code", code)
+            .applyDeviceFields()
         return postJson("/api/auth/verify-code", body) { json ->
             parseSessionPayload(json)
         }
     }
 
+    override suspend fun requestRecoveryCode(email: String): Result<CodeRequestResult> {
+        val body = JSONObject()
+            .put("email", email)
+            .applyDeviceFields(includeDeviceName = false)
+        return postJson("/api/auth/recovery/request-code", body) { json ->
+            CodeRequestResult(
+                email = json.optString("email", email).lowercase(),
+                expiresInSeconds = json.optInt("expiresInSeconds", 300),
+                resendCooldownSeconds = json.optInt("resendCooldownSeconds", 60)
+            )
+        }
+    }
+
+    override suspend fun verifyRecoveryCode(email: String, code: String): Result<AuthSessionPayload> {
+        val body = JSONObject()
+            .put("email", email)
+            .put("code", code)
+            .applyDeviceFields()
+        return postJson("/api/auth/recovery/verify-code", body) { json ->
+            parseSessionPayload(json)
+        }
+    }
+
     override suspend fun refreshSession(refreshToken: String): Result<AuthSessionPayload> {
-        val body = JSONObject().put("refreshToken", refreshToken)
+        val body = JSONObject()
+            .put("refreshToken", refreshToken)
+            .applyDeviceFields(includeDeviceName = false)
         return postJson("/api/auth/refresh", body) { json ->
             parseSessionPayload(json)
         }
     }
 
+    override suspend fun validateActiveSession(refreshToken: String): Result<AuthSessionPayload?> {
+        val deviceId = deviceIdProvider().trim()
+        if (deviceId.isBlank()) return Result.success(null)
+        val body = JSONObject()
+            .put("refreshToken", refreshToken)
+            .put("deviceId", deviceId)
+        return postJson("/api/auth/validate", body, shortTimeout = true) { json ->
+            val userObj = json.optJSONObject("user") ?: return@postJson null
+            val accountNum = userObj.optLong("accountNumber", 0L)
+            AuthSessionPayload(
+                userId = userObj.optString("id", ""),
+                accountNumber = accountNum,
+                email = userObj.optString("email", "").trim().lowercase(),
+                fullName = userObj.optString("fullName", "LinkUp User"),
+                username = userObj.optString("username", "user"),
+                dateJoined = userObj.optString("dateJoined", ""),
+                accessToken = "",
+                refreshToken = refreshToken,
+                expiresAtEpochMs = 0L,
+                refreshExpiresAtEpochMs = 0L,
+                isNewUser = false,
+                activeDeviceName = userObj.optString("activeDeviceName", "").takeIf { it.isNotBlank() }
+            )
+        }
+    }
+
     override suspend fun logout(refreshToken: String): Result<Unit> {
-        val body = JSONObject().put("refreshToken", refreshToken)
+        val body = JSONObject()
+            .put("refreshToken", refreshToken)
+            .applyDeviceFields(includeDeviceName = false)
         return postJson("/api/auth/logout", body, shortTimeout = true) { Unit }
+    }
+
+    private fun JSONObject.applyDeviceFields(includeDeviceName: Boolean = true): JSONObject {
+        val deviceId = deviceIdProvider().trim()
+        if (deviceId.isNotBlank()) {
+            put("deviceId", deviceId)
+        }
+        if (includeDeviceName) {
+            val name = deviceNameProvider().trim()
+            if (name.isNotBlank()) {
+                put("deviceName", name)
+            }
+        }
+        return this
     }
 
     private suspend fun <T> postJson(
@@ -163,14 +248,14 @@ class OkHttpAuthBackendTransport(
                     )
                 )
             }
-        } catch (e: SocketTimeoutException) {
+        } catch (_: SocketTimeoutException) {
             Result.failure(
                 AuthApiException(
                     errorCode = AuthApiErrorCode.NETWORK_ERROR,
                     message = "Connection timed out. Check your internet connection and try again."
                 )
             )
-        } catch (e: IOException) {
+        } catch (_: IOException) {
             Result.failure(
                 AuthApiException(
                     errorCode = AuthApiErrorCode.NETWORK_ERROR,
@@ -212,6 +297,7 @@ class OkHttpAuthBackendTransport(
         }
         return AuthSessionPayload(
             userId = userObj.optString("id", email),
+            accountNumber = userObj.optLong("accountNumber", 0L),
             email = email,
             fullName = userObj.optString("fullName", email.substringBefore("@")),
             username = userObj.optString("username", email.substringBefore("@")),
@@ -223,7 +309,8 @@ class OkHttpAuthBackendTransport(
                 "refreshExpiresAtEpochMs",
                 System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000
             ),
-            isNewUser = json.optBoolean("isNewUser", false)
+            isNewUser = json.optBoolean("isNewUser", false),
+            activeDeviceName = userObj.optString("activeDeviceName", "").takeIf { it.isNotBlank() }
         )
     }
 
@@ -237,10 +324,16 @@ class OkHttpAuthBackendTransport(
             "TOO_MANY_ATTEMPTS" -> AuthApiErrorCode.TOO_MANY_ATTEMPTS
             "RATE_LIMITED" -> AuthApiErrorCode.RATE_LIMITED
             "EMAIL_DELIVERY_FAILED" -> AuthApiErrorCode.EMAIL_DELIVERY_FAILED
+            "DEVICE_ALREADY_ACTIVE" -> AuthApiErrorCode.DEVICE_ALREADY_ACTIVE
+            "DEVICE_SESSION_REVOKED" -> AuthApiErrorCode.DEVICE_SESSION_REVOKED
+            "DEVICE_ID_REQUIRED" -> AuthApiErrorCode.DEVICE_ID_REQUIRED
+            "ACCOUNT_NOT_FOUND" -> AuthApiErrorCode.ACCOUNT_NOT_FOUND
             "SESSION_EXPIRED" -> AuthApiErrorCode.SESSION_EXPIRED
             else -> when (httpStatus) {
                 400 -> AuthApiErrorCode.INVALID_EMAIL
                 401 -> AuthApiErrorCode.INVALID_CODE
+                404 -> AuthApiErrorCode.ACCOUNT_NOT_FOUND
+                409 -> AuthApiErrorCode.DEVICE_ALREADY_ACTIVE
                 429 -> AuthApiErrorCode.RATE_LIMITED
                 502, 503, 504 -> AuthApiErrorCode.EMAIL_DELIVERY_FAILED
                 else -> AuthApiErrorCode.UNKNOWN
@@ -258,6 +351,12 @@ class OkHttpAuthBackendTransport(
             AuthApiErrorCode.TOO_MANY_ATTEMPTS -> "Too many incorrect attempts. Please request a new code later."
             AuthApiErrorCode.RATE_LIMITED -> "Please wait before requesting another code."
             AuthApiErrorCode.EMAIL_DELIVERY_FAILED -> "We couldn't send the verification email. Please try again."
+            AuthApiErrorCode.DEVICE_ALREADY_ACTIVE ->
+                "This account is already active on another device. Log out from your previous device before signing in here."
+            AuthApiErrorCode.DEVICE_SESSION_REVOKED ->
+                "This session is no longer active on this device. Please sign in again."
+            AuthApiErrorCode.DEVICE_ID_REQUIRED -> "Unable to verify this device installation."
+            AuthApiErrorCode.ACCOUNT_NOT_FOUND -> "No LinkUp account was found for that email address."
             AuthApiErrorCode.SESSION_EXPIRED -> "Your session has expired. Please sign in again."
             AuthApiErrorCode.NETWORK_ERROR -> "Network error. Check your internet connection."
             AuthApiErrorCode.CONFIGURATION_REQUIRED -> "Authentication server URL is not configured."

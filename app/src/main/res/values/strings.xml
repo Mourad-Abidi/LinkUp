@@ -2878,4 +2878,42 @@
     <string name="storage_mgmt_open_full_browser">Full Browser</string>
     <string name="storage_mgmt_quota_syncing">Connected • Quota info syncing</string>
     <string name="storage_mgmt_cloud_used_fmt">%1$s used</string>
+
+    <!-- Account ID & Single-Device Login Policy -->
+    <string name="account_id_label">Account ID</string>
+    <string name="account_id_copy_desc">Copy Account ID</string>
+    <string name="account_id_copied_msg">Account ID copied!</string>
+    <string name="account_id_unavailable">Sign in to view your Account ID</string>
+    <string name="account_handle_fmt">@%1$s</string>
+    <string name="account_single_device_policy_badge">1 Device Only</string>
+    <string name="auth_device_conflict_title">Device Limit Reached</string>
+    <string name="auth_device_conflict_desc">Your account can only be active on one device at a time. Lost your previous device or reinstalled LinkUp? Recover access using your registered email.</string>
+    <string name="auth_recover_device_button">Recover Account via Email</string>
+    <string name="auth_conflict_back_button">Back to Sign In</string>
+    <string name="auth_recovery_title">Account Recovery</string>
+    <string name="auth_enter_recovery_code_prompt">Enter the 8-digit recovery code sent to your email.</string>
+    <string name="auth_verify_recovery_button">Verify &amp; Switch Device</string>
+
+    <!-- Firebase Authentication & Cloud Sync -->
+    <string name="auth_google_signin_button">Sign in with Google</string>
+    <string name="auth_or_divider">or</string>
+    <string name="firebase_cloud_sync_title">Cloud Backup &amp; Sync</string>
+    <string name="firebase_cloud_sync_signed_out_desc">Sign in with Google to sync your profile, notes, and backups securely across sessions.</string>
+    <string name="firebase_cloud_synced_badge">SYNCED</string>
+    <string name="firebase_google_connected_msg">Signed in with Google. Cloud sync enabled.</string>
+    <string name="firebase_syncing_profile">Syncing cloud profile…</string>
+    <string name="firebase_just_now">just now</string>
+    <string name="firebase_last_synced_fmt">Last synced: %1$s</string>
+    <string name="firebase_sync_now">Sync Now</string>
+    <string name="firebase_add_cloud_note">Add Cloud Note</string>
+    <string name="firebase_profile_synced_msg">Cloud profile synced to Firestore.</string>
+    <string name="firebase_sync_failed_msg">Cloud sync failed. Please check your connection.</string>
+    <string name="firebase_cloud_notes_empty">No cloud notes yet. Tap Add Cloud Note to back up a note or bookmark.</string>
+    <string name="firebase_note_saved_msg">Cloud note saved to Firestore.</string>
+    <string name="firebase_disconnected_msg">Disconnected Google Cloud Sync.</string>
+    <string name="firebase_disconnect_google">Disconnect Google Cloud</string>
+    <string name="firebase_toggle_pin_desc">Toggle pin</string>
+    <string name="firebase_note_title_label">Title</string>
+    <string name="firebase_note_content_label">Notes or backup details</string>
+    <string name="firebase_note_tag_label">Optional tag</string>
 </resources>
