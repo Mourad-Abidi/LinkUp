@@ -6,11 +6,17 @@ import com.example.ui.screens.premium.blocknote.BlockNoteMainContainer
 import com.example.ui.screens.premium.blocknote.BlockNoteScreen
 
 /**
- * LinkUp Premium Block Note tool integration entry point.
+ * LinkUp Premium Bloc Note tool integration entry point.
  */
 @Composable
 fun DigitalNotesScreen(
     noteRepository: NoteRepository,
+    isPremiumActive: Boolean = true,
+    onOpenPremiumPaywall: () -> Unit = {},
+    initialNoteId: Long? = null,
+    onConsumeInitialNoteId: () -> Unit = {},
+    openNewNote: Boolean = false,
+    onConsumeOpenNewNote: () -> Unit = {},
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit = {},
     externalSearchQuery: String = "",
@@ -19,6 +25,12 @@ fun DigitalNotesScreen(
 ) {
     BlockNoteMainContainer(
         noteRepository = noteRepository,
+        isPremiumActive = isPremiumActive,
+        onOpenPremiumPaywall = onOpenPremiumPaywall,
+        initialNoteId = initialNoteId,
+        onConsumeInitialNoteId = onConsumeInitialNoteId,
+        openNewNote = openNewNote,
+        onConsumeOpenNewNote = onConsumeOpenNewNote,
         onBackToTools = onBack,
         onShowMessage = onShowMessage,
         externalSearchQuery = externalSearchQuery,

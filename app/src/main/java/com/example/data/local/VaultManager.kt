@@ -3,6 +3,7 @@ package com.example.data.local
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.data.model.FileItem
+import com.example.widget.BlockNoteWidgetUpdater
 import com.example.widget.TasksWidgetUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -207,6 +208,7 @@ class VaultManager(private val context: Context) {
     private fun notifyEntitlementChanged() {
         _entitlementVersion.value = _entitlementVersion.value + 1L
         TasksWidgetUpdater.refreshAllWidgetsAsync(context)
+        BlockNoteWidgetUpdater.refreshAllWidgetsAsync(context)
     }
 
     fun getSelectedPlanId(): String {

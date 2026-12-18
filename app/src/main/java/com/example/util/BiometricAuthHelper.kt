@@ -60,7 +60,10 @@ object BiometricAuthHelper {
         return null
     }
 
-    fun getHardwareCapabilities(context: Context): BiometricHardwareCapabilities {
+    fun getHardwareCapabilities(
+        context: Context,
+        allowDeviceCredential: Boolean = false
+    ): BiometricHardwareCapabilities {
         testCapabilitiesOverride?.let { return it }
 
         val pm = context.packageManager
@@ -68,8 +71,14 @@ object BiometricAuthHelper {
         val hasFace = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             pm.hasSystemFeature(PackageManager.FEATURE_FACE)
 
-        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
-            BiometricManager.Authenticators.BIOMETRIC_WEAK
+        val authenticators = if (allowDeviceCredential && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        } else {
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                BiometricManager.Authenticators.BIOMETRIC_WEAK
+        }
         val canAuth = try {
             BiometricManager.from(context).canAuthenticate(authenticators)
         } catch (_: Throwable) {
@@ -102,13 +111,19 @@ object BiometricAuthHelper {
         )
     }
 
-    fun checkAvailability(context: Context): BiometricCheckResult {
-        val caps = getHardwareCapabilities(context)
-        return if (caps.canUseAnyBiometric) {
-            BiometricCheckResult.Available
-        } else {
-            BiometricCheckResult.Unavailable(caps.statusMessage)
+    fun checkAvailability(
+        context: Context,
+        allowDeviceCredential: Boolean = false
+    ): BiometricCheckResult {
+        val caps = getHardwareCapabilities(context, allowDeviceCredential)
+        if (caps.canUseAnyBiometric) return BiometricCheckResult.Available
+        if (allowDeviceCredential) {
+            val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+            if (km?.isDeviceSecure == true) {
+                return BiometricCheckResult.Available
+            }
         }
+        return BiometricCheckResult.Unavailable(caps.statusMessage)
     }
 
     fun createBiometricEnrollIntent(): Intent {
@@ -117,7 +132,8 @@ object BiometricAuthHelper {
                 putExtra(
                     Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED,
                     BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                        BiometricManager.Authenticators.BIOMETRIC_WEAK
+                        BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                        BiometricManager.Authenticators.DEVICE_CREDENTIAL
                 )
             }
         } else {
@@ -130,6 +146,7 @@ object BiometricAuthHelper {
         title: String? = null,
         subtitle: String? = null,
         negativeButtonText: String? = null,
+        allowDeviceCredential: Boolean = false,
         onSuccess: () -> Unit,
         onError: (String) -> Unit,
         onCancel: () -> Unit = {}
@@ -139,12 +156,14 @@ object BiometricAuthHelper {
         val effectiveSubtitle = subtitle ?: localized.getString(R.string.bio_default_subtitle)
         val effectiveNegative = negativeButtonText ?: localized.getString(R.string.action_cancel)
 
-        when (val availability = checkAvailability(context)) {
-            is BiometricCheckResult.Unavailable -> {
-                onError(availability.reason)
-                return
+        if (testAuthenticateOverride == null) {
+            when (val availability = checkAvailability(context, allowDeviceCredential)) {
+                is BiometricCheckResult.Unavailable -> {
+                    onError(availability.reason)
+                    return
+                }
+                BiometricCheckResult.Available -> {}
             }
-            BiometricCheckResult.Available -> {}
         }
 
         testAuthenticateOverride?.let { override ->
@@ -186,16 +205,30 @@ object BiometricAuthHelper {
             }
         )
 
-        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+        val promptBuilder = BiometricPrompt.PromptInfo.Builder()
             .setTitle(effectiveTitle)
             .setSubtitle(effectiveSubtitle)
-            .setNegativeButtonText(effectiveNegative)
-            .setAllowedAuthenticators(
-                BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                    BiometricManager.Authenticators.BIOMETRIC_WEAK
-            )
-            .build()
 
-        prompt.authenticate(promptInfo)
+        if (allowDeviceCredential) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                promptBuilder.setAllowedAuthenticators(
+                    BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                        BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                        BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                promptBuilder.setDeviceCredentialAllowed(true)
+            }
+        } else {
+            promptBuilder
+                .setNegativeButtonText(effectiveNegative)
+                .setAllowedAuthenticators(
+                    BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                        BiometricManager.Authenticators.BIOMETRIC_WEAK
+                )
+        }
+
+        prompt.authenticate(promptBuilder.build())
     }
 }

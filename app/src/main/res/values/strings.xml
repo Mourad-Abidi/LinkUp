@@ -244,6 +244,23 @@
     <string name="tasks_notif_channel_desc">Scheduled notifications for upcoming and repeating tasks</string>
     <string name="tasks_notif_action_done">Mark Done</string>
 
+    <!-- LinkUp Bloc Note Home-Screen Widget -->
+    <string name="blocknote_widget_name">LinkUp Bloc Note</string>
+    <string name="blocknote_widget_description">View pinned, recent, or selected notes and create new notes directly from your home screen.</string>
+    <string name="blocknote_widget_zero_notes">0 notes</string>
+    <string name="blocknote_widget_note_count">%1$d notes</string>
+    <string name="blocknote_widget_empty_title">No notes yet</string>
+    <string name="blocknote_widget_empty_subtitle">Tap + to create a note in Bloc Note</string>
+    <string name="blocknote_widget_open_hint">Open Bloc Note</string>
+    <string name="blocknote_widget_refresh_desc">Refresh notes widget</string>
+    <string name="blocknote_widget_new_note_desc">Create new note</string>
+    <string name="blocknote_widget_config_title">Bloc Note Widget Settings</string>
+    <string name="blocknote_widget_mode_recent">Recent notes</string>
+    <string name="blocknote_widget_mode_pinned">Pinned notes</string>
+    <string name="blocknote_widget_mode_selected">Selected notes</string>
+    <string name="blocknote_widget_locked_preview">Locked note • Tap to verify</string>
+    <string name="blocknote_widget_expired_preview">LinkUp Pro expired • Renew to view</string>
+
     <!-- Multilingual Onboarding & Language Settings -->
     <string name="action_continue">Continue</string>
     <string name="action_next">Next</string>

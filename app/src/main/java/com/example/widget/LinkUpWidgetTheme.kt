@@ -248,6 +248,7 @@ object LinkUpWidgetTheme {
         val appCtx = context.applicationContext
         runCatching { LinkUpHomeWidgetUpdater.refreshAllWidgetsAsync(appCtx) }
         runCatching { TasksWidgetUpdater.refreshAllWidgetsAsync(appCtx) }
+        runCatching { BlockNoteWidgetUpdater.refreshAllWidgetsAsync(appCtx) }
         runCatching {
             val state = com.example.data.music.MusicPlaybackHolder.getController(appCtx).state.value
             MusicWidgetUpdater.updateAllWidgets(appCtx, state)

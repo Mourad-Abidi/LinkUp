@@ -90,11 +90,11 @@ fun BlockNoteNotebooksScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = onBack, modifier = Modifier.testTag("notebooks_back_btn")) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Notebook Manager", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Folders & Notebooks", fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
 
             Button(
@@ -102,8 +102,9 @@ fun BlockNoteNotebooksScreen(
                     ShareSoundManager.playClick()
                     showCreateDialog = true
                 },
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6366F1))
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                modifier = Modifier.testTag("notebooks_new_btn")
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
@@ -124,7 +125,7 @@ fun BlockNoteNotebooksScreen(
                     name = "General",
                     count = generalCount,
                     color = Color(0xFF2563EB),
-                    description = "Default workspace for uncategorized notes",
+                    description = "Default folder for notes",
                     isDeletable = false,
                     onEdit = {},
                     onDelete = {}
@@ -137,7 +138,7 @@ fun BlockNoteNotebooksScreen(
                     name = nb.name,
                     count = count,
                     color = Color(nb.color),
-                    description = nb.description.ifBlank { "Custom user notebook" },
+                    description = nb.description.ifBlank { "Custom folder" },
                     isDeletable = true,
                     onEdit = {
                         editingNotebook = nb
@@ -164,14 +165,15 @@ fun BlockNoteNotebooksScreen(
                 scope.launch {
                     if (target != null) {
                         noteRepository.updateNotebook(
-                            target.copy(name = name, color = color, description = desc)
+                            notebook = target.copy(name = name, color = color, description = desc),
+                            previousName = target.name
                         )
-                        onShowMessage("Notebook updated")
+                        onShowMessage("Folder renamed & notes updated")
                     } else {
                         noteRepository.insertNotebook(
                             Notebook(name = name, color = color, description = desc)
                         )
-                        onShowMessage("Notebook created")
+                        onShowMessage("Folder created")
                     }
                 }
                 showCreateDialog = false

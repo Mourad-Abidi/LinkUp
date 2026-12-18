@@ -90,6 +90,15 @@ interface NoteDao {
     @Query("DELETE FROM notebooks WHERE id = :id")
     suspend fun deleteNotebookById(id: Long)
 
+    @Query("SELECT * FROM notes")
+    suspend fun getAllNotesRawSync(): List<Note>
+
+    @Query("SELECT * FROM notes WHERE isFavorite = 1 AND isTrashed = 0 AND isArchived = 0 ORDER BY isPinned DESC, timestamp DESC")
+    fun getFavoriteNotes(): Flow<List<Note>>
+
+    @Query("UPDATE notes SET notebookName = :newName WHERE notebookName = :oldName")
+    suspend fun renameNotebookOnNotes(oldName: String, newName: String)
+
     // Note Tags
     @Query("SELECT * FROM note_tags ORDER BY name ASC")
     fun getAllTags(): Flow<List<NoteTag>>

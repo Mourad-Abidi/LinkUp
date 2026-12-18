@@ -1,8 +1,8 @@
 package com.example.ui.screens.premium.blocknote
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,11 +17,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -39,10 +37,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.local.BlockNoteStorageManager
 import com.example.share.util.ShareSoundManager
 import com.example.ui.components.GlassmorphicBadge
 
@@ -51,10 +51,12 @@ fun BlockNoteSettingsScreen(
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
-    var isAutosaveEnabled by remember { mutableStateOf(true) }
-    var isSoundEnabled by remember { mutableStateOf(true) }
-    var isBiometricsEnabled by remember { mutableStateOf(true) }
-    var defaultSort by remember { mutableStateOf("Date Modified") }
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("linkup_blocknote_prefs", Context.MODE_PRIVATE) }
+    val structure = remember { BlockNoteStorageManager.ensureStructure(context) }
+
+    var isAutosaveEnabled by remember { mutableStateOf(prefs.getBoolean("autosave_enabled", true)) }
+    var isSoundEnabled by remember { mutableStateOf(prefs.getBoolean("sound_enabled", true)) }
 
     BackHandler { onBack() }
 
@@ -65,7 +67,6 @@ fun BlockNoteSettingsScreen(
             .padding(14.dp)
             .testTag("block_note_settings_screen")
     ) {
-        // Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -74,7 +75,7 @@ fun BlockNoteSettingsScreen(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
             Spacer(modifier = Modifier.width(4.dp))
-            Text("Block Note Settings", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Bloc Note Settings", fontSize = 17.sp, fontWeight = FontWeight.Bold)
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -84,32 +85,33 @@ fun BlockNoteSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
-                SettingsSectionHeader("Editor & Behavior")
+                SettingsSectionHeader("Editor & Feedback")
                 Card(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         SettingsToggleRow(
                             icon = Icons.Default.Save,
-                            title = "Instant Autosave",
-                            subtitle = "Automatically persist changes as you write",
+                            title = "Instant Auto-Save",
+                            subtitle = "Automatically persist changes into Linkup/Bloc Note/Notes/",
                             isChecked = isAutosaveEnabled,
                             onCheckedChange = {
                                 isAutosaveEnabled = it
+                                prefs.edit().putBoolean("autosave_enabled", it).apply()
                                 ShareSoundManager.playClick()
-                                onShowMessage("Autosave ${if (it) "enabled" else "disabled"}")
+                                onShowMessage("Auto-save ${if (it) "enabled" else "disabled"}")
                             }
                         )
-
                         SettingsToggleRow(
                             icon = Icons.Default.VolumeUp,
-                            title = "Haptic Sound Effects",
-                            subtitle = "Play interactive feedback tones on actions",
+                            title = "Interactive Sound Effects",
+                            subtitle = "Play subtle tones on save, backup, and formatting",
                             isChecked = isSoundEnabled,
                             onCheckedChange = {
                                 isSoundEnabled = it
+                                prefs.edit().putBoolean("sound_enabled", it).apply()
                                 if (it) ShareSoundManager.playTransferSuccess()
                                 onShowMessage("Sounds ${if (it) "enabled" else "muted"}")
                             }
@@ -119,32 +121,37 @@ fun BlockNoteSettingsScreen(
             }
 
             item {
-                SettingsSectionHeader("Privacy & Security")
+                SettingsSectionHeader("Linkup Storage Directory")
                 Card(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SettingsToggleRow(
-                            icon = Icons.Default.Lock,
-                            title = "Biometrics / PIN Protection",
-                            subtitle = "Require authentication to open locked notes",
-                            isChecked = isBiometricsEnabled,
-                            onCheckedChange = {
-                                isBiometricsEnabled = it
-                                ShareSoundManager.playClick()
-                                onShowMessage("Security verification ${if (it) "enabled" else "disabled"}")
-                            }
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Folder, contentDescription = null, tint = Color(0xFF0284C7), modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Organized Storage Root", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text(
+                            text = structure.blocNoteRoot.absolutePath,
+                            fontSize = 11.5.sp,
+                            color = Color(0xFF0284C7),
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = "Subfolders: Notes • Images • Drawings • Mind Maps • Backups • Exports",
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             }
 
             item {
-                SettingsSectionHeader("About Block Note")
+                SettingsSectionHeader("Security & Subscription")
                 Card(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -154,12 +161,16 @@ fun BlockNoteSettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("LinkUp Block Note", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            GlassmorphicBadge(text = "PRO 2.0", badgeColor = Color(0xFF6366F1))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF0284C7), modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("LinkUp Bloc Note", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+                            GlassmorphicBadge(text = "PREMIUM", badgeColor = Color(0xFF0284C7))
                         }
                         Text(
-                            text = "Exclusively Premium notebook and productivity tool. All features, offline encryption, and organization tools are fully unlocked.",
-                            fontSize = 11.sp,
+                            text = "Rich text notes, interactive checklists, drawings, mind maps, PDF/TXT exports, and ZIP backups work 100% offline. Locked notes verify per-note via Fingerprint or Device PIN.",
+                            fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -175,7 +186,7 @@ private fun SettingsSectionHeader(title: String) {
         text = title,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
-        color = Color(0xFF6366F1),
+        color = Color(0xFF0284C7),
         modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp)
     )
 }
@@ -197,20 +208,19 @@ private fun SettingsToggleRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f)
         ) {
-            Icon(icon, contentDescription = null, tint = Color(0xFF6366F1), modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = Color(0xFF0284C7), modifier = Modifier.size(20.dp))
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                 Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-
         Switch(
             checked = isChecked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
-                checkedTrackColor = Color(0xFF6366F1)
+                checkedTrackColor = Color(0xFF0284C7)
             )
         )
     }

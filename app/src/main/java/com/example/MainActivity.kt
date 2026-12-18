@@ -156,6 +156,9 @@ class MainActivity : FragmentActivity() {
     private val openTasksCounter = mutableStateOf(0)
     private val pendingOpenTasksTaskId = mutableStateOf<Long?>(null)
     private val pendingOpenTasksCategory = mutableStateOf<com.example.data.model.TaskCategoryTab?>(null)
+    private val openBlockNoteCounter = mutableStateOf(0)
+    private val pendingOpenBlockNoteId = mutableStateOf<Long?>(null)
+    private val pendingCreateNewBlockNote = mutableStateOf(false)
     private val openSubscriptionCounter = mutableStateOf(0)
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -199,6 +202,11 @@ class MainActivity : FragmentActivity() {
                         onConsumeOpenTasksTaskId = { pendingOpenTasksTaskId.value = null },
                         pendingOpenTasksCategory = pendingOpenTasksCategory.value,
                         onConsumeOpenTasksCategory = { pendingOpenTasksCategory.value = null },
+                        openBlockNoteCounter = openBlockNoteCounter.value,
+                        pendingOpenBlockNoteId = pendingOpenBlockNoteId.value,
+                        onConsumeOpenBlockNoteId = { pendingOpenBlockNoteId.value = null },
+                        pendingCreateNewBlockNote = pendingCreateNewBlockNote.value,
+                        onConsumeCreateNewBlockNote = { pendingCreateNewBlockNote.value = false },
                         openSubscriptionCounter = openSubscriptionCounter.value,
                         onEnterVideoPipMode = { enterVideoPipMode() }
                     )
@@ -309,6 +317,26 @@ class MainActivity : FragmentActivity() {
             }
             return
         }
+        val isBlockNoteLaunch = launchIntent?.action == com.example.widget.BlockNoteWidgetUpdater.ACTION_OPEN_BLOCK_NOTE_FROM_WIDGET ||
+            launchIntent?.action == com.example.widget.BlockNoteWidgetUpdater.ACTION_CREATE_BLOCK_NOTE_FROM_WIDGET ||
+            launchIntent?.getBooleanExtra(com.example.widget.BlockNoteWidgetUpdater.EXTRA_OPEN_BLOCK_NOTE_PAGE, false) == true
+        if (isBlockNoteLaunch) {
+            val widgetNoteId = launchIntent?.getLongExtra(com.example.widget.BlockNoteWidgetUpdater.EXTRA_BLOCK_NOTE_ID, -1L) ?: -1L
+            pendingOpenBlockNoteId.value = widgetNoteId.takeIf { it > 0L }
+            pendingCreateNewBlockNote.value =
+                (launchIntent?.action == com.example.widget.BlockNoteWidgetUpdater.ACTION_CREATE_BLOCK_NOTE_FROM_WIDGET) ||
+                (launchIntent?.getBooleanExtra(com.example.widget.BlockNoteWidgetUpdater.EXTRA_BLOCK_NOTE_CREATE_NEW, false) == true)
+            openBlockNoteCounter.value++
+            launchIntent?.removeExtra(com.example.widget.BlockNoteWidgetUpdater.EXTRA_OPEN_BLOCK_NOTE_PAGE)
+            launchIntent?.removeExtra(com.example.widget.BlockNoteWidgetUpdater.EXTRA_BLOCK_NOTE_ID)
+            launchIntent?.removeExtra(com.example.widget.BlockNoteWidgetUpdater.EXTRA_BLOCK_NOTE_CREATE_NEW)
+            if (launchIntent?.action == com.example.widget.BlockNoteWidgetUpdater.ACTION_OPEN_BLOCK_NOTE_FROM_WIDGET ||
+                launchIntent?.action == com.example.widget.BlockNoteWidgetUpdater.ACTION_CREATE_BLOCK_NOTE_FROM_WIDGET
+            ) {
+                launchIntent.action = null
+            }
+            return
+        }
         val shortcutRoute = com.example.shortcuts.LinkUpShortcutManager.extractShortcutRoute(launchIntent)
         if (shortcutRoute != null) {
             pendingLauncherShortcutRoute.value = shortcutRoute
@@ -393,6 +421,11 @@ fun MainAppContent(
     onConsumeOpenTasksTaskId: () -> Unit = {},
     pendingOpenTasksCategory: com.example.data.model.TaskCategoryTab? = null,
     onConsumeOpenTasksCategory: () -> Unit = {},
+    openBlockNoteCounter: Int = 0,
+    pendingOpenBlockNoteId: Long? = null,
+    onConsumeOpenBlockNoteId: () -> Unit = {},
+    pendingCreateNewBlockNote: Boolean = false,
+    onConsumeCreateNewBlockNote: () -> Unit = {},
     openSubscriptionCounter: Int = 0,
     onEnterVideoPipMode: () -> Unit = {}
 ) {
@@ -522,9 +555,12 @@ fun MainAppContent(
     var handledWidgetVideoCounter by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var handledIncomingImageCounter by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var handledOpenTasksCounter by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var handledOpenBlockNoteCounter by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var handledOpenSubscriptionCounter by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var focusedTaskIdForScreen by remember { mutableStateOf<Long?>(null) }
     var initialTasksCategoryForScreen by remember { mutableStateOf<com.example.data.model.TaskCategoryTab?>(null) }
+    var focusedNoteIdForScreen by remember { mutableStateOf<Long?>(null) }
+    var openNewBlockNoteForScreen by remember { mutableStateOf(false) }
     var directImageViewerSession by remember { mutableStateOf<DirectImageViewerSession?>(null) }
     var pendingOpenWithRequest by remember { mutableStateOf<OpenWithImageRequest?>(null) }
 
@@ -695,6 +731,32 @@ fun MainAppContent(
             } else {
                 focusedTaskIdForScreen = null
                 initialTasksCategoryForScreen = null
+                viewModel.openSecondaryRoute("subscription_page", replaceRoot = true)
+            }
+        }
+    }
+
+    LaunchedEffect(openBlockNoteCounter, authState) {
+        if (authState.canAccessApp && openBlockNoteCounter > handledOpenBlockNoteCounter) {
+            handledOpenBlockNoteCounter = openBlockNoteCounter
+            viewModel.closeProfile()
+            viewModel.closeNotificationCenter()
+            viewModel.closeSearch()
+            viewModel.closePremium()
+            viewModel.closeVaultDialog()
+            viewModel.closeStorageAnalyzer()
+            sheetFileItem = null
+            standaloneVideoPlayerLaunched = false
+            activeGalleryInitialPath = null
+            focusedNoteIdForScreen = pendingOpenBlockNoteId
+            onConsumeOpenBlockNoteId()
+            openNewBlockNoteForScreen = pendingCreateNewBlockNote
+            onConsumeCreateNewBlockNote()
+            if (viewModel.vaultManager.isPremiumActive()) {
+                viewModel.openSecondaryRoute("block_note", replaceRoot = true)
+            } else {
+                focusedNoteIdForScreen = null
+                openNewBlockNoteForScreen = false
                 viewModel.openSecondaryRoute("subscription_page", replaceRoot = true)
             }
         }
@@ -1159,6 +1221,7 @@ fun MainAppContent(
                 viewModel.musicController.refreshAudioConnectionStatus()
                 com.example.widget.LinkUpWidgetScreenMonitor.ensureMonitoring(context)
                 com.example.widget.TasksWidgetUpdater.refreshAllWidgetsAsync(context)
+                com.example.widget.BlockNoteWidgetUpdater.refreshAllWidgetsAsync(context)
                 viewModel.vaultManager.isPremiumActive()
                 if (latestSettings.appLockEnabled &&
                     viewModel.vaultManager.shouldAutoLock(isColdLaunch = false)
@@ -1565,6 +1628,8 @@ fun MainAppContent(
                     activeGalleryInitialPath = activeGalleryInitialPath,
                     focusedTaskIdForScreen = focusedTaskIdForScreen,
                     initialTasksCategoryForScreen = initialTasksCategoryForScreen,
+                    focusedNoteIdForScreen = focusedNoteIdForScreen,
+                    openNewBlockNoteForScreen = openNewBlockNoteForScreen,
                     stagedShareFiles = stagedShareFiles,
                     stagedShareMode = stagedShareMode,
                     stagedShareRequestKey = stagedShareRequestKey,
@@ -1586,6 +1651,8 @@ fun MainAppContent(
                     onSetArchiveManagerMode = { archiveManagerMode = it },
                     onClearFocusedTaskId = { focusedTaskIdForScreen = null },
                     onClearInitialTasksCategory = { initialTasksCategoryForScreen = null },
+                    onClearFocusedNoteId = { focusedNoteIdForScreen = null },
+                    onClearOpenNewBlockNote = { openNewBlockNoteForScreen = false },
                     onSetFocusedTaskId = { focusedTaskIdForScreen = it },
                     onSetRestrictedHideItems = { pendingRestrictedHideItems = it },
                     launchUnifiedShare = launchUnifiedShare,
@@ -1638,9 +1705,21 @@ fun MainAppContent(
                                 viewModel.setFilterCategory(cat)
                             },
                             onToggleAudio = { viewModel.toggleAudioPlayback() },
-                            onOpenNote = { _ -> viewModel.openSecondaryRoute("block_note") },
+                            onOpenNote = { note ->
+                                if (!viewModel.vaultManager.isPremiumActive()) {
+                                    viewModel.openSecondaryRoute("subscription_page")
+                                } else {
+                                    focusedNoteIdForScreen = note.id.takeIf { it > 0L }
+                                    viewModel.openSecondaryRoute("block_note")
+                                }
+                            },
                             onNewNote = {
-                                viewModel.addNote("Quick Task ${System.currentTimeMillis() % 1000}", "Created from Explore tab", category = "TASKS")
+                                if (!viewModel.vaultManager.isPremiumActive()) {
+                                    viewModel.openSecondaryRoute("subscription_page")
+                                } else {
+                                    openNewBlockNoteForScreen = true
+                                    viewModel.openSecondaryRoute("block_note")
+                                }
                             },
                             onToggleNoteDone = { note -> viewModel.toggleNoteDone(note) },
                             onFileClick = { file -> openFileItem(file) },
@@ -1649,7 +1728,7 @@ fun MainAppContent(
                                 viewModel.openSecondaryRoute("storage_analyzer")
                             },
                             onOpenTool = { toolId ->
-                                if ((toolId == "tasks_tool" || toolId == "hidden_files") && !viewModel.vaultManager.isPremiumActive()) {
+                                if ((toolId == "tasks_tool" || toolId == "hidden_files" || toolId in setOf("block_note", "digital_notes", "notes")) && !viewModel.vaultManager.isPremiumActive()) {
                                     viewModel.openSecondaryRoute("subscription_page")
                                 } else {
                                     viewModel.openSecondaryRoute(toolId)
@@ -1926,7 +2005,7 @@ fun MainAppContent(
 
                         3 -> ToolsScreen(
                             onToolClick = { toolId ->
-                                if ((toolId == "tasks_tool" || toolId == "hidden_files") && !viewModel.vaultManager.isPremiumActive()) {
+                                if ((toolId == "tasks_tool" || toolId == "hidden_files" || toolId in setOf("block_note", "digital_notes", "notes")) && !viewModel.vaultManager.isPremiumActive()) {
                                     viewModel.openSecondaryRoute("subscription_page")
                                 } else {
                                     if (toolId == "storage_analyzer") {

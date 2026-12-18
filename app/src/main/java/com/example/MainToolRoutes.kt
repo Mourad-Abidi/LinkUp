@@ -43,6 +43,8 @@ internal fun ActiveToolRouteHost(
     activeGalleryInitialPath: String?,
     focusedTaskIdForScreen: Long?,
     initialTasksCategoryForScreen: TaskCategoryTab?,
+    focusedNoteIdForScreen: Long? = null,
+    openNewBlockNoteForScreen: Boolean = false,
     stagedShareFiles: List<FileItem>,
     stagedShareMode: TransferMode,
     stagedShareRequestKey: Long,
@@ -58,6 +60,8 @@ internal fun ActiveToolRouteHost(
     onSetArchiveManagerMode: (ArchiveMode) -> Unit,
     onClearFocusedTaskId: () -> Unit,
     onClearInitialTasksCategory: () -> Unit,
+    onClearFocusedNoteId: () -> Unit = {},
+    onClearOpenNewBlockNote: () -> Unit = {},
     onSetFocusedTaskId: (Long?) -> Unit,
     onSetRestrictedHideItems: (List<HideActionOutcome.ScopedStorageRestricted>) -> Unit,
     launchUnifiedShare: (List<FileItem>) -> Unit,
@@ -135,6 +139,8 @@ internal fun ActiveToolRouteHost(
                 isPremiumActive = isPremiumActive,
                 focusedTaskIdForScreen = focusedTaskIdForScreen,
                 initialTasksCategoryForScreen = initialTasksCategoryForScreen,
+                focusedNoteIdForScreen = focusedNoteIdForScreen,
+                openNewBlockNoteForScreen = openNewBlockNoteForScreen,
                 stagedShareFiles = stagedShareFiles,
                 stagedShareRequestKey = stagedShareRequestKey,
                 onSetActiveToolId = onSetActiveToolId,
@@ -145,6 +151,8 @@ internal fun ActiveToolRouteHost(
                 onSetArchiveManagerMode = onSetArchiveManagerMode,
                 onClearFocusedTaskId = onClearFocusedTaskId,
                 onClearInitialTasksCategory = onClearInitialTasksCategory,
+                onClearFocusedNoteId = onClearFocusedNoteId,
+                onClearOpenNewBlockNote = onClearOpenNewBlockNote,
                 requestStorageAccess = requestStorageAccess,
                 openFileItem = openFileItem
             )
@@ -798,6 +806,8 @@ private fun PremiumAndStudioToolRoute(
     isPremiumActive: Boolean,
     focusedTaskIdForScreen: Long?,
     initialTasksCategoryForScreen: TaskCategoryTab?,
+    focusedNoteIdForScreen: Long? = null,
+    openNewBlockNoteForScreen: Boolean = false,
     stagedShareFiles: List<FileItem>,
     stagedShareRequestKey: Long,
     onSetActiveToolId: (String?) -> Unit,
@@ -808,6 +818,8 @@ private fun PremiumAndStudioToolRoute(
     onSetArchiveManagerMode: (ArchiveMode) -> Unit,
     onClearFocusedTaskId: () -> Unit,
     onClearInitialTasksCategory: () -> Unit,
+    onClearFocusedNoteId: () -> Unit = {},
+    onClearOpenNewBlockNote: () -> Unit = {},
     requestStorageAccess: () -> Unit,
     openFileItem: (FileItem) -> Unit
 ) {
@@ -1010,7 +1022,17 @@ private fun PremiumAndStudioToolRoute(
 
         "block_note", "digital_notes", "notes" -> DigitalNotesScreen(
             noteRepository = viewModel.noteRepository,
-            onBack = { onSetActiveToolId(null) },
+            isPremiumActive = isPremiumActive,
+            onOpenPremiumPaywall = { onSetActiveToolId("subscription_page") },
+            initialNoteId = focusedNoteIdForScreen,
+            onConsumeInitialNoteId = onClearFocusedNoteId,
+            openNewNote = openNewBlockNoteForScreen,
+            onConsumeOpenNewNote = onClearOpenNewBlockNote,
+            onBack = {
+                onClearFocusedNoteId()
+                onClearOpenNewBlockNote()
+                onSetActiveToolId(null)
+            },
             onShowMessage = { msg -> viewModel.showSnackbar(msg) },
             externalSearchQuery = searchQuery,
             onClearExternalSearch = { viewModel.clearSearchQuery() },

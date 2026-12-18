@@ -145,9 +145,9 @@ object PremiumToolsCatalog {
             id = "block_note",
             title = "Block Note",
             category = "Productivity & Utilities",
-            description = "Premium notebook for rich notes, notebooks, checklists, drawings, and encrypted vault storage.",
+            description = "Premium rich-text notebook with mind maps, freehand drawing, paper styles, per-note lock, PDF export, and offline ZIP backups.",
             iconName = "Edit",
-            capabilities = listOf("Rich Notes", "Notebooks", "Checklists", "Drawing", "Private Vault", "Cloud Backup")
+            capabilities = listOf("Rich Text", "Mind Maps", "Drawing", "Offline ZIP Backup", "Per-Note Lock", "PDF/TXT Export")
         )
     )
 
