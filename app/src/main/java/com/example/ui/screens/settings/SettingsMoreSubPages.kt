@@ -139,7 +139,7 @@ fun DataStorageSettingsPage(
     onResetAllPreferences: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = LocalAppPreferences.current.accentColor
     val coroutineScope = rememberCoroutineScope()
 
@@ -824,7 +824,7 @@ fun LanguageSettingsPage(
     onToggle24HourTime: (Boolean) -> Unit = {},
     onDateFormatChange: (String) -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = LocalAppPreferences.current.accentColor
 
     val langSettingsSubtitle = stringResource(R.string.lang_settings_subtitle)
@@ -979,7 +979,7 @@ fun HelpSupportSettingsPage(
     onRunDiagnostics: (suspend () -> DiagnosticReport)? = null
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = LocalAppPreferences.current.accentColor
 
     var issueText by remember { mutableStateOf("") }
@@ -1232,7 +1232,7 @@ fun AboutSettingsPage(
     onShowMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = LocalAppPreferences.current.accentColor
     val versionDisplay = stringResource(R.string.about_version_display, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
 
@@ -1547,7 +1547,7 @@ fun HomeShortcutsSettingsPage(
 ) {
     val context = LocalContext.current
     val primaryColor = LocalAppPreferences.current.accentColor
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
 
     val isPinSupported = remember(context) {
         com.example.shortcuts.LinkUpShortcutManager.isRequestPinShortcutSupported(context)
@@ -1626,6 +1626,8 @@ fun HomeShortcutsSettingsPage(
                 key = { it.id }
             ) { spec ->
                 val isPinned = spec.id in pinnedIds
+                val isVipActive = remember { com.example.data.local.VaultManager(context).isVipActive() }
+                val isLockedVipShortcut = spec.isVipOnly && !isVipActive
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
@@ -1662,6 +1664,12 @@ fun HomeShortcutsSettingsPage(
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
+                                if (spec.isVipOnly) {
+                                    GlassmorphicBadge(
+                                        text = "VIP",
+                                        badgeColor = Color(0xFFF59E0B)
+                                    )
+                                }
                                 if (isPinned) {
                                     GlassmorphicBadge(
                                         text = stringResource(R.string.home_shortcuts_pinned_badge),
@@ -1680,6 +1688,10 @@ fun HomeShortcutsSettingsPage(
                         if (isPinned) {
                             OutlinedButton(
                                 onClick = {
+                                    if (isLockedVipShortcut) {
+                                        onShowMessage("This exclusive home-screen shortcut requires a LinkUp VIP Membership.")
+                                        return@OutlinedButton
+                                    }
                                     when (val result = com.example.shortcuts.LinkUpShortcutManager.requestPinShortcut(context, spec)) {
                                         is com.example.shortcuts.ShortcutPinRequestResult.ConfirmationPrompted -> {
                                             onShowMessage(context.getString(R.string.home_shortcuts_prompt_msg, localizedShortLabel))
@@ -1698,11 +1710,19 @@ fun HomeShortcutsSettingsPage(
                                     .heightIn(min = 48.dp)
                                     .testTag("shortcut_add_button_${spec.id}")
                             ) {
-                                Text(stringResource(R.string.home_shortcuts_add_again), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    if (isLockedVipShortcut) "VIP" else stringResource(R.string.home_shortcuts_add_again),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
                         } else {
                             Button(
                                 onClick = {
+                                    if (isLockedVipShortcut) {
+                                        onShowMessage("This exclusive home-screen shortcut requires a LinkUp VIP Membership.")
+                                        return@Button
+                                    }
                                     when (val result = com.example.shortcuts.LinkUpShortcutManager.requestPinShortcut(context, spec)) {
                                         is com.example.shortcuts.ShortcutPinRequestResult.ConfirmationPrompted -> {
                                             onShowMessage(context.getString(R.string.home_shortcuts_prompt_msg, localizedShortLabel))
@@ -1716,13 +1736,20 @@ fun HomeShortcutsSettingsPage(
                                     }
                                 },
                                 shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = primaryColor),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isLockedVipShortcut) Color(0xFFF59E0B) else primaryColor
+                                ),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("shortcut_add_button_${spec.id}")
                             ) {
-                                Text(stringResource(R.string.action_add), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    if (isLockedVipShortcut) "VIP" else stringResource(R.string.action_add),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isLockedVipShortcut) Color(0xFF0A1428) else Color.White
+                                )
                             }
                         }
                     }

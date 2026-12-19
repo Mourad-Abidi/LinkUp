@@ -149,7 +149,7 @@ fun VideosHubScreen(
     onClearExternalSearch: () -> Unit = {},
     onOpenAppSettings: () -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val accent = LocalAppPreferences.current.accentColor
 
     var selectedCategory by remember(initialCategory) { mutableStateOf(initialCategory) }
@@ -263,12 +263,12 @@ fun VideosHubScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(
-                        if (isDark) Color(0xFF0F1E36).copy(alpha = 0.85f)
+                        if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenSurface else if (isDark) Color(0xFF0F1E36).copy(alpha = 0.85f)
                         else Color(0xFFE2EDF8).copy(alpha = 0.75f)
                     )
                     .border(
                         1.dp,
-                        if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f)
+                        if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f)
                         else Color.White.copy(alpha = 0.85f),
                         RoundedCornerShape(14.dp)
                     )
@@ -1931,7 +1931,7 @@ fun BackgroundVideoMiniBar(
 ) {
     val video = playbackState.currentVideo ?: return
     val accent = LocalAppPreferences.current.accentColor
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
 
     Surface(
         modifier = modifier

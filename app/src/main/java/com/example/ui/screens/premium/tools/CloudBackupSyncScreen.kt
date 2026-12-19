@@ -70,7 +70,7 @@ fun CloudBackupSyncScreen(
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val scope = rememberCoroutineScope()
 

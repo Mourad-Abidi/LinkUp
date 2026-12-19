@@ -150,7 +150,7 @@ fun NotificationCenterModal(
 // 3. User Profile Modal
 @Composable
 fun UserProfileModal(onDismiss: () -> Unit) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     AlertDialog(
@@ -182,7 +182,7 @@ fun UserProfileModal(onDismiss: () -> Unit) {
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(0.5.dp, if (isDark) Color(0xFF1E3A8A) else Color(0xFFD4E9F8), RoundedCornerShape(16.dp))
+                            .border(0.5.dp, if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A) else Color(0xFFD4E9F8), RoundedCornerShape(16.dp))
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -298,7 +298,7 @@ fun UserProfileModal(onDismiss: () -> Unit) {
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(0.5.dp, if (isDark) Color(0xFF1E3A8A) else Color(0xFFD4E9F8), RoundedCornerShape(16.dp))
+                            .border(0.5.dp, if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A) else Color(0xFFD4E9F8), RoundedCornerShape(16.dp))
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Row(
@@ -359,54 +359,14 @@ fun PremiumPaywallModal(
     vaultManager: VaultManager? = null,
     onPlanSelected: ((String) -> Unit)? = null
 ) {
-    val context = LocalContext.current
-    var selectedPlanId by remember { mutableStateOf(vaultManager?.getSelectedPlanId() ?: "PLAN_3_MONTHS") }
-
-    val plans = listOf(
-        SubscriptionPlanItem(
-            id = "PLAN_1_MONTH",
-            title = stringResource(R.string.modal_plan_1m_title),
-            durationText = stringResource(R.string.modal_plan_1m_desc),
-            price = "$4.99",
-            trialNote = stringResource(R.string.modal_plan_free_trial_7d),
-            savingsBadge = null
-        ),
-        SubscriptionPlanItem(
-            id = "PLAN_3_MONTHS",
-            title = stringResource(R.string.modal_plan_3m_title),
-            durationText = stringResource(R.string.modal_plan_3m_desc),
-            price = "$9.99",
-            trialNote = stringResource(R.string.modal_plan_free_trial_7d),
-            savingsBadge = stringResource(R.string.modal_plan_3m_badge),
-            isPopular = true
-        ),
-        SubscriptionPlanItem(
-            id = "PLAN_6_MONTHS",
-            title = stringResource(R.string.modal_plan_6m_title),
-            durationText = stringResource(R.string.modal_plan_6m_desc),
-            price = "$19.99",
-            trialNote = stringResource(R.string.modal_plan_free_trial_7d),
-            savingsBadge = stringResource(R.string.modal_plan_6m_badge)
-        ),
-        SubscriptionPlanItem(
-            id = "PLAN_1_YEAR",
-            title = stringResource(R.string.modal_plan_1y_title),
-            durationText = stringResource(R.string.modal_plan_1y_desc),
-            price = "$39.99",
-            trialNote = stringResource(R.string.modal_plan_free_trial_7d),
-            savingsBadge = stringResource(R.string.modal_plan_1y_badge),
-            isBestValue = true
-        ),
-        SubscriptionPlanItem(
-            id = "PLAN_MULTI_DEVICE",
-            title = stringResource(R.string.modal_plan_multi_title),
-            durationText = stringResource(R.string.modal_plan_multi_desc),
-            price = "$24.99",
-            trialNote = stringResource(R.string.modal_plan_multi_note),
-            savingsBadge = stringResource(R.string.modal_plan_multi_badge),
-            isDeviceOffer = true
+    val currency = remember { com.example.data.vip.VipRegionCurrency.detectFromLocale() }
+    val offers = com.example.data.vip.VipOffer.ALL_OFFERS
+    var selectedPlanId by remember {
+        mutableStateOf(
+            com.example.data.vip.VipOffer.fromId(vaultManager?.getSelectedPlanId())?.id
+                ?: com.example.data.vip.VipOffer.VIP_6_MONTHS.id
         )
-    )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -416,15 +376,28 @@ fun PremiumPaywallModal(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF7C3AED)))),
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    com.example.ui.theme.VipGoldDark,
+                                    com.example.ui.theme.VipGold,
+                                    com.example.ui.theme.VipGoldLight
+                                )
+                            )
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Diamond, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                    Icon(
+                        painter = androidx.compose.ui.res.painterResource(com.example.R.drawable.ic_crown),
+                        contentDescription = null,
+                        tint = Color(0xFF0A1628),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(stringResource(R.string.modal_pro_sub_title), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                    Text(stringResource(R.string.modal_pro_sub_subtitle), fontSize = 11.sp, color = Color(0xFF10B981), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.modal_pro_sub_subtitle), fontSize = 11.sp, color = com.example.ui.theme.VipGold, fontWeight = FontWeight.Bold)
                 }
             }
         },
@@ -434,46 +407,23 @@ fun PremiumPaywallModal(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item {
-                    // Free Trial Banner
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF10B981).copy(alpha = 0.12f))
-                            .border(1.dp, Color(0xFF10B981).copy(alpha = 0.3f), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF10B981), modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                stringResource(R.string.modal_pro_trial_banner),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF10B981)
-                            )
-                        }
-                    }
-                }
-
-                item {
                     Text(stringResource(R.string.modal_select_plan), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 }
 
-                items(plans) { plan ->
-                    val isSelected = selectedPlanId == plan.id
+                items(offers) { offer ->
+                    val isSelected = selectedPlanId == offer.id
                     Card(
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isSelected) Color(0xFF2563EB).copy(alpha = 0.10f)
+                            containerColor = if (isSelected) com.example.ui.theme.VipGold.copy(alpha = 0.12f)
                             else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { selectedPlanId = plan.id }
+                            .clickable { selectedPlanId = offer.id }
                             .border(
                                 width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected) Color(0xFF2563EB)
+                                color = if (isSelected) com.example.ui.theme.VipGold
                                 else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
                                 shape = RoundedCornerShape(12.dp)
                             )
@@ -489,28 +439,28 @@ fun PremiumPaywallModal(
                                         modifier = Modifier
                                             .size(18.dp)
                                             .clip(CircleShape)
-                                            .border(2.dp, if (isSelected) Color(0xFF2563EB) else Color.Gray, CircleShape)
-                                            .background(if (isSelected) Color(0xFF2563EB) else Color.Transparent),
+                                            .border(2.dp, if (isSelected) com.example.ui.theme.VipGold else Color.Gray, CircleShape)
+                                            .background(if (isSelected) com.example.ui.theme.VipGold else Color.Transparent),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (isSelected) {
-                                            Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                            Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF0A1628), modifier = Modifier.size(12.dp))
                                         }
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = plan.title,
+                                        text = offer.title,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp,
-                                        color = if (isSelected) Color(0xFF2563EB) else MaterialTheme.colorScheme.onSurface
+                                        color = if (isSelected) com.example.ui.theme.VipGold else MaterialTheme.colorScheme.onSurface
                                     )
                                 }
 
                                 Text(
-                                    text = plan.price,
+                                    text = offer.formattedPrice(currency),
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 15.sp,
-                                    color = if (isSelected) Color(0xFF2563EB) else MaterialTheme.colorScheme.onSurface
+                                    color = if (isSelected) com.example.ui.theme.VipGold else MaterialTheme.colorScheme.onSurface
                                 )
                             }
 
@@ -522,35 +472,27 @@ fun PremiumPaywallModal(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = plan.durationText,
+                                    text = offer.shortTitle,
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
 
-                                if (plan.savingsBadge != null) {
+                                if (offer.badgeLabel != null) {
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(4.dp))
-                                            .background(if (plan.isDeviceOffer) Color(0xFF8B5CF6) else Color(0xFF10B981))
+                                            .background(com.example.ui.theme.VipGold)
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                     ) {
                                         Text(
-                                            text = plan.savingsBadge,
+                                            text = offer.badgeLabel,
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color.White
+                                            color = Color(0xFF0A1628)
                                         )
                                     }
                                 }
                             }
-
-                            Text(
-                                text = "• " + plan.trialNote,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (plan.isDeviceOffer) Color(0xFF8B5CF6) else Color(0xFF10B981),
-                                modifier = Modifier.padding(top = 2.dp)
-                            )
                         }
                     }
                 }
@@ -570,29 +512,19 @@ fun PremiumPaywallModal(
             }
         },
         confirmButton = {
-            val selectedPlan = plans.firstOrNull { it.id == selectedPlanId } ?: plans[1]
+            val selectedOffer = offers.firstOrNull { it.id == selectedPlanId } ?: com.example.data.vip.VipOffer.VIP_6_MONTHS
             Button(
                 onClick = {
-                    if (selectedPlan.isDeviceOffer) {
-                        vaultManager?.addDeviceSlot()
-                        onPlanSelected?.invoke(context.getString(R.string.modal_multi_device_slot_fmt, "$24.99"))
-                    } else {
-                        vaultManager?.setSelectedPlan(selectedPlan.id)
-                        vaultManager?.setSubscriptionStatus("PREMIUM")
-                        onPlanSelected?.invoke(selectedPlan.title)
-                    }
+                    vaultManager?.setSelectedPlan(selectedOffer.id)
+                    onPlanSelected?.invoke(selectedOffer.id)
                     onDismiss()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                colors = ButtonDefaults.buttonColors(containerColor = com.example.ui.theme.VipGold),
                 shape = RoundedCornerShape(10.dp)
             ) {
                 Text(
-                    text = if (selectedPlan.isDeviceOffer) {
-                        stringResource(R.string.modal_buy_device_pass_fmt, "$24.99")
-                    } else {
-                        stringResource(R.string.modal_start_free_trial)
-                    },
-                    color = Color.White,
+                    text = stringResource(R.string.modal_start_free_trial),
+                    color = Color(0xFF0A1628),
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp
                 )

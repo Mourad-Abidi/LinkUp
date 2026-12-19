@@ -1099,6 +1099,14 @@ class VideoPlaybackController(
     fun toggleBackgroundPlaybackMode(): Boolean {
         val nextArmed = !_playbackState.value.isBackgroundPlaybackArmed && !_playbackState.value.isBackgroundAudioActive
         return if (nextArmed) {
+            if (!com.example.data.local.VaultManager(context.applicationContext).isVipActive()) {
+                Toast.makeText(
+                    context,
+                    "Background video playback is a VIP benefit. Become a VIP Member to unlock it.",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return false
+            }
             val current = _playbackState.value.currentVideo ?: return false
             val player = getExoPlayer()
             if (player != null && player.currentMediaItem == null) {
@@ -1132,8 +1140,17 @@ class VideoPlaybackController(
     /**
      * Strictly opt-in only: activates foreground background audio playback and minimizes
      * the player overlay (e.g., from Shorts or "Minimize to Background").
+     * Requires active VIP Membership.
      */
     fun activateBackgroundPlayback() {
+        if (!com.example.data.local.VaultManager(context.applicationContext).isVipActive()) {
+            Toast.makeText(
+                context,
+                "Background video playback is a VIP benefit. Become a VIP Member to unlock it.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
         val current = _playbackState.value.currentVideo ?: return
         pauseMusicIfPlaying()
         val player = getExoPlayer()

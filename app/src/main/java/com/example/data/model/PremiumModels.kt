@@ -5,9 +5,9 @@ import java.util.Date
 import java.util.Locale
 
 enum class SubscriptionTier(val displayName: String, val priceMonthly: String) {
-    FREE("LinkUp Basic", "Free Forever"),
-    TRIAL("LinkUp Pro (7-Day Trial)", "Free Trial"),
-    PREMIUM("LinkUp Pro Unlimited", "$4.99 / month")
+    FREE("LinkUp Free", "Free Forever"),
+    EXPIRED("VIP Membership Expired", "Expired"),
+    VIP("LinkUp VIP Member", "$3.99 / €3.99 mo")
 }
 
 data class PremiumToolDefinition(
@@ -56,7 +56,7 @@ data class FileHistoryItem(
 data class CloudTransferJob(
     val id: String,
     val fileName: String,
-    val sourceProvider: String, // "Local Storage", "Google Drive", "OneDrive", "SMB Share"
+    val sourceProvider: String, // "Local Storage", "Google Drive", "SMB Share"
     val targetProvider: String,
     val totalBytes: Long,
     val transferredBytes: Long,

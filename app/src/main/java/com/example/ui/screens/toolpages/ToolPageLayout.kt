@@ -56,7 +56,8 @@ fun ToolPageLayout(
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isGolden = com.example.ui.theme.LocalIsGoldenTheme.current
 
     Column(
         modifier = modifier
@@ -67,7 +68,7 @@ fun ToolPageLayout(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .glassmorphicSurface(isDark, shape = RoundedCornerShape(0.dp))
+                .glassmorphicSurface(isDark, shape = RoundedCornerShape(0.dp), isGolden = isGolden)
         ) {
             Row(
                 modifier = Modifier

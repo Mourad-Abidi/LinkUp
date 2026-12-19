@@ -69,7 +69,7 @@ class ToolsTasksPremiumTest {
         Shadows.shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         AuthManager.seedAuthenticatedSessionForTesting(context)
         vaultManager = VaultManager(context)
-        vaultManager.resetDefaultSevenDayTrial()
+        vaultManager.activateOffer("vip_monthly")
         repository = TaskRepository.getInstance(context)
         runBlocking {
             repository.getAllTasksSync().forEach { repository.deleteTask(it.id) }
@@ -82,7 +82,7 @@ class ToolsTasksPremiumTest {
         runBlocking {
             repository.getAllTasksSync().forEach { repository.deleteTask(it.id) }
         }
-        vaultManager.resetDefaultSevenDayTrial()
+        vaultManager.activateOffer("vip_monthly")
         AuthSessionStorage(context).clearSession()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
     }
@@ -208,9 +208,9 @@ class ToolsTasksPremiumTest {
 
             composeRule.onNodeWithTag("premium_tool_card_tasks_tool").performClick()
             composeRule.waitUntil(5_000L) {
-                composeRule.onAllNodesWithTag("linkup_subscription_page").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithTag("vip_subscription_page").fetchSemanticsNodes().isNotEmpty()
             }
-            composeRule.onNodeWithTag("linkup_subscription_page").assertIsDisplayed()
+            composeRule.onNodeWithTag("vip_subscription_page").assertIsDisplayed()
         }
     }
 
@@ -365,19 +365,18 @@ class ToolsTasksPremiumTest {
             // Clicking locked Tasks opens subscription screen
             composeRule.onNodeWithTag("premium_tool_card_tasks_tool").performClick()
             composeRule.waitUntil(5_000L) {
-                composeRule.onAllNodesWithTag("linkup_subscription_page").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithTag("vip_subscription_page").fetchSemanticsNodes().isNotEmpty()
             }
 
-            // Scroll to activate button in LazyColumn and activate subscription
-            composeRule.onNodeWithTag("linkup_subscription_page")
-                .performScrollToNode(hasTestTag("subscription_activate_button"))
-            composeRule.onNodeWithTag("subscription_activate_button").performClick()
+            // Simulate verified server-backed VIP renewal
+            composeRule.onNodeWithTag("vip_subscription_list")
+                .performScrollToNode(hasTestTag("vip_primary_cta_button"))
+            composeRule.onNodeWithTag("vip_primary_cta_button").assertExists()
+            vaultManager.activateOffer("vip_monthly")
             waitUntil { vaultManager.isPremiumActive() }
 
             // Return to ToolsScreen -> Tasks is automatically unlocked
-            composeRule.onNodeWithTag("linkup_subscription_page")
-                .performScrollToIndex(0)
-            composeRule.onNodeWithText("Done").performClick()
+            composeRule.onNodeWithTag("vip_sub_back_button").performClick()
             composeRule.waitUntil(5_000L) {
                 composeRule.onAllNodesWithTag("premium_tool_card_tasks_tool").fetchSemanticsNodes().isNotEmpty() &&
                     composeRule.onAllNodesWithTag("tool_locked_icon_tasks_tool", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
@@ -563,18 +562,17 @@ class ToolsTasksPremiumTest {
             // Clicking locked Hidden Items opens subscription page
             composeRule.onNodeWithTag("premium_tool_card_hidden_files").performClick()
             composeRule.waitUntil(5_000L) {
-                composeRule.onAllNodesWithTag("linkup_subscription_page").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithTag("vip_subscription_page").fetchSemanticsNodes().isNotEmpty()
             }
 
-            // Activate subscription and return to Tools -> Hidden Items unlocks and opens
-            composeRule.onNodeWithTag("linkup_subscription_page")
-                .performScrollToNode(hasTestTag("subscription_activate_button"))
-            composeRule.onNodeWithTag("subscription_activate_button").performClick()
+            // Simulate verified server-backed VIP renewal and return to Tools -> Hidden Items unlocks and opens
+            composeRule.onNodeWithTag("vip_subscription_list")
+                .performScrollToNode(hasTestTag("vip_primary_cta_button"))
+            composeRule.onNodeWithTag("vip_primary_cta_button").assertExists()
+            vaultManager.activateOffer("vip_monthly")
             waitUntil { vaultManager.isPremiumActive() }
 
-            composeRule.onNodeWithTag("linkup_subscription_page")
-                .performScrollToIndex(0)
-            composeRule.onNodeWithText("Done").performClick()
+            composeRule.onNodeWithTag("vip_sub_back_button").performClick()
             composeRule.waitUntil(5_000L) {
                 composeRule.onAllNodesWithTag("premium_tool_card_hidden_files").fetchSemanticsNodes().isNotEmpty() &&
                     composeRule.onAllNodesWithTag("tool_locked_icon_hidden_files", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()

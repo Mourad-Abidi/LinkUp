@@ -150,7 +150,12 @@ class SettingsRepository(
     private fun mapPreferences(prefs: Preferences): AppSettings {
 
         val themeName = prefs[Keys.THEME_MODE] ?: AppThemeMode.BLACK.name
-        val themeMode = runCatching { AppThemeMode.valueOf(themeName) }.getOrDefault(AppThemeMode.BLACK)
+        val storedThemeMode = runCatching { AppThemeMode.valueOf(themeName) }.getOrDefault(AppThemeMode.BLACK)
+        val themeMode = if (storedThemeMode == AppThemeMode.GOLDEN && !vaultManager.isVipActive()) {
+            AppThemeMode.BLACK
+        } else {
+            storedThemeMode
+        }
 
         val viewModeName = prefs[Keys.VIEW_MODE] ?: ViewMode.LIST.name
         val viewMode = runCatching { ViewMode.valueOf(viewModeName) }.getOrDefault(ViewMode.LIST)
@@ -239,8 +244,13 @@ class SettingsRepository(
 
     // --- Appearance Updates ---
     suspend fun setThemeMode(mode: AppThemeMode) {
-        com.example.widget.WidgetThemePrefsStore.updateThemeModeSync(context, mode)
-        dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+        val effectiveMode = if (mode == AppThemeMode.GOLDEN && !vaultManager.isVipActive()) {
+            AppThemeMode.BLACK
+        } else {
+            mode
+        }
+        com.example.widget.WidgetThemePrefsStore.updateThemeModeSync(context, effectiveMode)
+        dataStore.edit { it[Keys.THEME_MODE] = effectiveMode.name }
         com.example.widget.LinkUpWidgetTheme.refreshAllAppWidgets(context)
     }
 

@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -51,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,6 +62,9 @@ import com.example.R
 import com.example.data.music.MusicTrack
 import com.example.data.music.MusicUiState
 import com.example.ui.theme.DarkPrimaryBackground
+import com.example.ui.theme.VipGold
+import com.example.ui.theme.VipGoldDark
+import com.example.ui.theme.VipGoldLight
 import com.example.util.LocalAppPreferences
 
 @Composable
@@ -80,12 +83,13 @@ fun LinkUpTopBar(
     onMusicDismissMiniPlayer: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isGolden = com.example.ui.theme.LocalIsGoldenTheme.current
     val prefs = LocalAppPreferences.current
     val context = LocalContext.current
     val primaryAccent = prefs.accentColor
     val lightAlpha = if (prefs.frostedGlassEnabled) 0.45f else 0.94f
-    val darkAlpha = if (prefs.frostedGlassEnabled) 0.82f else 0.96f
+    val darkAlpha = if (prefs.frostedGlassEnabled) (if (isGolden) 0.92f else 0.82f) else 0.97f
 
     val activeTrack = musicState?.currentTrack
     val showMiniPlayer = musicState?.shouldShowTopMiniPlayer == true && activeTrack != null
@@ -101,10 +105,10 @@ fun LinkUpTopBar(
             .fillMaxWidth()
             .border(
                 width = 1.dp,
-                color = if (isDark) {
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
-                } else {
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
+                color = when {
+                    isGolden -> com.example.ui.theme.GoldenPrimary.copy(alpha = 0.38f)
+                    isDark -> MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
+                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
                 }
             )
     ) {
@@ -166,7 +170,7 @@ fun LinkUpTopBar(
                         text = "LinkUp",
                         fontSize = if (isCompactForMiniPlayer) 14.sp else 21.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = if (isGolden) com.example.ui.theme.GoldenMetallicLight else MaterialTheme.colorScheme.onSurface,
                         letterSpacing = (-0.5).sp,
                         maxLines = 1
                     )
@@ -269,7 +273,7 @@ fun LinkUpTopBar(
                                 Icon(
                                     imageVector = Icons.Default.Search,
                                     contentDescription = stringResource(R.string.action_search),
-                                    tint = if (isSearchActive || !isDark) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (isGolden || isSearchActive || !isDark) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(if (isCompactForMiniPlayer) 14.dp else 16.dp)
                                 )
                             }
@@ -279,17 +283,17 @@ fun LinkUpTopBar(
                     Spacer(modifier = Modifier.width(if (isCompactForMiniPlayer) 3.dp else 6.dp))
                 }
 
-                // Action 2: Theme-accented Premium Pill
+                // Action 2: Golden VIP Crown Pill
                 if (isCompactForMiniPlayer) {
                     Surface(
                         shape = CircleShape,
-                        color = if (isDark) primaryAccent.copy(alpha = 0.85f) else primaryAccent.copy(alpha = 0.12f),
+                        color = VipGold.copy(alpha = if (isDark) 0.24f else 0.16f),
                         modifier = Modifier
                             .size(28.dp)
                             .clip(CircleShape)
                             .border(
                                 1.dp,
-                                if (isDark) primaryAccent else primaryAccent.copy(alpha = 0.35f),
+                                if (isDark) VipGoldLight else VipGoldDark.copy(alpha = 0.7f),
                                 CircleShape
                             )
                             .clickable(onClick = onPremiumClick)
@@ -297,9 +301,9 @@ fun LinkUpTopBar(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Diamond,
+                                painter = painterResource(id = R.drawable.ic_crown),
                                 contentDescription = stringResource(R.string.action_premium),
-                                tint = if (isDark) MaterialTheme.colorScheme.onPrimary else primaryAccent,
+                                tint = if (isDark) VipGoldLight else VipGoldDark,
                                 modifier = Modifier.size(14.dp)
                             )
                         }
@@ -307,12 +311,12 @@ fun LinkUpTopBar(
                 } else {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = if (isDark) primaryAccent.copy(alpha = 0.85f) else primaryAccent.copy(alpha = 0.12f),
+                        color = VipGold.copy(alpha = if (isDark) 0.20f else 0.14f),
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
                             .border(
                                 1.dp,
-                                if (isDark) primaryAccent else primaryAccent.copy(alpha = 0.35f),
+                                if (isDark) VipGoldLight.copy(alpha = 0.85f) else VipGoldDark.copy(alpha = 0.65f),
                                 RoundedCornerShape(20.dp)
                             )
                             .clickable(onClick = onPremiumClick)
@@ -323,17 +327,17 @@ fun LinkUpTopBar(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Diamond,
+                                painter = painterResource(id = R.drawable.ic_crown),
                                 contentDescription = stringResource(R.string.action_premium),
-                                tint = if (isDark) MaterialTheme.colorScheme.onPrimary else primaryAccent,
+                                tint = if (isDark) VipGoldLight else VipGoldDark,
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = stringResource(R.string.action_premium),
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isDark) MaterialTheme.colorScheme.onPrimary else primaryAccent
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isDark) VipGoldLight else VipGoldDark
                             )
                         }
                     }
@@ -438,7 +442,7 @@ fun LinkUpTopBar(
                             Icon(
                                 imageVector = if (unreadNotifications > 0) Icons.Default.NotificationsActive else Icons.Outlined.Notifications,
                                 contentDescription = stringResource(R.string.topbar_notifications_desc),
-                                tint = if (unreadNotifications > 0 || !isDark) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (isGolden || unreadNotifications > 0 || !isDark) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(if (isCompactForMiniPlayer) 15.dp else 19.dp)
                             )
                         }

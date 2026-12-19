@@ -85,7 +85,7 @@ fun PdfSelectionPanel(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val accent = LocalAppPreferences.current.accentColor
     val scope = rememberCoroutineScope()
 
@@ -356,7 +356,7 @@ fun PdfSelectionPanel(
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = if (isDark) Color(0xFF0E1D34).copy(alpha = 0.65f) else Color.White.copy(alpha = 0.78f),
-            border = BorderStroke(0.8.dp, if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.4f) else Color(0xFFE2E8F0)),
+            border = BorderStroke(0.8.dp, if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.4f) else Color(0xFFE2E8F0)),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 120.dp, max = 230.dp)
@@ -471,13 +471,13 @@ fun PdfDestinationFolderCard(
     onChangeFolderClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val accent = LocalAppPreferences.current.accentColor
 
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = if (isDark) Color(0xFF10203A).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.90f),
-        border = BorderStroke(0.8.dp, if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.45f) else Color(0xFFE2E8F0)),
+        border = BorderStroke(0.8.dp, if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.45f) else Color(0xFFE2E8F0)),
         modifier = modifier.fillMaxWidth()
     ) {
         Row(

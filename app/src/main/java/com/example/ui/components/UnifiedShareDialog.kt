@@ -61,7 +61,7 @@ fun UnifiedSharePickerDialog(
 ) {
     if (files.isEmpty()) return
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val accent = LocalAppPreferences.current.accentColor
     val totalBytes = files.sumOf { it.sizeBytes.coerceAtLeast(0L) }
     val summaryNames = files.take(2).joinToString(", ") { it.name } +

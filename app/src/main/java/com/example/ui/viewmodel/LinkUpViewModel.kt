@@ -119,8 +119,16 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     val utilityEngine get() = repository.utilityEngine
     val vaultManager = VaultManager(application)
     val settingsRepository = SettingsRepository(application, vaultManager)
-    val appSettings: StateFlow<AppSettings> = settingsRepository.settingsFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+    val appSettings: StateFlow<AppSettings> = combine(
+        settingsRepository.settingsFlow,
+        VaultManager.entitlementVersion
+    ) { settings, _ ->
+        if (settings.themeMode == AppThemeMode.GOLDEN && !vaultManager.isVipActive()) {
+            settings.copy(themeMode = AppThemeMode.BLACK)
+        } else {
+            settings
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     private val noteDao = database.noteDao()
     val noteRepository = NoteRepository(noteDao)
@@ -608,7 +616,12 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
         viewModelScope.launch {
             settingsRepository.settingsFlow.collect { loaded ->
-                _themeMode.value = loaded.themeMode
+                val effectiveTheme = if (loaded.themeMode == AppThemeMode.GOLDEN && !vaultManager.isVipActive()) {
+                    AppThemeMode.BLACK
+                } else {
+                    loaded.themeMode
+                }
+                _themeMode.value = effectiveTheme
                 _viewMode.value = loaded.viewMode
                 _sortBy.value = loaded.sortBy
                 _sortAscending.value = loaded.sortAscending
@@ -903,7 +916,21 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun enforceGoldenThemeEntitlement() {
+        if (_themeMode.value == AppThemeMode.GOLDEN && !vaultManager.isVipActive()) {
+            _themeMode.value = AppThemeMode.BLACK
+            viewModelScope.launch {
+                settingsRepository.setThemeMode(AppThemeMode.BLACK)
+            }
+            showSnackbar("VIP Membership expired. Returned to default theme.")
+        }
+    }
+
     fun setThemeMode(mode: AppThemeMode) {
+        if (mode == AppThemeMode.GOLDEN && !vaultManager.isVipActive()) {
+            showSnackbar("Golden Theme is exclusive to LinkUp VIP members.")
+            return
+        }
         _themeMode.value = mode
         viewModelScope.launch {
             settingsRepository.setThemeMode(mode)
@@ -911,9 +938,21 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleTheme() {
-        val nextMode = if (_themeMode.value == AppThemeMode.BLACK) AppThemeMode.LIGHT else AppThemeMode.BLACK
+        val nextMode = when (_themeMode.value) {
+            AppThemeMode.LIGHT -> AppThemeMode.BLACK
+            AppThemeMode.BLACK -> AppThemeMode.LIGHT
+            AppThemeMode.GOLDEN -> AppThemeMode.LIGHT
+            AppThemeMode.SYSTEM -> AppThemeMode.LIGHT
+        }
         setThemeMode(nextMode)
-        showSnackbar(if (nextMode == AppThemeMode.BLACK) "Dark theme activated" else "Light theme activated")
+        showSnackbar(
+            when (nextMode) {
+                AppThemeMode.BLACK -> "Dark theme activated"
+                AppThemeMode.LIGHT -> "Light theme activated"
+                AppThemeMode.GOLDEN -> "Golden Theme activated"
+                AppThemeMode.SYSTEM -> "System theme activated"
+            }
+        )
     }
 
     private fun refreshPermissionStatusSync() {
@@ -3099,7 +3138,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     fun scanHiddenItems(customRoots: List<File>? = null) {
         if (!vaultManager.isPremiumActive()) {
             hiddenRepository.clearScannedHiddenItems()
-            showSnackbar("LinkUp Pro subscription required to scan Hidden Items.")
+            showSnackbar("VIP Membership required to scan Hidden Items.")
             return
         }
         if (customRoots == null && !hasStoragePermission()) {
@@ -3120,7 +3159,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
     fun unhideItem(record: HiddenItemRecord) {
         if (!vaultManager.isPremiumActive()) {
-            showSnackbar("LinkUp Pro subscription required to reveal hidden items.")
+            showSnackbar("VIP Membership required to reveal hidden items.")
             return
         }
         viewModelScope.launch {
@@ -3146,7 +3185,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
     fun renameHiddenItem(record: HiddenItemRecord, newName: String) {
         if (!vaultManager.isPremiumActive()) {
-            showSnackbar("LinkUp Pro subscription required to rename hidden items.")
+            showSnackbar("VIP Membership required to rename hidden items.")
             return
         }
         viewModelScope.launch {
@@ -3165,7 +3204,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
     fun moveHiddenItem(record: HiddenItemRecord, targetFolder: File, keepHidden: Boolean) {
         if (!vaultManager.isPremiumActive()) {
-            showSnackbar("LinkUp Pro subscription required to move hidden items.")
+            showSnackbar("VIP Membership required to move hidden items.")
             return
         }
         viewModelScope.launch {
@@ -3188,7 +3227,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
     fun deleteHiddenItemPermanently(record: HiddenItemRecord) {
         if (!vaultManager.isPremiumActive()) {
-            showSnackbar("LinkUp Pro subscription required to delete hidden items.")
+            showSnackbar("VIP Membership required to delete hidden items.")
             return
         }
         viewModelScope.launch {

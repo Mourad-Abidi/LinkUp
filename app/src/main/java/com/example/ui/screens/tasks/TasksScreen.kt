@@ -154,7 +154,7 @@ fun TasksScreen(
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val reducedMotion = rememberReducedMotion()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val cardBg = if (isDark) Color(0xFF071426).copy(alpha = 0.94f) else Color(0xFFFFFFFF)
     val tileBg = if (isDark) Color(0xFF0F2038) else Color(0xFFF8FAFC)
     val cardBorder = if (isDark) Color(0xFF142B4E) else Color(0xFFE2E8F0)

@@ -94,7 +94,7 @@ fun CreateZipDialog(
     var showFolderPicker by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     if (showFolderPicker) {
@@ -330,7 +330,7 @@ fun ExtractZipDialog(
     var errorText by remember { mutableStateOf<String?>(null) }
     var showFolderPicker by remember { mutableStateOf(false) }
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     if (showFolderPicker) {
@@ -515,7 +515,7 @@ fun ExtractZipDialog(
 fun ArchiveProgressOverlayDialog(
     progress: ArchiveProgress
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val fraction = (progress.percent.coerceIn(0, 100)) / 100f
 

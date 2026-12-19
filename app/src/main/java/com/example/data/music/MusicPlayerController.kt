@@ -908,6 +908,11 @@ class MusicPlayerController(
         }
     }
 
+    fun canCreatePlaylist(): Boolean {
+        val vaultManager = com.example.data.local.VaultManager(context.applicationContext)
+        return vaultManager.canCreateMusicPlaylist(store.getPlaylists().size)
+    }
+
     fun createPlaylist(name: String, initialTrackPaths: List<String> = emptyList()): MusicPlaylist {
         val created = store.createPlaylist(name, initialTrackPaths)
         rebuildDerivedCollections()

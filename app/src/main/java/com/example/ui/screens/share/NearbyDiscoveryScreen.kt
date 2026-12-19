@@ -92,7 +92,7 @@ fun NearbyDiscoveryScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val discoveredPeers by shareManager.nearbyEngine.discoveredPeers.collectAsState()
@@ -160,7 +160,7 @@ fun NearbyDiscoveryScreen(
                 .fillMaxWidth()
                 .border(
                     1.dp,
-                    if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFE2E8F0),
+                    if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFE2E8F0),
                     RoundedCornerShape(14.dp)
                 )
         ) {
@@ -575,7 +575,7 @@ fun DiscoveredPeerRow(
             )
             .border(
                 1.dp,
-                if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFE2E8F0),
+                if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFE2E8F0),
                 RoundedCornerShape(14.dp)
             )
             .testTag("peer_item_${peer.ipAddress}")

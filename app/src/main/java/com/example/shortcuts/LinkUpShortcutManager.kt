@@ -28,7 +28,8 @@ data class LinkUpShortcutSpec(
     val aliasClassName: String,
     @param:StringRes val shortLabelRes: Int = 0,
     @param:StringRes val longLabelRes: Int = 0,
-    @param:StringRes val descriptionRes: Int = 0
+    @param:StringRes val descriptionRes: Int = 0,
+    val isVipOnly: Boolean = false
 )
 
 sealed interface ShortcutPinRequestResult {
@@ -141,7 +142,8 @@ object LinkUpShortcutManager {
             aliasClassName = "com.example.shortcuts.CloudStorageLauncherShortcut",
             shortLabelRes = R.string.shortcut_cloud_storage_short,
             longLabelRes = R.string.shortcut_cloud_storage_long,
-            descriptionRes = R.string.shortcut_cloud_storage_desc
+            descriptionRes = R.string.shortcut_cloud_storage_desc,
+            isVipOnly = true
         )
     )
 

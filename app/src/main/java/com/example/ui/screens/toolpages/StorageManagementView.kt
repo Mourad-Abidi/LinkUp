@@ -142,7 +142,7 @@ fun StorageManagementScreen(
     onClearExternalSearch: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     if (managedSource == StorageSource.GOOGLE_DRIVE) {

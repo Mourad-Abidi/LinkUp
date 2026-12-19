@@ -1,9 +1,9 @@
 package com.example.ui.screens.premium
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,648 +15,711 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Diamond
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Shortcut
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.local.VaultManager
-import com.example.ui.theme.DarkElectricBlue
+import com.example.data.vip.BillingPurchaseResult
+import com.example.data.vip.DefaultVipServerVerifier
+import com.example.data.vip.GooglePlayVipBillingGateway
+import com.example.data.vip.VipBillingGateway
+import com.example.data.vip.VipConstants
+import com.example.data.vip.VipCountdownCalculator
+import com.example.data.vip.VipOffer
+import com.example.data.vip.VipRegionCurrency
+import com.example.data.vip.VipServerVerifier
+import com.example.data.vip.VipStatus
 import com.example.ui.theme.DarkPrimaryBackground
-import com.example.ui.theme.LightPrimaryBlue
-
-data class SimplePlan(
-    val id: String,
-    val title: String,
-    val price: String,
-    val period: String,
-    val badge: String? = null,
-    val isRecommended: Boolean = false
-)
+import com.example.ui.theme.VipDarkCardSurface
+import com.example.ui.theme.VipGold
+import com.example.ui.theme.VipGoldBorder
+import com.example.ui.theme.VipGoldBright
+import com.example.ui.theme.VipGoldDark
+import com.example.ui.theme.VipGoldLight
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
- * Clean, Simple & Highly Intuitive LinkUp Premium Subscription Page.
- *
- * Rules strictly preserved:
- * 1. First 7 days are free by default on every new account.
- * 2. When a time offer is running (1m: $4.99, 2m+1m: $9.99, 6m: $19.99, 1y: $39.99),
- *    other time offers are unavailable until current offer expires, then they reopen.
- * 3. EXCEPTION: Multi-device pass ($24.99 per new device license) is always available anytime.
- * 4. Clear 1-tap activation and testing controls to easily expire/reset trial.
+ * LinkUp VIP Membership & Subscription Screen.
+ * - Dark blue LinkUp theme + golden crown VIP identity.
+ * - EXACTLY 3 offers:
+ *   1. VIP Monthly   — 1 month   — $3.99 / €3.99
+ *   2. VIP 6 Months  — 6 months  — $19.99 / €19.99  [POPULAR]
+ *   3. VIP Yearly    — 12 months — $34.99 / €34.99  [BEST VALUE]
+ * - Verified billing + server entitlement architecture (no unverified client-side unlock).
+ * - Live calendar-accurate MONTHS | DAYS | HOURS countdown for active VIP members.
+ * - Separate, persistent promotional countdown timer (never activates or charges any plan).
  */
 @Composable
 fun LinkUpSubscriptionPage(
     vaultManager: VaultManager,
     onBack: () -> Unit,
-    onShowMessage: (String) -> Unit = {}
+    onShowMessage: (String) -> Unit = {},
+    billingGateway: VipBillingGateway = remember { GooglePlayVipBillingGateway() },
+    serverVerifier: VipServerVerifier = remember { DefaultVipServerVerifier() }
 ) {
     BackHandler { onBack() }
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
-    val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
-
-    var selectedPlanId by remember { mutableStateOf(vaultManager.getSelectedPlanId()) }
-    var authorizedSlots by remember { mutableIntStateOf(vaultManager.getDeviceSlotCount()) }
-    var isTimeOfferActive by remember { mutableStateOf(vaultManager.isTimeOfferActive()) }
-    var activeOfferId by remember { mutableStateOf(vaultManager.getActiveOfferId()) }
-    var remainingFormatted by remember { mutableStateOf(vaultManager.getOfferRemainingFormatted()) }
-
-    val refreshState = {
-        isTimeOfferActive = vaultManager.isTimeOfferActive()
-        activeOfferId = vaultManager.getActiveOfferId()
-        selectedPlanId = vaultManager.getSelectedPlanId()
-        remainingFormatted = vaultManager.getOfferRemainingFormatted()
-        authorizedSlots = vaultManager.getDeviceSlotCount()
+    val context = LocalContext.current
+    val activity = context as? Activity
+    val scope = rememberCoroutineScope()
+    val entitlementVersion by VaultManager.entitlementVersion.collectAsState()
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isGolden = com.example.ui.theme.LocalIsGoldenTheme.current
+    val bgColor = when {
+        isGolden -> com.example.ui.theme.GoldenPrimaryBackground
+        isDark -> DarkPrimaryBackground
+        else -> Color(0xFFEFF9FF)
     }
 
-    val plans = listOf(
-        SimplePlan(
-            id = "PLAN_1_MONTH",
-            title = "1 Month",
-            price = "$4.99",
-            period = "per month"
-        ),
-        SimplePlan(
-            id = "PLAN_3_MONTHS",
-            title = "2 Months + 1 Free",
-            price = "$9.99",
-            period = "3 months ($3.33/mo)",
-            badge = "POPULAR",
-            isRecommended = true
-        ),
-        SimplePlan(
-            id = "PLAN_6_MONTHS",
-            title = "6 Months",
-            price = "$19.99",
-            period = "half year ($3.33/mo)"
-        ),
-        SimplePlan(
-            id = "PLAN_1_YEAR",
-            title = "1 Year",
-            price = "$39.99",
-            period = "full year ($3.33/mo)",
-            badge = "BEST VALUE"
-        )
-    )
+    var nowMs by remember { mutableLongStateOf(vaultManager.getVerifiedNowMs()) }
+    var snapshot by remember(entitlementVersion, nowMs) {
+        mutableStateOf(vaultManager.getVipMembershipSnapshot(nowMs))
+    }
+    var selectedOffer by remember {
+        mutableStateOf(snapshot.activeOffer ?: vaultManager.getSelectedVipOffer())
+    }
+    var selectedCurrency by remember { mutableStateOf(VipRegionCurrency.detectFromLocale()) }
+    var promoState by remember(nowMs, entitlementVersion) {
+        mutableStateOf(vaultManager.getPromoOfferState(nowMs))
+    }
+    var isProcessing by remember { mutableStateOf(false) }
+    var statusError by remember { mutableStateOf<String?>(null) }
+    var statusSuccess by remember { mutableStateOf<String?>(null) }
 
-    Box(
+    // Live ticker for countdown & independent promo timer
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1_000L)
+            val tick = vaultManager.getVerifiedNowMs()
+            nowMs = tick
+            if (vaultManager.consumePromoExpiryNotification(tick)) {
+                onShowMessage("Promotional window ended. Standard VIP offers remain available.")
+            }
+        }
+    }
+
+    // Online entitlement verification check (every 3 days, uses cached verified state offline)
+    LaunchedEffect(Unit) {
+        if (vaultManager.isOnlineVerificationDue()) {
+            val result = serverVerifier.fetchAccountEntitlement(
+                accountId = vaultManager.getVipAccountId(),
+                cachedTokenHash = vaultManager.getVerificationTokenHash(),
+                cachedExpiresAtMs = vaultManager.getOfferExpiryTime()
+            )
+            vaultManager.applyVerifiedVipResult(result)
+            snapshot = vaultManager.getVipMembershipSnapshot(vaultManager.getVerifiedNowMs())
+        }
+    }
+
+    val launchVerifiedPurchase: (VipOffer) -> Unit = { offer ->
+        if (!VaultManager.purchaseGuard.tryAcquire()) {
+            onShowMessage("A VIP payment is already being verified. Please wait.")
+        } else {
+            scope.launch {
+                isProcessing = true
+                statusError = null
+                statusSuccess = null
+                try {
+                    val purchaseResult = billingGateway.launchPurchaseFlow(activity, offer, selectedCurrency)
+                    when (purchaseResult) {
+                        is BillingPurchaseResult.VerifiedPurchaseReady -> {
+                            val verified = serverVerifier.verifyPurchase(
+                                accountId = vaultManager.getVipAccountId(),
+                                purchase = purchaseResult,
+                                existingExpiryMs = vaultManager.getOfferExpiryTime(),
+                                processedTransactionIds = vaultManager.getProcessedTransactionIds()
+                            )
+                            val applied = vaultManager.applyVerifiedVipResult(verified)
+                            if (applied) {
+                                val updated = vaultManager.getVipMembershipSnapshot(vaultManager.getVerifiedNowMs())
+                                snapshot = updated
+                                statusSuccess = "${offer.title} verified! Active until ${updated.countdown.formattedExpiryDate}."
+                                onShowMessage(statusSuccess!!)
+                            } else {
+                                statusError = "Payment verification failed. VIP access was not changed."
+                            }
+                        }
+                        is BillingPurchaseResult.Cancelled -> {
+                            statusError = "Purchase cancelled. No charge was made."
+                        }
+                        is BillingPurchaseResult.StoreUnavailable -> {
+                            statusError = purchaseResult.message
+                        }
+                        is BillingPurchaseResult.Error -> {
+                            statusError = purchaseResult.message
+                        }
+                    }
+                } finally {
+                    isProcessing = false
+                    VaultManager.purchaseGuard.release()
+                }
+            }
+        }
+    }
+
+    val restorePurchases: () -> Unit = {
+        if (!isProcessing && VaultManager.purchaseGuard.tryAcquire()) {
+            scope.launch {
+                isProcessing = true
+                statusError = null
+                statusSuccess = null
+                try {
+                    val existing = billingGateway.queryExistingPurchases()
+                    if (existing.isEmpty()) {
+                        val check = serverVerifier.fetchAccountEntitlement(
+                            accountId = vaultManager.getVipAccountId(),
+                            cachedTokenHash = vaultManager.getVerificationTokenHash(),
+                            cachedExpiresAtMs = vaultManager.getOfferExpiryTime()
+                        )
+                        vaultManager.applyVerifiedVipResult(check)
+                        snapshot = vaultManager.getVipMembershipSnapshot(vaultManager.getVerifiedNowMs())
+                        statusError = "No active Google Play VIP purchases found to restore."
+                    } else {
+                        val verified = serverVerifier.verifyPurchase(
+                            accountId = vaultManager.getVipAccountId(),
+                            purchase = existing.first(),
+                            existingExpiryMs = vaultManager.getOfferExpiryTime(),
+                            processedTransactionIds = vaultManager.getProcessedTransactionIds()
+                        )
+                        if (vaultManager.applyVerifiedVipResult(verified)) {
+                            snapshot = vaultManager.getVipMembershipSnapshot(vaultManager.getVerifiedNowMs())
+                            statusSuccess = "VIP Membership restored and verified."
+                            onShowMessage(statusSuccess!!)
+                        } else {
+                            statusError = "Could not verify restored purchase."
+                        }
+                    }
+                } finally {
+                    isProcessing = false
+                    VaultManager.purchaseGuard.release()
+                }
+            }
+        }
+    }
+
+    val isVip = snapshot.isVipActive
+    val isExpired = snapshot.status == VipStatus.EXPIRED
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = if (isDark) {
-                        listOf(Color(0xFF070E1B), Color(0xFF0F172A), Color(0xFF070B14))
-                    } else {
-                        listOf(Color(0xFFF1F7FF), Color(0xFFFFFFFF), Color(0xFFE8F1FC))
+            .background(bgColor)
+            .testTag("vip_subscription_page")
+    ) {
+        // Header Bar
+        Surface(
+            color = when {
+                isGolden -> com.example.ui.theme.GoldenSecondaryBackground
+                isDark -> VipDarkCardSurface
+                else -> Color(0xFF0A1D3D)
+            },
+            tonalElevation = 4.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.testTag("vip_sub_back_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color.White
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_crown),
+                    contentDescription = null,
+                    tint = VipGoldLight,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "LinkUp VIP",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    modifier = Modifier.weight(1f)
+                )
+                VipCrownBadge(
+                    label = when {
+                        isVip -> "VIP ACTIVE"
+                        isExpired -> "EXPIRED"
+                        else -> "VIP"
                     }
                 )
-            )
-    ) {
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+        }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp)
-                .testTag("linkup_subscription_page"),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .testTag("vip_subscription_list"),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Header Top Bar
+            // Hero Banner
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isDark) Color(0xFF1E293B) else Color(0xFFE2E8F0)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF06152B), Color(0xFF0B254B), Color(0xFF1A2A4A))
                             )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(20.dp)
                         )
-                    }
+                        .border(1.5.dp, VipGoldBorder, RoundedCornerShape(20.dp))
+                        .padding(20.dp)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(60.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.radialGradient(listOf(VipGoldLight, VipGoldDark))
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_crown),
+                                contentDescription = "LinkUp VIP Crown",
+                                tint = Color(0xFF0A1428),
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
 
-                    Text(
-                        text = "LinkUp Pro",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    // Close / Done button
-                    TextButton(onClick = onBack) {
                         Text(
-                            text = "Done",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = primaryAccent
+                            text = when {
+                                isVip -> "You Are a VIP Member"
+                                isExpired -> "VIP Membership Expired"
+                                else -> "Become a VIP Member"
+                            },
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Black,
+                            color = VipGoldBright,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Text(
+                            text = "Unlock all 6 VIP Tools, background video playback, extended music playlists, and up to 5 active Google Drive accounts. All three offers include identical VIP benefits.",
+                            fontSize = 13.sp,
+                            color = Color(0xFFCBD5E1),
+                            textAlign = TextAlign.Center,
+                            lineHeight = 18.sp
                         )
                     }
                 }
             }
 
-            // Simple Hero: Title & Status Chip
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFF2563EB), Color(0xFF7C3AED))
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.Diamond,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(32.dp)
-                        )
-                    }
+            // Active VIP Dashboard / Countdown Card
+            val isGuestOnlyVip = isVip && vaultManager.isGuestVipActive() && vaultManager.getPaidVipStatus() != VipStatus.VIP
+            if ((isVip && !isGuestOnlyVip) || isExpired) {
+                item {
+                    VipCountdownTimerCard(countdown = snapshot.countdown)
+                }
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        text = "Unlock All Pro Tools",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Text(
-                        text = "First 7 days are completely free on every plan",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Clean status pill
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (isTimeOfferActive) Color(0xFF10B981).copy(alpha = 0.15f) else Color(0xFFF59E0B).copy(alpha = 0.15f),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            if (isTimeOfferActive) Color(0xFF10B981).copy(alpha = 0.4f) else Color(0xFFF59E0B).copy(alpha = 0.4f)
-                        )
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                if (isVip) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isDark) VipDarkCardSurface else Color.White,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, VipGoldBorder.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(
-                                if (isTimeOfferActive) Icons.Default.CheckCircle else Icons.Default.Lock,
-                                contentDescription = null,
-                                tint = if (isTimeOfferActive) Color(0xFF10B981) else Color(0xFFF59E0B),
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Membership Summary",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                SummaryMetaRow("Status", snapshot.status.displayLabel, VipGold)
+                                SummaryMetaRow("Selected Offer", snapshot.activeOffer?.title ?: "VIP Membership")
+                                SummaryMetaRow("Activation Date", VipCountdownCalculator.formatDate(snapshot.activatedAtMs))
+                                SummaryMetaRow("Expiration Date", snapshot.countdown.formattedExpiryDate)
+                                SummaryMetaRow(
+                                    "Online Check",
+                                    if (snapshot.needsOnlineVerification) "Due for sync" else "Verified cache active"
+                                )
+                            }
+                        }
+                    }
+                }
+            } else if (isGuestOnlyVip) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isDark) VipDarkCardSurface else Color.White,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, VipGoldBorder.copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Text(
-                                text = if (isTimeOfferActive) "Free 7-Day Trial Running • $remainingFormatted"
-                                else "Current Offer Ended • All Plans Open",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isTimeOfferActive) Color(0xFF10B981) else Color(0xFFF59E0B)
+                                text = "Membership Summary",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
                             )
+                            SummaryMetaRow("Status", "VIP Active (Guest)", VipGold)
+                            SummaryMetaRow("Access", "All VIP tools & Golden Theme unlocked")
+                            SummaryMetaRow("Duration", "Active while in Guest Mode")
                         }
                     }
                 }
             }
 
-            // Quick 4-Item Feature Summary (Easy to scan)
+            // Independent Promotional Offer Countdown (NEVER activates/charges a paid plan)
             item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isDark) Color(0xFF0F172A).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.95f)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FeatureRow("Tasks & Home Widgets", "Smart task scheduling, reminders & interactive widgets")
-                        FeatureRow("Hidden Items", "Scan, view, reveal & manage hidden files and folders")
-                        FeatureRow("Scan & Convert", "Camera photo OCR to searchable PDF & DOCX")
-                        FeatureRow("Remote Sharing", "Direct browser & WiFi file transfer")
-                        FeatureRow("Files Converter", "Multi-format audio, video & document converter")
+                VipPromoCountdownBanner(
+                    promoState = promoState,
+                    nowMs = nowMs,
+                    onOpenPromo = {
+                        val started = vaultManager.startPromoOfferIfNeeded(nowMs = nowMs)
+                        promoState = started
+                        onShowMessage(
+                            if (started.isExpired) {
+                                "This promotional window has ended. All 3 standard VIP offers remain available."
+                            } else {
+                                "Promotional timer started (${VipCountdownCalculator.formatPromoRemaining(nowMs, started.expiresAtMs)} left). No plan was activated."
+                            }
+                        )
                     }
-                }
-            }
-
-            // Subscription Plans List (Simple, Clear & Easy to Tap)
-            item {
-                Text(
-                    text = "Choose Your Plan",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
-            items(plans.size) { index ->
-                val plan = plans[index]
-                val isThisActive = isTimeOfferActive && (activeOfferId == plan.id)
-                val isThisLocked = isTimeOfferActive && (activeOfferId != plan.id)
-                val isSelected = selectedPlanId == plan.id
-
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = when {
-                            isThisActive -> Color(0xFF10B981).copy(alpha = if (isDark) 0.16f else 0.10f)
-                            isThisLocked -> if (isDark) Color(0xFF0F172A).copy(alpha = 0.45f) else Color.White.copy(alpha = 0.50f)
-                            isSelected -> primaryAccent.copy(alpha = if (isDark) 0.16f else 0.10f)
-                            else -> if (isDark) Color(0xFF0F172A).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.95f)
-                        }
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .alpha(if (isThisLocked) 0.60f else 1.0f)
-                        .clickable {
-                            if (isThisLocked) {
-                                onShowMessage("When an offer is running, others are locked until it expires. (Multi-Device is always open)")
-                            } else if (!isTimeOfferActive) {
-                                selectedPlanId = plan.id
-                                vaultManager.activateOffer(plan.id)
-                                refreshState()
-                                onShowMessage("Activated ${plan.title}!")
-                            } else {
-                                onShowMessage("${plan.title} is currently active ($remainingFormatted)")
-                            }
-                        }
-                        .border(
-                            width = if (isThisActive) 2.dp else if (isSelected) 1.5.dp else 1.dp,
-                            color = when {
-                                isThisActive -> Color(0xFF10B981)
-                                isThisLocked -> MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
-                                isSelected -> primaryAccent
-                                else -> if (isDark) Color(0xFF1E293B) else Color(0xFFE2E8F0)
-                            },
-                            shape = RoundedCornerShape(14.dp)
-                        )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            // Radio / Lock indicator
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .border(
-                                        2.dp,
-                                        if (isThisActive) Color(0xFF10B981)
-                                        else if (isThisLocked) Color.Gray.copy(alpha = 0.5f)
-                                        else if (isSelected) primaryAccent
-                                        else Color.Gray.copy(alpha = 0.4f),
-                                        CircleShape
-                                    )
-                                    .background(
-                                        if (isThisActive) Color(0xFF10B981)
-                                        else if (isSelected && !isThisLocked) primaryAccent
-                                        else Color.Transparent
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isThisActive) {
-                                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                                } else if (isThisLocked) {
-                                    Icon(Icons.Default.Lock, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(11.dp))
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = plan.title,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isThisActive) Color(0xFF10B981)
-                                        else if (isThisLocked) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                                        else MaterialTheme.colorScheme.onSurface
-                                    )
-
-                                    if (plan.badge != null && !isThisLocked) {
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(4.dp))
-                                                .background(
-                                                    if (plan.isRecommended) Color(0xFF10B981) else primaryAccent
-                                                )
-                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(
-                                                text = plan.badge,
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = Color.White
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Text(
-                                    text = if (isThisActive) "Active now • $remainingFormatted"
-                                    else if (isThisLocked) "Locked until current offer expires"
-                                    else plan.period,
-                                    fontSize = 11.sp,
-                                    color = if (isThisActive) Color(0xFF10B981)
-                                    else if (isThisLocked) Color(0xFFF59E0B)
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = if (isThisActive || isThisLocked) FontWeight.SemiBold else FontWeight.Normal
-                                )
-                            }
-                        }
-
-                        // Price
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = plan.price,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (isThisActive) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "7 days free",
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Always-Available Multi-Device Card (Exception: Never Locked)
-            item {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFF8B5CF6).copy(alpha = if (isDark) 0.12f else 0.08f)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.4f), RoundedCornerShape(14.dp))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0xFF8B5CF6).copy(alpha = 0.20f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.Devices, contentDescription = null, tint = Color(0xFF8B5CF6), modifier = Modifier.size(20.dp))
-                            }
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "Multi-Device Pass",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .background(Color(0xFF8B5CF6))
-                                            .padding(horizontal = 5.dp, vertical = 2.dp)
-                                    ) {
-                                        Text("ALWAYS OPEN", fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color.White)
-                                    }
-                                }
-
-                                Text(
-                                    text = "Open on multiple devices • $authorizedSlots active slots",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                        Button(
-                            onClick = {
-                                vaultManager.addDeviceSlot()
-                                refreshState()
-                                onShowMessage("Added device license ($24.99)! Total slots: ${vaultManager.getDeviceSlotCount()}")
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6)),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(13.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("$24.99", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-
-            // Primary Activation Button
-            item {
-                val currentPlan = plans.firstOrNull { it.id == selectedPlanId } ?: plans[1]
-                Button(
-                    onClick = {
-                        if (isTimeOfferActive) {
-                            onShowMessage("Your 7-day trial is currently active ($remainingFormatted).")
-                        } else {
-                            vaultManager.activateOffer(currentPlan.id)
-                            refreshState()
-                            onShowMessage("Activated ${currentPlan.title}!")
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .testTag("subscription_activate_button"),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isTimeOfferActive) Color(0xFF10B981) else primaryAccent
-                    )
-                ) {
-                    Icon(
-                        if (isTimeOfferActive) Icons.Default.CheckCircle else Icons.Default.Diamond,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isTimeOfferActive) "Active Offer Running • $remainingFormatted"
-                        else "Start 7-Day Free Trial (${currentPlan.title})",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-            }
-
-            // Simple Test Controls: Expire or Reset Trial
+            // Currency Selector (USD / EUR)
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(
-                        onClick = {
-                            vaultManager.expireCurrentOfferForTesting()
-                            refreshState()
-                            onShowMessage("Offer expired. Other plans are now reopened!")
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("subscription_expire_button"),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(13.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Expire Offer", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            vaultManager.resetDefaultSevenDayTrial()
-                            refreshState()
-                            onShowMessage("Reset to 7-Day Free Trial!")
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("subscription_reset_trial_button"),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(13.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Reset 7-Day Trial", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = "Choose Your VIP Offer",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        VipRegionCurrency.entries.forEach { currency ->
+                            val active = selectedCurrency == currency
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (active) VipGold else Color.Transparent,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (active) VipGoldDark else VipGoldBorder
+                                ),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .testTag("vip_currency_${currency.code}")
+                            ) {
+                                OutlinedButton(
+                                    onClick = { selectedCurrency = currency },
+                                    border = null,
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.height(32.dp)
+                                ) {
+                                    Text(
+                                        text = "${currency.symbol} ${currency.code}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (active) Color(0xFF0A1428) else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
 
-            // Restore purchases text button
+            // EXACTLY 3 OFFICIAL VIP OFFERS
+            items(VipOffer.ALL_OFFERS.size) { index ->
+                val offer = VipOffer.ALL_OFFERS[index]
+                VipOfferCard(
+                    offer = offer,
+                    currency = selectedCurrency,
+                    isSelected = selectedOffer == offer,
+                    isActiveCurrentOffer = isVip && snapshot.activeOffer == offer,
+                    onSelect = {
+                        selectedOffer = offer
+                        vaultManager.setSelectedPlan(offer.id)
+                    }
+                )
+            }
+
+            // Verification / Error / Success Feedback
+            if (statusError != null) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFEF4444).copy(alpha = 0.14f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("vip_status_error")
+                    ) {
+                        Text(
+                            text = statusError!!,
+                            fontSize = 12.sp,
+                            color = if (isDark) Color(0xFFFCA5A5) else Color(0xFF991B1B),
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+            }
+            if (statusSuccess != null) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF10B981).copy(alpha = 0.14f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("vip_status_success")
+                    ) {
+                        Text(
+                            text = statusSuccess!!,
+                            fontSize = 12.sp,
+                            color = if (isDark) Color(0xFF6EE7B7) else Color(0xFF065F46),
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+            }
+
+            // Primary CTA (Become VIP / Renew VIP) + Restore
             item {
-                TextButton(
-                    onClick = {
-                        vaultManager.resetDefaultSevenDayTrial()
-                        refreshState()
-                        onShowMessage("Purchases restored via Google Play")
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "Restore Google Play Purchases",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = { launchVerifiedPurchase(selectedOffer) },
+                        enabled = !isProcessing,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = VipGold,
+                            contentColor = Color(0xFF0A1428)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("vip_primary_cta_button")
+                    ) {
+                        if (isProcessing) {
+                            CircularProgressIndicator(
+                                color = Color(0xFF0A1428),
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        } else {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_crown),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (isVip) {
+                                    "Renew ${selectedOffer.title} • ${selectedOffer.formattedPrice(selectedCurrency)}"
+                                } else {
+                                    "Become a VIP Member • ${selectedOffer.formattedPrice(selectedCurrency)}"
+                                },
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = restorePurchases,
+                        enabled = !isProcessing,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("vip_restore_button")
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Restore & Verify VIP Purchases", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
+            // Official 6 VIP Tools
+            item {
+                Text(
+                    text = "6 Official VIP Tools",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VipBenefitRow("Tasks", "Plan reminders, widgets & recurring tasks", Icons.Default.TaskAlt, isVip)
+                    VipBenefitRow("Hidden Items", "Protect private files & folders safely", Icons.Default.VisibilityOff, isVip)
+                    VipBenefitRow("Files Converter", "Multi-format image, audio & document conversion", Icons.Default.Sync, isVip)
+                    VipBenefitRow("Remote Share", "Internet file sharing with access controls", Icons.Default.Public, isVip)
+                    VipBenefitRow("Block Note", "Rich notebooks, mind maps, sketches & backups", Icons.Default.EditNote, isVip)
+                    VipBenefitRow("Scan & Convert", "Document camera scan, OCR & PDF/DOCX export", Icons.Default.DocumentScanner, isVip)
+                }
+            }
+
+            // Additional VIP Benefits
+            item {
+                Text(
+                    text = "Additional VIP Benefits",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VipBenefitRow(
+                        "Background Video Playback",
+                        "Continue audio/video when leaving the app or locking the screen",
+                        Icons.Default.PlayCircle,
+                        isVip
+                    )
+                    VipBenefitRow(
+                        "Extended Music Playlists",
+                        "Unlimited playlists (Free accounts limited to ${VipConstants.FREE_MAX_MUSIC_PLAYLISTS})",
+                        Icons.Default.LibraryMusic,
+                        isVip
+                    )
+                    VipBenefitRow(
+                        "Multiple Google Drive Accounts",
+                        "Up to ${VipConstants.VIP_MAX_GOOGLE_DRIVE_ACCOUNTS} active connected accounts (Free: ${VipConstants.FREE_MAX_GOOGLE_DRIVE_ACCOUNTS})",
+                        Icons.Default.Cloud,
+                        isVip
+                    )
+                    VipBenefitRow(
+                        "Exclusive Home-Screen Shortcuts",
+                        "Quick VIP shortcuts for Cloud Storage, Tasks & Block Note",
+                        Icons.Default.Shortcut,
+                        isVip
+                    )
+                    VipBenefitRow(
+                        "Exclusive Home-Screen Widgets",
+                        "Full interactive Tasks & Block Note widgets for Android 13+",
+                        Icons.Default.Widgets,
+                        isVip
+                    )
+                    VipBenefitRow(
+                        "Golden VIP Theme",
+                        "Exclusive golden LinkUp theme — available soon in Appearance",
+                        Icons.Default.Palette,
+                        isUnlocked = false,
+                        badge = "COMING SOON"
                     )
                 }
+            }
+
+            // Payment History
+            item {
+                VipPaymentHistoryCard(records = snapshot.paymentHistory)
+            }
+
+            // Security / No Data Loss Footer
+            item {
+                Text(
+                    text = "All VIP memberships are verified via Google Play Billing and synced with your account. Existing files, notes, tasks, playlists, and cloud connections are never deleted when VIP expires.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun FeatureRow(title: String, subtitle: String) {
+private fun SummaryMetaRow(
+    label: String,
+    value: String,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(20.dp)
-                .clip(CircleShape)
-                .background(Color(0xFF10B981).copy(alpha = 0.15f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Default.Check,
-                contentDescription = null,
-                tint = Color(0xFF10B981),
-                modifier = Modifier.size(12.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = valueColor)
     }
 }

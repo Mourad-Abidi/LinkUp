@@ -20,7 +20,8 @@ data class AppVisualPreferences(
     val displayFileSizes: Boolean = true,
     val is24HourTime: Boolean = true,
     val dateFormatPattern: String = "YYYY-MM-DD",
-    val languageTag: String = "en"
+    val languageTag: String = "en",
+    val isGoldenTheme: Boolean = false
 )
 
 val LocalAppPreferences = staticCompositionLocalOf { AppVisualPreferences() }

@@ -96,7 +96,7 @@ fun ToolsScreen(
     onCategoryTabChange: ((ToolCategoryTab) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val accentColor = LocalAppPreferences.current.accentColor
     var localSelectedTab by remember { mutableStateOf(ToolCategoryTab.NORMAL) }
     val selectedTab = selectedCategoryTab ?: localSelectedTab
@@ -180,13 +180,19 @@ fun ToolsScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(
-                        if (isDark) Color(0xFF0F1E36).copy(alpha = 0.85f)
-                        else Color(0xFFE2EDF8).copy(alpha = 0.75f)
+                        when {
+                            com.example.ui.theme.LocalIsGoldenTheme.current -> com.example.ui.theme.GoldenSurface.copy(alpha = 0.94f)
+                            isDark -> Color(0xFF0F1E36).copy(alpha = 0.85f)
+                            else -> Color(0xFFE2EDF8).copy(alpha = 0.75f)
+                        }
                     )
                     .border(
                         1.dp,
-                        if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f)
-                        else Color(0xFFFFFFFF).copy(alpha = 0.85f),
+                        when {
+                            com.example.ui.theme.LocalIsGoldenTheme.current -> com.example.ui.theme.GoldenDivider
+                            isDark -> Color(0xFF1E3A8A).copy(alpha = 0.6f)
+                            else -> Color(0xFFFFFFFF).copy(alpha = 0.85f)
+                        },
                         RoundedCornerShape(14.dp)
                     )
                     .padding(4.dp),
@@ -225,7 +231,7 @@ fun ToolsScreen(
                     }
                 }
 
-                // Premium Tools Tab
+                // VIP Tools Tab
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -235,7 +241,7 @@ fun ToolsScreen(
                             if (selectedTab == ToolCategoryTab.PREMIUM) {
                                 Modifier.background(
                                     Brush.horizontalGradient(
-                                        listOf(Color(0xFF2563EB), Color(0xFF7C3AED))
+                                        listOf(Color(0xFFD97706), Color(0xFFF59E0B), Color(0xFFFBBF24))
                                     )
                                 )
                             } else {
@@ -253,15 +259,15 @@ fun ToolsScreen(
                         Icon(
                             painter = painterResource(id = R.drawable.ic_crown),
                             contentDescription = stringResource(R.string.tools_tab_premium),
-                            tint = if (selectedTab == ToolCategoryTab.PREMIUM) Color(0xFFFBBF24) else Color(0xFFF59E0B),
+                            tint = if (selectedTab == ToolCategoryTab.PREMIUM) Color(0xFF0A1428) else Color(0xFFF59E0B),
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.tools_tab_premium),
                             fontSize = 13.sp,
-                            fontWeight = if (selectedTab == ToolCategoryTab.PREMIUM) FontWeight.Bold else FontWeight.SemiBold,
-                            color = if (selectedTab == ToolCategoryTab.PREMIUM) Color.White else MaterialTheme.colorScheme.onSurface
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (selectedTab == ToolCategoryTab.PREMIUM) Color(0xFF0A1428) else Color(0xFFF59E0B)
                         )
                     }
                 }
@@ -323,22 +329,30 @@ private fun ToolCardItem(
     val premiumAmber = Color(0xFFF59E0B)
     val premiumAmberDark = Color(0xFFD97706)
 
+    val isGolden = com.example.ui.theme.LocalIsGoldenTheme.current
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDark) Color(0xFF0F1E36).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.90f)
+            containerColor = when {
+                isGolden -> com.example.ui.theme.GoldenSurface.copy(alpha = 0.92f)
+                isDark -> Color(0xFF0F1E36).copy(alpha = 0.85f)
+                else -> Color.White.copy(alpha = 0.90f)
+            }
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier
             .heightIn(min = 68.dp)
             .border(
                 1.dp,
-                if (isDark) {
-                    if (isLocked) premiumAmberDark.copy(alpha = 0.45f)
-                    else if (isPremium) tool.iconBg.copy(alpha = 0.45f)
-                    else Color(0xFF1E3A8A).copy(alpha = 0.45f)
-                } else {
-                    if (isLocked) premiumAmber.copy(alpha = 0.45f) else Color(0xFFE2E8F0)
+                when {
+                    isGolden && isLocked -> com.example.ui.theme.GoldenPrimary.copy(alpha = 0.55f)
+                    isGolden && isPremium -> com.example.ui.theme.GoldenMetallicLight.copy(alpha = 0.65f)
+                    isGolden -> com.example.ui.theme.GoldenDivider
+                    isDark && isLocked -> premiumAmberDark.copy(alpha = 0.45f)
+                    isDark && isPremium -> tool.iconBg.copy(alpha = 0.45f)
+                    isDark -> Color(0xFF1E3A8A).copy(alpha = 0.45f)
+                    isLocked -> premiumAmber.copy(alpha = 0.45f)
+                    else -> Color(0xFFE2E8F0)
                 },
                 RoundedCornerShape(16.dp)
             )

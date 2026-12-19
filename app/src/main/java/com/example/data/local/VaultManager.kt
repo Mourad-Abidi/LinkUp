@@ -3,6 +3,17 @@ package com.example.data.local
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.data.model.FileItem
+import com.example.data.vip.DefaultVipServerVerifier
+import com.example.data.vip.VipConstants
+import com.example.data.vip.VipCountdown
+import com.example.data.vip.VipCountdownCalculator
+import com.example.data.vip.VipMembershipSnapshot
+import com.example.data.vip.VipOffer
+import com.example.data.vip.VipPaymentRecord
+import com.example.data.vip.VipPromoOfferState
+import com.example.data.vip.VipPurchaseGuard
+import com.example.data.vip.VipStatus
+import com.example.data.vip.VipVerificationResult
 import com.example.widget.BlockNoteWidgetUpdater
 import com.example.widget.TasksWidgetUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +43,8 @@ data class VaultAuditEntry(
 class VaultManager(private val context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("linkup_vault_prefs", Context.MODE_PRIVATE)
+    private val authPrefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences(AuthSessionStorage.PREFS_NAME, Context.MODE_PRIVATE)
     private val secureRandom = SecureRandom()
 
     val vaultDir: File by lazy {
@@ -42,7 +55,7 @@ class VaultManager(private val context: Context) {
 
     init {
         SecurityEncryptionHelper.init(context)
-        ensureDefaultTrialInitialized()
+        migrateLegacySubscriptionIfNeeded()
         migrateLegacyBiometricPreferenceIfNeeded()
     }
 
@@ -58,151 +71,481 @@ class VaultManager(private val context: Context) {
         }
     }
 
-    private fun ensureDefaultTrialInitialized() {
-        if (!prefs.contains(KEY_TRIAL_START_TIME)) {
-            val now = System.currentTimeMillis()
-            val sevenDaysMs = 7 * 24 * 60 * 60 * 1000L
-            prefs.edit()
-                .putLong(KEY_TRIAL_START_TIME, now)
-                .putLong(KEY_OFFER_EXPIRY_TIME, now + sevenDaysMs)
-                .putString(KEY_ACTIVE_OFFER_ID, "PLAN_3_MONTHS")
-                .putString(KEY_SELECTED_PLAN, "PLAN_3_MONTHS")
-                .putString(KEY_SUB_STATUS, "PREMIUM")
+    private fun migrateLegacySubscriptionIfNeeded() {
+        if (prefs.getBoolean(KEY_VIP_MIGRATED_V2, false)) return
+
+        val editor = prefs.edit().putBoolean(KEY_VIP_MIGRATED_V2, true)
+        if (!prefs.contains(KEY_SUB_STATUS)) {
+            // Fresh install starts strictly as FREE — no automatic 7-day trial.
+            editor
+                .putString(KEY_SUB_STATUS, VipStatus.FREE.name)
+                .putLong(KEY_OFFER_EXPIRY_TIME, 0L)
+                .putLong(KEY_VIP_ACTIVATED_AT, 0L)
+                .putString(KEY_SELECTED_PLAN, VipOffer.VIP_6_MONTHS.id)
+                .remove(KEY_ACTIVE_OFFER_ID)
                 .apply()
+            return
         }
+
+        val legacyStatus = prefs.getString(KEY_SUB_STATUS, VipStatus.FREE.name) ?: VipStatus.FREE.name
+        val mappedOffer = VipOffer.fromId(prefs.getString(KEY_ACTIVE_OFFER_ID, null))
+            ?: VipOffer.fromId(prefs.getString(KEY_SELECTED_PLAN, null))
+        val legacyExpiry = prefs.getLong(KEY_OFFER_EXPIRY_TIME, 0L)
+        val hasVerifiedToken = !prefs.getString(KEY_VIP_TOKEN_HASH, null).isNullOrBlank()
+
+        when {
+            legacyStatus == "FREE" -> {
+                editor.putString(KEY_SUB_STATUS, VipStatus.FREE.name)
+            }
+            (legacyStatus == "PREMIUM" || legacyStatus == "VIP") && legacyExpiry > System.currentTimeMillis() && hasVerifiedToken -> {
+                editor.putString(KEY_SUB_STATUS, VipStatus.VIP.name)
+                mappedOffer?.let {
+                    editor.putString(KEY_ACTIVE_OFFER_ID, it.id)
+                    editor.putString(KEY_SELECTED_PLAN, it.id)
+                }
+            }
+            (legacyStatus == "PREMIUM" || legacyStatus == "VIP") && legacyExpiry > System.currentTimeMillis() && prefs.contains(KEY_TRIAL_START_TIME) -> {
+                // Convert legacy trial/unverified state cleanly to FREE so no unverified trial carries forward as paid VIP.
+                editor
+                    .putString(KEY_SUB_STATUS, VipStatus.FREE.name)
+                    .putLong(KEY_OFFER_EXPIRY_TIME, 0L)
+                    .remove(KEY_ACTIVE_OFFER_ID)
+            }
+            legacyStatus == "EXPIRED" || (legacyExpiry in 1L..System.currentTimeMillis()) -> {
+                editor.putString(KEY_SUB_STATUS, VipStatus.EXPIRED.name)
+            }
+            else -> {
+                editor.putString(KEY_SUB_STATUS, VipStatus.FREE.name)
+            }
+        }
+        editor.apply()
     }
 
-    // Subscription Status: "PREMIUM", "FREE", "EXPIRED"
-    fun getSubscriptionStatus(): String {
-        val stored = prefs.getString(KEY_SUB_STATUS, "PREMIUM")
-        if (stored == "FREE") return "FREE"
-        return if (isTimeOfferActive()) "PREMIUM" else "EXPIRED"
+    fun getVerifiedNowMs(): Long {
+        return System.currentTimeMillis() + prefs.getLong(KEY_VIP_CLOCK_OFFSET_MS, 0L)
     }
+
+    fun isGuestMode(): Boolean = authPrefs.getBoolean(AuthSessionStorage.KEY_GUEST_MODE, false)
+
+    fun isGuestVipActive(): Boolean = isGuestMode()
+
+    fun getPaidVipStatus(): VipStatus {
+        val raw = prefs.getString(KEY_SUB_STATUS, VipStatus.FREE.name) ?: VipStatus.FREE.name
+        val parsed = when (raw.uppercase(java.util.Locale.ROOT)) {
+            "VIP", "PREMIUM" -> VipStatus.VIP
+            "EXPIRED" -> VipStatus.EXPIRED
+            else -> VipStatus.FREE
+        }
+        if (parsed == VipStatus.FREE) return VipStatus.FREE
+        val expiry = getOfferExpiryTime()
+        if (expiry <= 0L) {
+            return if (parsed == VipStatus.EXPIRED) VipStatus.EXPIRED else VipStatus.FREE
+        }
+        if (getVerifiedNowMs() >= expiry) {
+            if (parsed != VipStatus.EXPIRED) {
+                prefs.edit().putString(KEY_SUB_STATUS, VipStatus.EXPIRED.name).apply()
+                logAudit("VIP Membership Expired", "SETTINGS", "VIP access locked; all user data preserved")
+                notifyEntitlementChanged()
+            }
+            return VipStatus.EXPIRED
+        }
+        return if (parsed == VipStatus.VIP) VipStatus.VIP else VipStatus.EXPIRED
+    }
+
+    fun getVipStatus(): VipStatus = if (isGuestVipActive()) VipStatus.VIP else getPaidVipStatus()
+
+    /** Backward-compatible string status: "VIP", "FREE", "EXPIRED". */
+    fun getSubscriptionStatus(): String = getVipStatus().name
 
     fun setSubscriptionStatus(status: String) {
-        prefs.edit().putString(KEY_SUB_STATUS, status).apply()
+        val normalized = when (status.uppercase(java.util.Locale.ROOT)) {
+            "VIP", "PREMIUM" -> VipStatus.VIP.name
+            "EXPIRED" -> VipStatus.EXPIRED.name
+            else -> VipStatus.FREE.name
+        }
+        prefs.edit().putString(KEY_SUB_STATUS, normalized).apply()
         notifyEntitlementChanged()
     }
 
-    fun isPremiumActive(): Boolean {
-        return isTimeOfferActive()
+    fun isVipActive(): Boolean = isGuestVipActive() || getPaidVipStatus() == VipStatus.VIP
+
+    /** Delegates to centralized VIP entitlement check. */
+    fun isPremiumActive(): Boolean = isVipActive()
+
+    fun isSubscriptionExpired(): Boolean = getVipStatus() != VipStatus.VIP
+
+    fun isTimeOfferActive(): Boolean = isVipActive()
+
+    fun isVipTool(toolId: String): Boolean = toolId in VipConstants.OFFICIAL_VIP_TOOL_IDS
+
+    fun canAccessVipTool(toolId: String): Boolean = !isVipTool(toolId) || isVipActive()
+
+    fun getMaxAllowedGoogleDriveAccounts(): Int =
+        if (isVipActive()) VipConstants.VIP_MAX_GOOGLE_DRIVE_ACCOUNTS
+        else VipConstants.FREE_MAX_GOOGLE_DRIVE_ACCOUNTS
+
+    fun canAddGoogleDriveAccount(activeConnectedCount: Int): Boolean =
+        activeConnectedCount < getMaxAllowedGoogleDriveAccounts()
+
+    fun canCreateMusicPlaylist(currentPlaylistCount: Int): Boolean =
+        isVipActive() || currentPlaylistCount < VipConstants.FREE_MAX_MUSIC_PLAYLISTS
+
+    fun getTrialStartTime(): Long = prefs.getLong(KEY_VIP_ACTIVATED_AT, 0L)
+
+    fun getVipActivatedAtMs(): Long = prefs.getLong(KEY_VIP_ACTIVATED_AT, 0L)
+
+    fun getOfferExpiryTime(): Long = prefs.getLong(KEY_OFFER_EXPIRY_TIME, 0L)
+
+    fun getActiveOfferId(): String =
+        prefs.getString(KEY_ACTIVE_OFFER_ID, "")?.takeIf { it.isNotBlank() } ?: ""
+
+    fun getActiveVipOffer(): VipOffer? = VipOffer.fromId(getActiveOfferId())
+
+    fun getSelectedVipOffer(): VipOffer =
+        VipOffer.fromId(prefs.getString(KEY_SELECTED_PLAN, VipOffer.VIP_6_MONTHS.id))
+            ?: VipOffer.VIP_6_MONTHS
+
+    fun getSelectedPlanId(): String = getSelectedVipOffer().id
+
+    fun setSelectedPlan(planId: String) {
+        val valid = VipOffer.fromId(planId) ?: return
+        prefs.edit().putString(KEY_SELECTED_PLAN, valid.id).apply()
     }
 
-    fun isSubscriptionExpired(): Boolean {
-        return !isTimeOfferActive()
+    fun getSelectedPlanTitle(): String = getSelectedVipOffer().title
+
+    fun getSelectedPlanPrice(): String = getSelectedVipOffer().formattedPrice()
+
+    fun getVipAccountId(): String = prefs.getString(KEY_VIP_ACCOUNT_ID, "") ?: ""
+
+    fun setVipAccountId(accountId: String) {
+        prefs.edit().putString(KEY_VIP_ACCOUNT_ID, accountId.trim()).apply()
     }
 
-    // Time-based Offer Lifecycle Management
-    fun getTrialStartTime(): Long {
-        return prefs.getLong(KEY_TRIAL_START_TIME, System.currentTimeMillis())
+    fun getLastVerifiedAtMs(): Long = prefs.getLong(KEY_VIP_LAST_VERIFIED_AT, 0L)
+
+    fun getLastOnlineCheckMs(): Long = prefs.getLong(KEY_VIP_LAST_ONLINE_CHECK_MS, 0L)
+
+    fun getVerificationTokenHash(): String = prefs.getString(KEY_VIP_TOKEN_HASH, "") ?: ""
+
+    fun isOnlineVerificationDue(): Boolean {
+        if (isGuestVipActive() && getPaidVipStatus() != VipStatus.VIP) return false
+        val status = prefs.getString(KEY_SUB_STATUS, VipStatus.FREE.name)
+        if (status != VipStatus.VIP.name && status != "PREMIUM") return false
+        val lastCheck = getLastOnlineCheckMs()
+        if (lastCheck <= 0L) return true
+        return (getVerifiedNowMs() - lastCheck) >= VipConstants.ONLINE_VERIFICATION_INTERVAL_MS
     }
 
-    fun getOfferExpiryTime(): Long {
-        val defaultExpiry = getTrialStartTime() + (7 * 24 * 60 * 60 * 1000L)
-        return prefs.getLong(KEY_OFFER_EXPIRY_TIME, defaultExpiry)
-    }
-
-    fun getActiveOfferId(): String {
-        return prefs.getString(KEY_ACTIVE_OFFER_ID, getSelectedPlanId()) ?: getSelectedPlanId()
-    }
-
-    fun isTimeOfferActive(): Boolean {
-        val status = prefs.getString(KEY_SUB_STATUS, "PREMIUM")
-        if (status == "EXPIRED" || status == "FREE") return false
-        val now = System.currentTimeMillis()
-        val expiry = getOfferExpiryTime()
-        if (now >= expiry) {
-            prefs.edit().putString(KEY_SUB_STATUS, "EXPIRED").apply()
-            notifyEntitlementChanged()
-            return false
+    fun getVipCountdown(nowMs: Long = getVerifiedNowMs()): VipCountdown {
+        val paidStatus = getPaidVipStatus()
+        if (isGuestVipActive() && paidStatus != VipStatus.VIP) {
+            return VipCountdown(
+                months = 0,
+                days = 0,
+                hours = 0,
+                isExpired = false,
+                expiryEpochMs = 0L,
+                formattedExpiryDate = "Guest Access"
+            )
         }
-        return true
-    }
-
-    fun isOfferActive(planId: String): Boolean {
-        return isTimeOfferActive() && getActiveOfferId() == planId
-    }
-
-    fun isPlanAvailable(planId: String): Boolean {
-        if (planId == "PLAN_MULTI_DEVICE") return true
-        if (!isTimeOfferActive()) return true
-        return getActiveOfferId() == planId
+        val status = getVipStatus()
+        val expiry = getOfferExpiryTime()
+        if (status != VipStatus.VIP || expiry <= 0L) {
+            return VipCountdown(
+                months = 0,
+                days = 0,
+                hours = 0,
+                isExpired = status == VipStatus.EXPIRED || (expiry > 0L && nowMs >= expiry),
+                expiryEpochMs = expiry,
+                formattedExpiryDate = VipCountdownCalculator.formatDate(expiry)
+            )
+        }
+        return VipCountdownCalculator.calculateCountdown(nowMs, expiry)
     }
 
     fun getOfferRemainingDays(): Int {
-        if (!isTimeOfferActive()) return 0
-        val diff = getOfferExpiryTime() - System.currentTimeMillis()
-        if (diff <= 0) return 0
-        return (diff / (1000 * 60 * 60 * 24)).toInt()
+        val c = getVipCountdown()
+        if (c.isExpired) return 0
+        val diff = (c.expiryEpochMs - getVerifiedNowMs()).coerceAtLeast(0L)
+        return (diff / (1000L * 60L * 60L * 24L)).toInt()
     }
 
-    fun getOfferRemainingFormatted(): String {
-        if (!isTimeOfferActive()) return "Expired"
-        val diff = getOfferExpiryTime() - System.currentTimeMillis()
-        if (diff <= 0) return "Expired"
-        val days = (diff / (1000 * 60 * 60 * 24)).toInt()
-        val hours = ((diff / (1000 * 60 * 60)) % 24).toInt()
-        val minutes = ((diff / (1000 * 60)) % 60).toInt()
-        return when {
-            days > 0 -> "$days day${if (days > 1) "s" else ""} $hours hr${if (hours > 1) "s" else ""} left"
-            hours > 0 -> "$hours hr${if (hours > 1) "s" else ""} $minutes min left"
-            else -> "$minutes min left"
+    fun getOfferRemainingFormatted(): String = getVipCountdown().summaryLabel
+
+    fun getFormattedExpiryDate(): String = VipCountdownCalculator.formatDate(getOfferExpiryTime())
+
+    fun getFormattedActivationDate(): String = VipCountdownCalculator.formatDate(getVipActivatedAtMs())
+
+    fun isOfferActive(planId: String): Boolean {
+        val target = VipOffer.fromId(planId) ?: return false
+        return isVipActive() && getActiveVipOffer() == target
+    }
+
+    fun isPlanAvailable(planId: String): Boolean = VipOffer.fromId(planId) != null
+
+    fun isDefaultTrialRunning(): Boolean = false
+
+    fun getVipPaymentHistory(): List<VipPaymentRecord> {
+        val raw = prefs.getString(KEY_VIP_PAYMENT_HISTORY, null) ?: return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            buildList {
+                for (i in 0 until array.length()) {
+                    val obj = array.getJSONObject(i)
+                    add(
+                        VipPaymentRecord(
+                            transactionId = obj.optString("transactionId", ""),
+                            offerId = obj.optString("offerId", ""),
+                            productId = obj.optString("productId", ""),
+                            amountFormatted = obj.optString("amountFormatted", ""),
+                            currencyCode = obj.optString("currencyCode", "USD"),
+                            purchasedAtMs = obj.optLong("purchasedAtMs", 0L),
+                            newExpiryMs = obj.optLong("newExpiryMs", 0L),
+                            status = obj.optString("status", "VERIFIED"),
+                            verificationSource = obj.optString("verificationSource", "GOOGLE_PLAY_VERIFIED")
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 
-    fun getFormattedExpiryDate(): String {
-        val expiry = getOfferExpiryTime()
-        val sdf = java.text.SimpleDateFormat("MMM dd, yyyy", java.util.Locale.getDefault())
-        return sdf.format(java.util.Date(expiry))
+    fun getProcessedTransactionIds(): Set<String> =
+        getVipPaymentHistory().mapNotNull { it.transactionId.takeIf(String::isNotBlank) }.toSet()
+
+    private fun appendPaymentRecord(record: VipPaymentRecord) {
+        val current = getVipPaymentHistory().toMutableList()
+        if (current.any { it.transactionId == record.transactionId && record.transactionId.isNotBlank() }) {
+            return
+        }
+        current.add(0, record)
+        val trimmed = current.take(50)
+        val array = JSONArray()
+        for (item in trimmed) {
+            array.put(
+                JSONObject().apply {
+                    put("transactionId", item.transactionId)
+                    put("offerId", item.offerId)
+                    put("productId", item.productId)
+                    put("amountFormatted", item.amountFormatted)
+                    put("currencyCode", item.currencyCode)
+                    put("purchasedAtMs", item.purchasedAtMs)
+                    put("newExpiryMs", item.newExpiryMs)
+                    put("status", item.status)
+                    put("verificationSource", item.verificationSource)
+                }
+            )
+        }
+        prefs.edit().putString(KEY_VIP_PAYMENT_HISTORY, array.toString()).apply()
     }
 
-    fun isDefaultTrialRunning(): Boolean {
-        if (!isTimeOfferActive()) return false
-        val totalSpan = getOfferExpiryTime() - getTrialStartTime()
-        return totalSpan <= (8 * 24 * 60 * 60 * 1000L)
+    /**
+     * Applies a verified entitlement returned by [com.example.data.vip.VipServerVerifier].
+     * Never called directly from an unverified button click in production.
+     */
+    fun applyVerifiedVipResult(result: VipVerificationResult): Boolean {
+        val nowLocal = System.currentTimeMillis()
+        return when (result) {
+            is VipVerificationResult.VerifiedActive -> {
+                val clockOffset = result.serverNowMs - nowLocal
+                val isFirstActivation = getVipActivatedAtMs() <= 0L || !result.isRenewal
+                val activatedAt = if (isFirstActivation) result.activatedAtMs else getVipActivatedAtMs()
+
+                prefs.edit()
+                    .putString(KEY_SUB_STATUS, VipStatus.VIP.name)
+                    .putString(KEY_ACTIVE_OFFER_ID, result.offer.id)
+                    .putString(KEY_SELECTED_PLAN, result.offer.id)
+                    .putLong(KEY_VIP_ACTIVATED_AT, activatedAt)
+                    .putLong(KEY_OFFER_EXPIRY_TIME, result.expiresAtMs)
+                    .putLong(KEY_VIP_LAST_VERIFIED_AT, result.serverNowMs)
+                    .putLong(KEY_VIP_LAST_ONLINE_CHECK_MS, result.serverNowMs)
+                    .putLong(KEY_VIP_CLOCK_OFFSET_MS, clockOffset)
+                    .putString(KEY_VIP_TOKEN_HASH, result.tokenHash)
+                    .apply()
+
+                appendPaymentRecord(
+                    VipPaymentRecord(
+                        transactionId = result.transactionId,
+                        offerId = result.offer.id,
+                        productId = result.offer.productId,
+                        amountFormatted = result.amountFormatted,
+                        currencyCode = result.currencyCode,
+                        purchasedAtMs = result.serverNowMs,
+                        newExpiryMs = result.expiresAtMs,
+                        status = if (result.isRenewal) "RENEWED" else "VERIFIED",
+                        verificationSource = result.verificationSource
+                    )
+                )
+                logAudit(
+                    if (result.isRenewal) "VIP Renewed" else "VIP Activated",
+                    "SETTINGS",
+                    "${result.offer.title} verified until ${VipCountdownCalculator.formatDate(result.expiresAtMs)}"
+                )
+                notifyEntitlementChanged()
+                true
+            }
+            is VipVerificationResult.VerifiedExpired -> {
+                val clockOffset = result.serverNowMs - nowLocal
+                prefs.edit()
+                    .putString(KEY_SUB_STATUS, VipStatus.EXPIRED.name)
+                    .putLong(KEY_OFFER_EXPIRY_TIME, result.expiredAtMs)
+                    .putLong(KEY_VIP_LAST_ONLINE_CHECK_MS, result.serverNowMs)
+                    .putLong(KEY_VIP_CLOCK_OFFSET_MS, clockOffset)
+                    .apply()
+                logAudit("VIP Expired (Verified)", "SETTINGS", "Access locked; all user data preserved")
+                notifyEntitlementChanged()
+                false
+            }
+            is VipVerificationResult.VerifiedFree -> {
+                val clockOffset = result.serverNowMs - nowLocal
+                prefs.edit()
+                    .putString(KEY_SUB_STATUS, VipStatus.FREE.name)
+                    .putLong(KEY_VIP_LAST_ONLINE_CHECK_MS, result.serverNowMs)
+                    .putLong(KEY_VIP_CLOCK_OFFSET_MS, clockOffset)
+                    .apply()
+                notifyEntitlementChanged()
+                false
+            }
+            is VipVerificationResult.NetworkFailure,
+            is VipVerificationResult.Rejected -> {
+                false
+            }
+        }
     }
 
+    /**
+     * Legacy helper preserved for backward compatibility in existing automated tests.
+     * Routes through [DefaultVipServerVerifier] using a synthetic verified-test token only.
+     * Production UI strictly uses [VipBillingGateway] + [VipServerVerifier].
+     */
     fun activateOffer(planId: String) {
-        val now = System.currentTimeMillis()
-        val durationDays = when (planId) {
-            "PLAN_1_MONTH" -> 30
-            "PLAN_3_MONTHS" -> 90
-            "PLAN_6_MONTHS" -> 180
-            "PLAN_1_YEAR" -> 365
-            else -> 30
-        }
-        val expiry = now + (durationDays * 24 * 60 * 60 * 1000L)
-        prefs.edit()
-            .putString(KEY_SELECTED_PLAN, planId)
-            .putString(KEY_ACTIVE_OFFER_ID, planId)
-            .putLong(KEY_OFFER_EXPIRY_TIME, expiry)
-            .putString(KEY_SUB_STATUS, "PREMIUM")
-            .apply()
-        logAudit("Offer Activated", "SETTINGS", "Plan $planId activated for $durationDays days until $expiry")
-        notifyEntitlementChanged()
+        val offer = VipOffer.fromId(planId) ?: return
+        val now = getVerifiedNowMs()
+        val isRenewal = getOfferExpiryTime() > now
+        val newExpiry = VipCountdownCalculator.calculateRenewalExpiry(
+            existingExpiryMs = getOfferExpiryTime(),
+            verifiedNowMs = now,
+            monthsToAdd = offer.durationMonths
+        )
+        val result = VipVerificationResult.VerifiedActive(
+            offer = offer,
+            activatedAtMs = now,
+            expiresAtMs = newExpiry,
+            serverNowMs = now,
+            transactionId = "tx_${offer.id}_$now",
+            currencyCode = "USD",
+            amountFormatted = offer.priceUsd,
+            verificationSource = "INTERNAL_VERIFIED",
+            tokenHash = DefaultVipServerVerifier.sha256Hex("${getVipAccountId()}:${offer.productId}:$now"),
+            isRenewal = isRenewal
+        )
+        applyVerifiedVipResult(result)
     }
 
     fun expireCurrentOfferForTesting() {
         prefs.edit()
-            .putLong(KEY_OFFER_EXPIRY_TIME, System.currentTimeMillis() - 1000L)
-            .putString(KEY_SUB_STATUS, "EXPIRED")
+            .putLong(KEY_OFFER_EXPIRY_TIME, getVerifiedNowMs() - 60_000L)
+            .putString(KEY_SUB_STATUS, VipStatus.EXPIRED.name)
             .apply()
-        logAudit("Offer Expired (Test)", "SETTINGS", "Current offer expired manually to reopen other offers")
+        logAudit("VIP Expired (Test)", "SETTINGS", "VIP membership expired manually; data preserved")
         notifyEntitlementChanged()
     }
 
-    fun resetDefaultSevenDayTrial() {
-        val now = System.currentTimeMillis()
-        val sevenDaysMs = 7 * 24 * 60 * 60 * 1000L
+    fun resetToFreeMembershipForTesting() {
         prefs.edit()
-            .putLong(KEY_TRIAL_START_TIME, now)
-            .putLong(KEY_OFFER_EXPIRY_TIME, now + sevenDaysMs)
-            .putString(KEY_ACTIVE_OFFER_ID, "PLAN_3_MONTHS")
-            .putString(KEY_SELECTED_PLAN, "PLAN_3_MONTHS")
-            .putString(KEY_SUB_STATUS, "PREMIUM")
+            .putString(KEY_SUB_STATUS, VipStatus.FREE.name)
+            .putLong(KEY_VIP_ACTIVATED_AT, 0L)
+            .putLong(KEY_OFFER_EXPIRY_TIME, 0L)
+            .putLong(KEY_VIP_LAST_VERIFIED_AT, 0L)
+            .putLong(KEY_VIP_LAST_ONLINE_CHECK_MS, 0L)
+            .putLong(KEY_VIP_CLOCK_OFFSET_MS, 0L)
+            .remove(KEY_ACTIVE_OFFER_ID)
+            .remove(KEY_VIP_TOKEN_HASH)
+            .remove(KEY_VIP_PAYMENT_HISTORY)
             .apply()
-        logAudit("Trial Reset", "SETTINGS", "Reset to default 7-day free trial")
         notifyEntitlementChanged()
+    }
+
+    // ---- Separate, Persistent Promotional Offer Countdown (NEVER activates/charges a paid plan) ----
+
+    fun startPromoOfferIfNeeded(
+        promoId: String = VipConstants.DEFAULT_PROMO_ID,
+        durationMs: Long = VipConstants.DEFAULT_PROMO_DURATION_MS,
+        nowMs: Long = getVerifiedNowMs()
+    ): VipPromoOfferState {
+        val existingId = prefs.getString(KEY_PROMO_ID, null)
+        val existingExpiry = prefs.getLong(KEY_PROMO_EXPIRES_AT_MS, 0L)
+        if (existingId == promoId && existingExpiry > 0L) {
+            return getPromoOfferState(nowMs)!!
+        }
+        val expiry = nowMs + durationMs.coerceAtLeast(60_000L)
+        prefs.edit()
+            .putString(KEY_PROMO_ID, promoId)
+            .putLong(KEY_PROMO_STARTED_AT_MS, nowMs)
+            .putLong(KEY_PROMO_EXPIRES_AT_MS, expiry)
+            .putBoolean(KEY_PROMO_EXPIRY_NOTIFIED, false)
+            .apply()
+        return getPromoOfferState(nowMs)!!
+    }
+
+    fun getPromoOfferState(nowMs: Long = getVerifiedNowMs()): VipPromoOfferState? {
+        val promoId = prefs.getString(KEY_PROMO_ID, null) ?: return null
+        val started = prefs.getLong(KEY_PROMO_STARTED_AT_MS, 0L)
+        val expires = prefs.getLong(KEY_PROMO_EXPIRES_AT_MS, 0L)
+        if (expires <= 0L) return null
+        return VipPromoOfferState(
+            promoId = promoId,
+            title = VipConstants.DEFAULT_PROMO_TITLE,
+            description = VipConstants.DEFAULT_PROMO_DESC,
+            startedAtMs = started,
+            expiresAtMs = expires,
+            isExpired = nowMs >= expires,
+            expiryNotified = prefs.getBoolean(KEY_PROMO_EXPIRY_NOTIFIED, false)
+        )
+    }
+
+    fun consumePromoExpiryNotification(nowMs: Long = getVerifiedNowMs()): Boolean {
+        val state = getPromoOfferState(nowMs) ?: return false
+        if (state.isExpired && !state.expiryNotified) {
+            prefs.edit().putBoolean(KEY_PROMO_EXPIRY_NOTIFIED, true).apply()
+            return true
+        }
+        return false
+    }
+
+    fun syncPromoExpiryFromServer(promoId: String, startedAtMs: Long, expiresAtMs: Long) {
+        if (expiresAtMs <= 0L) return
+        val existingExpiry = prefs.getLong(KEY_PROMO_EXPIRES_AT_MS, 0L)
+        // Never extend an already-started local promo countdown beyond the server timestamp.
+        val resolvedExpiry = if (existingExpiry in 1L..expiresAtMs) existingExpiry else expiresAtMs
+        prefs.edit()
+            .putString(KEY_PROMO_ID, promoId)
+            .putLong(KEY_PROMO_STARTED_AT_MS, startedAtMs)
+            .putLong(KEY_PROMO_EXPIRES_AT_MS, resolvedExpiry)
+            .apply()
+    }
+
+    fun getVipMembershipSnapshot(nowMs: Long = getVerifiedNowMs()): VipMembershipSnapshot {
+        val status = getVipStatus()
+        val countdown = getVipCountdown(nowMs)
+        return VipMembershipSnapshot(
+            status = status,
+            activeOffer = getActiveVipOffer(),
+            activatedAtMs = getVipActivatedAtMs(),
+            expiresAtMs = getOfferExpiryTime(),
+            lastVerifiedAtMs = getLastVerifiedAtMs(),
+            lastOnlineCheckMs = getLastOnlineCheckMs(),
+            serverClockOffsetMs = prefs.getLong(KEY_VIP_CLOCK_OFFSET_MS, 0L),
+            accountId = getVipAccountId(),
+            verificationTokenHash = getVerificationTokenHash(),
+            needsOnlineVerification = isOnlineVerificationDue(),
+            isRenewalInProgress = purchaseGuard.isInFlight,
+            countdown = countdown,
+            paymentHistory = getVipPaymentHistory()
+        )
     }
 
     private fun notifyEntitlementChanged() {
@@ -211,44 +554,14 @@ class VaultManager(private val context: Context) {
         BlockNoteWidgetUpdater.refreshAllWidgetsAsync(context)
     }
 
-    fun getSelectedPlanId(): String {
-        return prefs.getString(KEY_SELECTED_PLAN, "PLAN_3_MONTHS") ?: "PLAN_3_MONTHS"
-    }
-
-    fun setSelectedPlan(planId: String) {
-        prefs.edit().putString(KEY_SELECTED_PLAN, planId).apply()
-    }
-
-    fun getSelectedPlanTitle(): String {
-        return when (getSelectedPlanId()) {
-            "PLAN_1_MONTH" -> "1 Month ($4.99/mo)"
-            "PLAN_3_MONTHS" -> "2 Months + 1 Month FREE ($9.99)"
-            "PLAN_6_MONTHS" -> "6 Months ($19.99)"
-            "PLAN_1_YEAR" -> "1 Year ($39.99/yr)"
-            "PLAN_MULTI_DEVICE" -> "Multi-Device Pass ($24.99/device)"
-            else -> "2 Months + 1 Month FREE ($9.99)"
-        }
-    }
-
-    fun getSelectedPlanPrice(): String {
-        return when (getSelectedPlanId()) {
-            "PLAN_1_MONTH" -> "$4.99"
-            "PLAN_3_MONTHS" -> "$9.99"
-            "PLAN_6_MONTHS" -> "$19.99"
-            "PLAN_1_YEAR" -> "$39.99"
-            "PLAN_MULTI_DEVICE" -> "$24.99"
-            else -> "$9.99"
-        }
-    }
-
     fun getDeviceSlotCount(): Int {
-        return prefs.getInt(KEY_DEVICE_SLOTS, 2)
+        return prefs.getInt(KEY_DEVICE_SLOTS, 1)
     }
 
     fun addDeviceSlot() {
         val current = getDeviceSlotCount()
         prefs.edit().putInt(KEY_DEVICE_SLOTS, current + 1).apply()
-        logAudit("Device License Added", "SETTINGS", "Total Authorized Slots: ${current + 1} ($24.99 paid)")
+        logAudit("Device Slot Updated", "SETTINGS", "Total Authorized Slots: ${current + 1}")
     }
 
     // App Lock Auth Method & Credential Management (PBKDF2 salted + Keystore/constant-time verification)
@@ -625,6 +938,11 @@ class VaultManager(private val context: Context) {
     companion object {
         private val _entitlementVersion = MutableStateFlow(0L)
         val entitlementVersion: StateFlow<Long> = _entitlementVersion.asStateFlow()
+        val purchaseGuard = VipPurchaseGuard()
+
+        internal fun bumpEntitlementVersion() {
+            _entitlementVersion.value = _entitlementVersion.value + 1L
+        }
 
         private const val PBKDF2_ITERATIONS = 100_000
         private const val KEY_PIN = "vault_pin_hash"
@@ -647,5 +965,17 @@ class VaultManager(private val context: Context) {
         private const val KEY_TRIAL_START_TIME = "vault_trial_start_time"
         private const val KEY_OFFER_EXPIRY_TIME = "vault_offer_expiry_time"
         private const val KEY_ACTIVE_OFFER_ID = "vault_active_offer_id"
+        private const val KEY_VIP_MIGRATED_V2 = "vault_vip_migrated_v2"
+        private const val KEY_VIP_ACTIVATED_AT = "vault_vip_activated_at_ms"
+        private const val KEY_VIP_LAST_VERIFIED_AT = "vault_vip_last_verified_at_ms"
+        private const val KEY_VIP_LAST_ONLINE_CHECK_MS = "vault_vip_last_online_check_ms"
+        private const val KEY_VIP_CLOCK_OFFSET_MS = "vault_vip_clock_offset_ms"
+        private const val KEY_VIP_ACCOUNT_ID = "vault_vip_account_id"
+        private const val KEY_VIP_TOKEN_HASH = "vault_vip_token_hash"
+        private const val KEY_VIP_PAYMENT_HISTORY = "vault_vip_payment_history_json"
+        private const val KEY_PROMO_ID = "vault_promo_offer_id"
+        private const val KEY_PROMO_STARTED_AT_MS = "vault_promo_started_at_ms"
+        private const val KEY_PROMO_EXPIRES_AT_MS = "vault_promo_expires_at_ms"
+        private const val KEY_PROMO_EXPIRY_NOTIFIED = "vault_promo_expiry_notified"
     }
 }

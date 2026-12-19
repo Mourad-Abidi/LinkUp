@@ -128,7 +128,7 @@ fun FavoritesScreen(
     onClearExternalSearch: () -> Unit = {},
     onOpenWithItem: (FavoriteItem) -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val appPrefs = LocalAppPreferences.current
     val primaryAccent = appPrefs.accentColor
 

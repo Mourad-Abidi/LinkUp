@@ -116,7 +116,7 @@ fun HomeScreen(
     onClearExternalSearch: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = LocalAppPreferences.current.accentColor
     val isSearchFiltering = externalSearchQuery.isNotBlank() || externalTypeFilter != UnifiedSearchTypeFilter.ALL
 
@@ -624,7 +624,7 @@ private fun QuickAccessSquircleItem(
                 .background(if (isDark) Color(0xFF0A1D37).copy(alpha = 0.85f) else Color(0xFFFFFFFF).copy(alpha = 0.30f))
                 .border(
                     width = 1.dp,
-                    color = if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.7f) else Color(0xFFFFFFFF).copy(alpha = 0.85f),
+                    color = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.7f) else Color(0xFFFFFFFF).copy(alpha = 0.85f),
                     shape = RoundedCornerShape(16.dp)
                 ),
             contentAlignment = Alignment.Center

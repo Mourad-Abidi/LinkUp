@@ -1004,7 +1004,7 @@ private fun RecentMiniNoteCard(
     Card(
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDark) Color(0xFF0F1E36) else Color.White
+            containerColor = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenSurface else if (isDark) Color(0xFF0F1E36) else Color.White
         ),
         modifier = Modifier
             .width(156.dp)

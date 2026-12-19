@@ -83,7 +83,7 @@ fun NearbyReceiveScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val isAdvertising by shareManager.nearbyEngine.isAdvertising.collectAsState()
@@ -177,7 +177,7 @@ fun NearbyReceiveScreen(
                 .fillMaxWidth()
                 .border(
                     1.dp,
-                    if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFE2E8F0),
+                    if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFE2E8F0),
                     RoundedCornerShape(18.dp)
                 )
         ) {

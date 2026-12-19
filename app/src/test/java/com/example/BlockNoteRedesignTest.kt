@@ -105,7 +105,7 @@ class BlockNoteRedesignTest {
         Shadows.shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         AuthManager.seedAuthenticatedSessionForTesting(context)
         vaultManager = VaultManager(context)
-        vaultManager.resetDefaultSevenDayTrial()
+        vaultManager.activateOffer("vip_monthly")
 
         val db = AppDatabase.getDatabase(context)
         noteRepository = NoteRepository(db.noteDao())
@@ -121,7 +121,7 @@ class BlockNoteRedesignTest {
         BiometricAuthHelper.testAuthenticateOverride = null
         BlockNoteAiWritingRegistry.activeService = null
         clearBlocNoteState()
-        vaultManager.resetDefaultSevenDayTrial()
+        vaultManager.activateOffer("vip_monthly")
         BlockNoteWidgetUpdater.cancelPendingRefreshForTesting()
         AuthSessionStorage(context).clearSession()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -238,7 +238,7 @@ class BlockNoteRedesignTest {
         assertEquals(1, upgradeTapped)
 
         // Simulate renewal
-        vaultManager.resetDefaultSevenDayTrial()
+        vaultManager.activateOffer("vip_monthly")
         isPremiumState = vaultManager.isPremiumActive()
         waitUntil {
             composeRule.onAllNodesWithTag("block_note_home_screen").fetchSemanticsNodes().isNotEmpty()

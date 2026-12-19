@@ -105,7 +105,7 @@ fun IntroWalkthroughScreen(
     onCompleteIntro: () -> Unit,
     onNavigateToAuth: () -> Unit
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val prefs = LocalAppPreferences.current
     val primaryAccent = prefs.accentColor
     val secondaryAccent = MaterialTheme.colorScheme.secondary

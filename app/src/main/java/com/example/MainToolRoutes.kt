@@ -354,7 +354,14 @@ private fun CoreAndMediaToolRoute(
                 onPlayNext = { track -> viewModel.musicController.playNextInQueue(track) },
                 onAddToQueue = { track -> viewModel.musicController.addToQueue(track) },
                 onToggleFavorite = { track -> viewModel.toggleMusicFavorite(track) },
-                onCreatePlaylist = { name, paths -> viewModel.musicController.createPlaylist(name, paths) },
+                onCreatePlaylist = { name, paths ->
+                    if (!viewModel.musicController.canCreatePlaylist()) {
+                        viewModel.showSnackbar("Free accounts can have up to ${com.example.data.vip.VipConstants.FREE_MAX_MUSIC_PLAYLISTS} playlists. Become a VIP Member for extended playlists.")
+                        onSetActiveToolId("subscription_page")
+                    } else {
+                        viewModel.musicController.createPlaylist(name, paths)
+                    }
+                },
                 onRenamePlaylist = { id, newName -> viewModel.musicController.renamePlaylist(id, newName) },
                 onDeletePlaylist = { id -> viewModel.musicController.deletePlaylist(id) },
                 onAddTrackToPlaylist = { pid, path -> viewModel.musicController.addTrackToPlaylist(pid, path) },
@@ -849,18 +856,29 @@ private fun PremiumAndStudioToolRoute(
         )
 
         "premium" -> PremiumDashboardPage(
+            currentTier = if (isPremiumActive) com.example.data.model.SubscriptionTier.VIP
+            else if (viewModel.vaultManager.isSubscriptionExpired()) com.example.data.model.SubscriptionTier.EXPIRED
+            else com.example.data.model.SubscriptionTier.FREE,
             onOpenTool = { id -> onSetActiveToolId(id) },
             onManageSubscription = { viewModel.openPremium() },
             onBack = { onSetActiveToolId(null) },
             onShowMessage = { msg -> viewModel.showSnackbar(msg) }
         )
 
-        "premium_converter", "media_converter" -> PremiumConverterScreen(
-            allFiles = allIndexedOrLoadedFiles,
-            onConvertFile = { file, fmt, subdir -> viewModel.convertFileOp(file, fmt, subdir) },
-            onBack = { onSetActiveToolId(null) },
-            onShowMessage = { msg -> viewModel.showSnackbar(msg) }
-        )
+        "premium_converter", "media_converter" -> if (!isPremiumActive) {
+            LinkUpSubscriptionPage(
+                vaultManager = viewModel.vaultManager,
+                onBack = { onSetActiveToolId(null) },
+                onShowMessage = { msg -> viewModel.showSnackbar(msg) }
+            )
+        } else {
+            PremiumConverterScreen(
+                allFiles = allIndexedOrLoadedFiles,
+                onConvertFile = { file, fmt, subdir -> viewModel.convertFileOp(file, fmt, subdir) },
+                onBack = { onSetActiveToolId(null) },
+                onShowMessage = { msg -> viewModel.showSnackbar(msg) }
+            )
+        }
 
         "premium_wifi_transfer" -> PremiumWifiTransferScreen(
             allFiles = allIndexedOrLoadedFiles,
@@ -868,24 +886,32 @@ private fun PremiumAndStudioToolRoute(
             onShowMessage = { msg -> viewModel.showSnackbar(msg) }
         )
 
-        "remote_sharing", "secure_sharing" -> LinkUpSharePage(
-            allAvailableFiles = allIndexedOrLoadedFiles,
-            onBackToTools = { onSetActiveToolId(null) },
-            onRequestStoragePermission = requestStorageAccess,
-            onFilesChanged = {
-                viewModel.refreshStorage()
-                viewModel.galleryController.refresh(false)
-                viewModel.videoController.refreshLibrary(false)
-            },
-            externalSearchQuery = searchQuery,
-            externalTypeFilter = searchTypeFilter,
-            onClearExternalSearch = { viewModel.clearSearchQuery() },
-            onDestinationChanged = onSetShareDestination,
-            initialStagedFiles = stagedShareFiles,
-            initialMode = TransferMode.REMOTE_SECURE,
-            stagedRequestKey = stagedShareRequestKey,
-            startInRemoteConfig = stagedShareFiles.isEmpty()
-        )
+        "remote_sharing", "secure_sharing" -> if (!isPremiumActive) {
+            LinkUpSubscriptionPage(
+                vaultManager = viewModel.vaultManager,
+                onBack = { onSetActiveToolId(null) },
+                onShowMessage = { msg -> viewModel.showSnackbar(msg) }
+            )
+        } else {
+            LinkUpSharePage(
+                allAvailableFiles = allIndexedOrLoadedFiles,
+                onBackToTools = { onSetActiveToolId(null) },
+                onRequestStoragePermission = requestStorageAccess,
+                onFilesChanged = {
+                    viewModel.refreshStorage()
+                    viewModel.galleryController.refresh(false)
+                    viewModel.videoController.refreshLibrary(false)
+                },
+                externalSearchQuery = searchQuery,
+                externalTypeFilter = searchTypeFilter,
+                onClearExternalSearch = { viewModel.clearSearchQuery() },
+                onDestinationChanged = onSetShareDestination,
+                initialStagedFiles = stagedShareFiles,
+                initialMode = TransferMode.REMOTE_SECURE,
+                stagedRequestKey = stagedShareRequestKey,
+                startInRemoteConfig = stagedShareFiles.isEmpty()
+            )
+        }
 
         "batch_file_studio" -> BatchFileStudioScreen(
             allFiles = allIndexedOrLoadedFiles,

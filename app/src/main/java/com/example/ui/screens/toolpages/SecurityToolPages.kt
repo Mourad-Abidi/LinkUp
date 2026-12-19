@@ -170,7 +170,7 @@ fun ShareAnythingPage(
     }
     var showQrSummary by remember { mutableStateOf(false) }
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val selectedList = regularFiles.filter { it.path in selectedPaths }
@@ -362,7 +362,7 @@ fun NearbyDevicesPage(
         label = "pulse"
     )
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(
@@ -567,7 +567,7 @@ fun PrivateVaultPage(
     var isDecrypting by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val filteredItems = remember(securedItems, selectedCategoryFilter) {
@@ -960,7 +960,7 @@ fun AppLockPage(
     val context = LocalContext.current
     val bioCapabilities = remember(context) { com.example.util.BiometricAuthHelper.getHardwareCapabilities(context) }
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val timeoutOptions = listOf(
@@ -1264,7 +1264,7 @@ fun SecureTransferPage(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val utilityEngine = remember { FileUtilityEngine() }
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     LaunchedEffect(selectedFile) {
@@ -1444,7 +1444,7 @@ fun HiddenFilesPage(
     onOpenPremiumPaywall: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     var activeFilter by remember { mutableStateOf(HiddenItemsFilter.ALL) }
@@ -2250,7 +2250,7 @@ fun AllToolsHubPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(
@@ -2301,7 +2301,7 @@ fun AdvancedTransferPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(
@@ -2348,7 +2348,7 @@ fun BatchOperationsPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(

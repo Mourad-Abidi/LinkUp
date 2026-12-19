@@ -78,7 +78,7 @@ fun TransferHistoryScreen(
     externalSearchQuery: String = "",
     onClearExternalSearch: () -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val allTransfers by shareManager.allTransfers.collectAsState(initial = emptyList())
@@ -286,7 +286,7 @@ fun HistoryItemDetailCard(
             .fillMaxWidth()
             .border(
                 1.dp,
-                if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0),
+                if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0),
                 RoundedCornerShape(14.dp)
             )
     ) {

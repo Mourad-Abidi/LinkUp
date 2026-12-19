@@ -102,7 +102,7 @@ fun AuthContainerPage(
     onShowMessage: (String) -> Unit = {}
 ) {
     val authState by authManager.authState.collectAsState()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = LocalAppPreferences.current.accentColor
     val reducedMotion = rememberReducedMotion()
 
@@ -310,7 +310,7 @@ private fun EmailAuthScreen(
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         border = BorderStroke(
             1.dp,
-            if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFD4E9F8)
+            if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFD4E9F8)
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -524,7 +524,7 @@ private fun OtpVerificationScreen(
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         border = BorderStroke(
             1.dp,
-            if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFD4E9F8)
+            if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFD4E9F8)
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -792,7 +792,7 @@ private fun DeviceActiveConflictScreen(
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         border = BorderStroke(
             1.dp,
-            if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFD4E9F8)
+            if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFD4E9F8)
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -932,7 +932,7 @@ private fun SessionRestoringCard(
         ),
         border = BorderStroke(
             1.dp,
-            if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFD4E9F8)
+            if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFD4E9F8)
         ),
         modifier = Modifier
             .fillMaxWidth()

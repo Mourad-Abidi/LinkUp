@@ -80,7 +80,7 @@ fun FileListScreen(
     onClearHighlightedFile: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = LocalAppPreferences.current.accentColor
 
     Column(
@@ -247,7 +247,7 @@ fun FileFolderGridItem(
     modifier: Modifier = Modifier,
     isHighlighted: Boolean = false
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = LocalAppPreferences.current.accentColor
     // 70% transparent glassmorphism in light mode
     val cardBg = when {

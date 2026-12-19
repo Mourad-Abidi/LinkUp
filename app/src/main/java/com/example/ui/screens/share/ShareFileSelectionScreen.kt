@@ -104,7 +104,7 @@ fun ShareFileSelectionScreen(
     onClearExternalSearch: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val selectedItems by shareManager.selectedFiles.collectAsState()
@@ -179,7 +179,7 @@ fun ShareFileSelectionScreen(
                 .padding(bottom = 10.dp)
                 .border(
                     1.dp,
-                    if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.4f) else Color(0xFFE2E8F0),
+                    if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.4f) else Color(0xFFE2E8F0),
                     RoundedCornerShape(14.dp)
                 )
         ) {
@@ -503,7 +503,7 @@ fun LocalFileSelectableRow(
             .clickable(onClick = onToggle)
             .border(
                 1.dp,
-                if (isSelected) Color(0xFF2563EB) else (if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.4f) else Color(0xFFE2E8F0)),
+                if (isSelected) Color(0xFF2563EB) else (if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.4f) else Color(0xFFE2E8F0)),
                 RoundedCornerShape(12.dp)
             )
     ) {

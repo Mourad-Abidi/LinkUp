@@ -561,7 +561,7 @@ fun CastDevicePickerDialog(
     onDismiss: () -> Unit
 ) {
     val accent = LocalAppPreferences.current.accentColor
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
 
     DisposableEffect(Unit) {
         onStartDiscovery()

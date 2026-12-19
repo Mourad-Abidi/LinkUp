@@ -125,12 +125,17 @@ object LinkUpWidgetTheme {
 
     fun resolve(context: Context): LinkUpWidgetThemeTokens {
         val appCtx = context.applicationContext
-        val mode = WidgetThemePrefsStore.readThemeMode(appCtx)
-        val accentArgb = WidgetThemePrefsStore.readAccentArgb(appCtx)
+        val rawMode = WidgetThemePrefsStore.readThemeMode(appCtx)
+        val isVipForGolden = rawMode == AppThemeMode.GOLDEN &&
+            runCatching { com.example.data.local.VaultManager(appCtx).isVipActive() }.getOrDefault(false)
+        val mode = if (rawMode == AppThemeMode.GOLDEN && !isVipForGolden) AppThemeMode.BLACK else rawMode
+        val isGolden = mode == AppThemeMode.GOLDEN
+        val accentArgb = if (isGolden) 0xFFD4AF37L else WidgetThemePrefsStore.readAccentArgb(appCtx)
         val frosted = WidgetThemePrefsStore.readFrostedGlass(appCtx)
 
         val isDark = when (mode) {
             AppThemeMode.BLACK -> true
+            AppThemeMode.GOLDEN -> true
             AppThemeMode.LIGHT -> false
             AppThemeMode.SYSTEM -> {
                 val nightFlags = appCtx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
@@ -142,7 +147,35 @@ object LinkUpWidgetTheme {
         val accentSoft = withAlpha(accentInt, if (isDark) 0xE6 else 0xFF)
         val accentMuted = withAlpha(accentInt, if (isDark) 0x99 else 0xB8)
 
-        return if (isDark) {
+        return if (isGolden) {
+            val bgAlphaStart = if (frosted) 0xF0 else 0xFC
+            val bgAlphaEnd = if (frosted) 0xEC else 0xFC
+            LinkUpWidgetThemeTokens(
+                themeMode = mode,
+                isDark = true,
+                accentColor = accentInt,
+                accentSoftColor = Color.parseColor("#E6C87A"),
+                accentMutedColor = withAlpha(accentInt, 0xAA),
+                frostedGlassEnabled = frosted,
+                bgStartColor = Color.argb(bgAlphaStart, 7, 7, 9),
+                bgEndColor = Color.argb(bgAlphaEnd, 22, 20, 25),
+                borderColor = withAlpha(Color.parseColor("#D4AF37"), 0x7A),
+                surfaceColor = Color.argb(if (frosted) 0xAA else 0xE0, 22, 21, 25),
+                surfaceBorderColor = withAlpha(Color.parseColor("#E6C87A"), 0x55),
+                textPrimary = Color.parseColor("#FAF6EB"),
+                textSecondary = Color.parseColor("#E7D39F"),
+                textMuted = Color.parseColor("#BFA86D"),
+                textCompleted = Color.parseColor("#A6925E"),
+                badgeBgColor = withAlpha(accentInt, 0x33),
+                badgeTextColor = Color.parseColor("#F3D578"),
+                dividerColor = withAlpha(accentInt, 0x45),
+                progressTrackColor = Color.argb(0x70, 44, 38, 22),
+                progressFillColor = Color.parseColor("#D4AF37"),
+                iconTintColor = Color.parseColor("#E6C87A"),
+                playCircleColor = Color.parseColor("#D4AF37"),
+                statusAlertColor = Color.parseColor("#F87171")
+            )
+        } else if (isDark) {
             val bgAlphaStart = if (frosted) 0xEB else 0xFA
             val bgAlphaEnd = if (frosted) 0xE8 else 0xFA
             LinkUpWidgetThemeTokens(

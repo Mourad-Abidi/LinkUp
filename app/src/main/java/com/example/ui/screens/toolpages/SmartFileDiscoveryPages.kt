@@ -139,7 +139,7 @@ fun LargeFilesDiscoveryPage(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val accent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     var minSizeMb by remember { mutableIntStateOf(1) }
@@ -400,7 +400,7 @@ fun DuplicateFilesDiscoveryPage(
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val accent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     var isScanning by remember { mutableStateOf(true) }
@@ -730,7 +730,7 @@ fun EmptyFoldersDiscoveryPage(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val accent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     var isLoading by remember { mutableStateOf(true) }
@@ -993,7 +993,7 @@ fun OldDownloadsDiscoveryPage(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val accent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     var minAgeDays by remember { mutableIntStateOf(0) }
@@ -1266,7 +1266,7 @@ fun RecentlyModifiedDiscoveryPage(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val accent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     var sortOption by remember { mutableStateOf(RecentlyModifiedSortOption.NEWEST) }

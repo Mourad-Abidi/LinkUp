@@ -112,7 +112,7 @@ fun PrivateVaultProPage(
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val scope = rememberCoroutineScope()
 
@@ -430,7 +430,7 @@ fun FileHistoryRecoveryPage(
     onShowMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -551,7 +551,7 @@ fun SecureSharingPage(
     onShowMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val scope = rememberCoroutineScope()
 
@@ -710,7 +710,7 @@ fun CloudTransferProPage(
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val scope = rememberCoroutineScope()
 
@@ -827,7 +827,7 @@ fun NetworkStorageProPage(
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = if (isDark) DarkElectricBlue else LightPrimaryBlue
     var customPathInput by remember { mutableStateOf("") }
     var checkMessage by remember { mutableStateOf<String?>(null) }

@@ -61,8 +61,13 @@ fun StorageCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
-    val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isGolden = com.example.ui.theme.LocalIsGoldenTheme.current
+    val primaryAccent = when {
+        isGolden -> com.example.ui.theme.GoldenPrimary
+        isDark -> DarkElectricBlue
+        else -> LightPrimaryBlue
+    }
 
     val (icon, iconBg, iconColor) = when (device.source) {
         StorageSource.LOCAL -> Triple(Icons.Default.PhoneAndroid, Color(0xFF0284C7), Color.White)
@@ -91,14 +96,18 @@ fun StorageCard(
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.75f else 0.85f)
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isGolden) 0.92f else if (isDark) 0.75f else 0.85f)
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier
             .fillMaxWidth()
             .border(
-                width = 0.5.dp,
-                color = if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                width = if (isGolden) 1.dp else 0.5.dp,
+                color = when {
+                    isGolden -> com.example.ui.theme.GoldenDivider
+                    isDark -> Color(0xFF1E3A8A).copy(alpha = 0.6f)
+                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                },
                 shape = RoundedCornerShape(16.dp)
             )
             .clickable(onClick = onClick)

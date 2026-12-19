@@ -58,7 +58,7 @@ fun LinkUpSharePage(
     startInRemoteConfig: Boolean = false
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val shareManager = remember { LinkUpShareManager(context) }

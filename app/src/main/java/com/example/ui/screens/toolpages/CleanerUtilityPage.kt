@@ -107,7 +107,7 @@ fun CleanerUtilityPage(
     onClearExternalSearch: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val coroutineScope = rememberCoroutineScope()
     val fallbackUtilityEngine = remember { FileUtilityEngine() }
@@ -210,7 +210,7 @@ fun CleanerUtilityPage(
                     .clip(RoundedCornerShape(12.dp))
                     .border(
                         1.dp,
-                        if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFFFFFFF).copy(alpha = 0.85f),
+                        if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFFFFFFF).copy(alpha = 0.85f),
                         RoundedCornerShape(12.dp)
                     )
             ) {
@@ -508,7 +508,7 @@ fun CleanerUtilityPage(
                                 .border(
                                     width = if (isSelected) 1.2.dp else 0.8.dp,
                                     color = if (isSelected) primaryAccent
-                                    else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.4f) else Color(0xFFD4E9F8),
+                                    else if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.4f) else Color(0xFFD4E9F8),
                                     shape = RoundedCornerShape(12.dp)
                                 )
                                 .clickable {

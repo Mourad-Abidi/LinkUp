@@ -74,7 +74,7 @@ fun GoogleDriveConnectDialog(
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val accentColor = LocalAppPreferences.current.accentColor
     val brandColor = Color(CloudProvider.GOOGLE_DRIVE.brandColorHex)
     val clipboard = LocalClipboardManager.current
@@ -99,7 +99,7 @@ fun GoogleDriveConnectDialog(
                 .heightIn(max = 680.dp)
                 .border(
                     width = 0.75.dp,
-                    color = if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                    color = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
                     shape = RoundedCornerShape(22.dp)
                 )
                 .testTag("cloud_provider_selection_modal")

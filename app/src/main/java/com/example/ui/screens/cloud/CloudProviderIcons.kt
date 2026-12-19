@@ -114,7 +114,7 @@ fun CloudStatusBadge(
     status: CloudConnectionStatus,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val (bg, fg) = when (status) {
         CloudConnectionStatus.CONNECTED ->
             Color(0xFF10B981).copy(alpha = if (isDark) 0.18f else 0.12f) to Color(0xFF10B981)

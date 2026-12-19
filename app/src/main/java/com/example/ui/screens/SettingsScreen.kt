@@ -191,9 +191,13 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = LocalAppPreferences.current.accentColor
     val currentUser = authManager?.currentUser?.collectAsState()?.value
+    val entitlementVersion by VaultManager.entitlementVersion.collectAsState()
+    val isVipActive = remember(vaultManager, entitlementVersion) {
+        vaultManager?.isVipActive() == true
+    }
 
     val displayFullName = currentUser?.fullName ?: stringResource(R.string.settings_guest_user)
     val displayUsername = currentUser?.let { "@${it.username}" } ?: stringResource(R.string.settings_tap_sign_in)
@@ -316,7 +320,9 @@ fun SettingsScreen(
                     onToggleFrostedGlass = onToggleFrostedGlass,
                     onToggleAnimatedWaves = onToggleAnimatedWaves,
                     onFontScaleChange = onFontScaleChange,
-                    onToggleAnimations = onToggleAnimations
+                    onToggleAnimations = onToggleAnimations,
+                    isVipActive = isVipActive,
+                    onOpenPremium = onOpenPremium
                 )
             }
 
@@ -507,7 +513,7 @@ fun SettingsScreen(
                                     .fillMaxWidth()
                                     .border(
                                         0.5.dp,
-                                        if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFD4E9F8),
+                                        if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFD4E9F8),
                                         RoundedCornerShape(16.dp)
                                     )
                                     .clickable { navigateToSubPage(SettingsSubPage.ACCOUNT) }
@@ -570,7 +576,7 @@ fun SettingsScreen(
                                     .fillMaxWidth()
                                     .border(
                                         0.5.dp,
-                                        if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFD4E9F8),
+                                        if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFD4E9F8),
                                         RoundedCornerShape(16.dp)
                                     )
                             ) {

@@ -396,21 +396,21 @@ private fun BlocNotePremiumLockedGate(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Lock,
-                            contentDescription = "Premium Required",
+                            contentDescription = "VIP Required",
                             tint = amber,
                             modifier = Modifier.size(30.dp)
                         )
                     }
 
                     Text(
-                        text = "LinkUp Pro Required",
+                        text = "VIP Membership Required",
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
 
                     Text(
-                        text = "Bloc Note is a LinkUp Premium tool. Renew or activate LinkUp Pro to create, edit, sketch, mind-map, export, and manage your notes.",
+                        text = "Block Note is a LinkUp VIP Tool. Become a VIP Member or renew your VIP Subscription to create, edit, sketch, mind-map, export, and manage your notes.",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -427,7 +427,7 @@ private fun BlocNotePremiumLockedGate(
                             text = if (preservedNotesCount > 0) {
                                 "$preservedNotesCount existing note(s) & files remain safely preserved on your device. Access restores automatically on renewal."
                             } else {
-                                "All notes and attachments stay safely preserved on your device even when a subscription expires."
+                                "All notes and attachments stay safely preserved on your device even when VIP Membership expires."
                             },
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -456,7 +456,7 @@ private fun BlocNotePremiumLockedGate(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Activate or Renew Pro",
+                            text = "Become a VIP Member",
                             color = Color.Black,
                             fontWeight = FontWeight.Bold
                         )

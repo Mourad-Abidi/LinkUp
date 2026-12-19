@@ -550,6 +550,9 @@ fun MainAppContent(
     val isPremiumActive = remember(viewModel.vaultManager, entitlementVersion) {
         viewModel.vaultManager.isPremiumActive()
     }
+    androidx.compose.runtime.LaunchedEffect(entitlementVersion) {
+        viewModel.enforceGoldenThemeEntitlement()
+    }
     var handledWidgetHomeCounter by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var handledWidgetMusicCounter by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var handledWidgetVideoCounter by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -2513,7 +2516,13 @@ fun MainAppContent(
             onClearQueue = { viewModel.musicController.clearQueue() },
             onShowMessage = { msg -> viewModel.showSnackbar(msg) },
             onAddTrackToPlaylist = { pid, path -> viewModel.musicController.addTrackToPlaylist(pid, path) },
-            onCreatePlaylistAndAdd = { name, path -> viewModel.musicController.createPlaylist(name, listOf(path)) },
+            onCreatePlaylistAndAdd = { name, path ->
+                if (!viewModel.musicController.canCreatePlaylist()) {
+                    viewModel.showSnackbar("Free accounts can have up to ${com.example.data.vip.VipConstants.FREE_MAX_MUSIC_PLAYLISTS} playlists. Become a VIP Member for extended playlists.")
+                } else {
+                    viewModel.musicController.createPlaylist(name, listOf(path))
+                }
+            },
             onSetSleepTimer = { mins -> viewModel.musicController.startSleepTimer(mins) },
             onCancelSleepTimer = { viewModel.musicController.cancelSleepTimer() },
             audioSessionIdProvider = { viewModel.musicController.getAudioSessionId() }

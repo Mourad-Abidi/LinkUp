@@ -188,7 +188,7 @@ fun ExploreScreen(
 ) {
     val context = LocalContext.current
     val activeLocale = LocaleHelper.toLocale(LocalAppPreferences.current.languageTag)
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val reducedMotion = rememberReducedMotion()
 
     val actualVaultManager = remember(vaultManager) { vaultManager ?: VaultManager(context) }
@@ -205,7 +205,7 @@ fun ExploreScreen(
     val cardBg = if (isDark) Color(0xFF071426).copy(alpha = 0.94f) else Color(0xFFFFFFFF)
     val innerTileBg = if (isDark) Color(0xFF0F2038) else Color(0xFFF8FAFC)
     val cardBorder = if (isDark) Color(0xFF142B4E) else Color(0xFFE2E8F0)
-    val innerBorder = if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.65f) else Color(0xFFE2E8F0)
+    val innerBorder = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.65f) else Color(0xFFE2E8F0)
     val sectionHeaderColor = if (isDark) Color.White else Color(0xFF0F172A)
     val subtextColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
     val brandBlue = Color(0xFF0284C7)
@@ -357,9 +357,7 @@ fun ExploreScreen(
                 internalStorageStr,
                 sdCardStr,
                 cloudStorageStr,
-                "Google Drive",
-                "Dropbox",
-                "OneDrive"
+                "Google Drive"
             )
         )
 

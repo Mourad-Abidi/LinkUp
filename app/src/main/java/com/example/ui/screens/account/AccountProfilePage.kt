@@ -94,10 +94,25 @@ import com.example.data.firebase.signOutFirebase
 import com.example.data.local.VaultManager
 import com.example.data.model.FileCategory
 import com.example.data.model.StorageDevice
+import androidx.compose.ui.res.painterResource
+import com.example.data.vip.VipConstants
+import com.example.data.vip.VipCountdownCalculator
+import com.example.data.vip.VipOffer
+import com.example.data.vip.VipRegionCurrency
+import com.example.data.vip.VipStatus
 import com.example.ui.components.FirebaseCloudSyncCard
 import com.example.ui.components.GlassmorphicBadge
+import com.example.ui.screens.premium.VipBenefitRow
+import com.example.ui.screens.premium.VipCountdownTimerCard
+import com.example.ui.screens.premium.VipCrownBadge
+import com.example.ui.screens.premium.VipOfferCard
+import com.example.ui.screens.premium.VipPaymentHistoryCard
 import com.example.ui.screens.toolpages.ToolPageLayout
 import com.example.ui.theme.DarkPrimaryBackground
+import com.example.ui.theme.VipGold
+import com.example.ui.theme.VipGoldBorder
+import com.example.ui.theme.VipGoldDark
+import com.example.ui.theme.VipGoldLight
 import com.example.util.LocalAppPreferences
 import kotlinx.coroutines.delay
 
@@ -121,7 +136,7 @@ fun AccountProfilePage(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = LocalAppPreferences.current.accentColor
 
     BackHandler { onBack() }
@@ -137,26 +152,12 @@ fun AccountProfilePage(
     var accountIdCopiedVisible by remember { mutableStateOf(false) }
     var isEditingProfile by remember { mutableStateOf(false) }
 
-    var currentSelectedPlan by remember { mutableStateOf(vaultManager.getSelectedPlanId()) }
-    var activeDeviceSlots by remember { mutableStateOf(vaultManager.getDeviceSlotCount()) }
-    var isTimeOfferActive by remember { mutableStateOf(vaultManager.isTimeOfferActive()) }
-    var activeOfferId by remember { mutableStateOf(vaultManager.getActiveOfferId()) }
-    var remainingFormatted by remember { mutableStateOf(vaultManager.getOfferRemainingFormatted()) }
-    var renewalFormatted by remember { mutableStateOf(vaultManager.getFormattedExpiryDate()) }
-
-    var isPremiumActive by remember { mutableStateOf(vaultManager.isPremiumActive()) }
-    var isExpired by remember { mutableStateOf(vaultManager.isSubscriptionExpired()) }
-
-    val refreshAccountSubState = {
-        isPremiumActive = vaultManager.isPremiumActive()
-        isExpired = vaultManager.isSubscriptionExpired()
-        isTimeOfferActive = vaultManager.isTimeOfferActive()
-        activeOfferId = vaultManager.getActiveOfferId()
-        currentSelectedPlan = vaultManager.getSelectedPlanId()
-        activeDeviceSlots = vaultManager.getDeviceSlotCount()
-        remainingFormatted = vaultManager.getOfferRemainingFormatted()
-        renewalFormatted = vaultManager.getFormattedExpiryDate()
-    }
+    val entitlementVersion by VaultManager.entitlementVersion.collectAsState()
+    val vipSnapshot = remember(entitlementVersion) { vaultManager.getVipMembershipSnapshot() }
+    val activeDeviceSlots = remember(entitlementVersion) { vaultManager.getDeviceSlotCount() }
+    val isPremiumActive = vipSnapshot.isVipActive
+    val isExpired = vipSnapshot.status == VipStatus.EXPIRED
+    val currency = remember { VipRegionCurrency.detectFromLocale() }
 
     // Storage calculation from actual StorageDevice
     val primaryDevice = storageDevices.firstOrNull()
@@ -184,12 +185,12 @@ fun AccountProfilePage(
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isDark) Color(0xFF0F1E36).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.95f)
+                        containerColor = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenSurface.copy(alpha = 0.94f) else if (isDark) Color(0xFF0F1E36).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.95f)
                     ),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0), RoundedCornerShape(16.dp))
+                        .border(1.dp, if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0), RoundedCornerShape(16.dp))
                 ) {
                     Column(
                         modifier = Modifier
@@ -263,16 +264,24 @@ fun AccountProfilePage(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(4.dp))
                                             .background(
-                                                if (isPremiumActive) Color(0xFF10B981).copy(alpha = 0.15f)
+                                                if (isPremiumActive) VipGold.copy(alpha = 0.22f)
                                                 else Color(0xFF0284C7).copy(alpha = 0.15f)
                                             )
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                     ) {
                                         Text(
-                                            text = if (isPremiumActive) stringResource(R.string.account_pro_active) else stringResource(R.string.account_free_tier),
+                                            text = when {
+                                                isPremiumActive -> "VIP MEMBER"
+                                                isExpired -> "VIP EXPIRED"
+                                                else -> "FREE MEMBER"
+                                            },
                                             fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isPremiumActive) Color(0xFF10B981) else Color(0xFF0284C7)
+                                            fontWeight = FontWeight.Black,
+                                            color = when {
+                                                isPremiumActive -> if (isDark) VipGoldLight else VipGoldDark
+                                                isExpired -> Color(0xFFF59E0B)
+                                                else -> Color(0xFF0284C7)
+                                            }
                                         )
                                     }
 
@@ -441,16 +450,17 @@ fun AccountProfilePage(
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isDark) Color(0xFF0F1E36).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.95f)
+                        containerColor = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenSurface.copy(alpha = 0.94f) else if (isDark) Color(0xFF0F1E36).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.95f)
                     ),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .border(
                             1.dp,
-                            if (isPremiumActive) Color(0xFF2563EB).copy(alpha = 0.6f) else Color(0xFFE2E8F0),
+                            if (isPremiumActive) VipGoldBorder else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFE2E8F0),
                             RoundedCornerShape(16.dp)
                         )
+                        .testTag("account_vip_dashboard_card")
                 ) {
                     Column(
                         modifier = Modifier
@@ -466,282 +476,149 @@ fun AccountProfilePage(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
-                                        .size(36.dp)
+                                        .size(38.dp)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF7C3AED)))),
+                                        .background(Brush.linearGradient(listOf(VipGoldDark, VipGold, VipGoldLight))),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Default.Diamond, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_crown),
+                                        contentDescription = "VIP",
+                                        tint = Color(0xFF0A1428),
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
-                                    Text(stringResource(R.string.account_sub_status), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text("VIP Membership Dashboard", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                                     Text(
-                                        text = if (isExpired) stringResource(R.string.account_expired_plan) else if (isPremiumActive) stringResource(R.string.account_pro_suite) else stringResource(R.string.account_free_plan),
+                                        text = vipSnapshot.status.displayLabel,
                                         fontSize = 11.sp,
-                                        color = if (isPremiumActive) Color(0xFF10B981) else primaryColor,
+                                        color = when {
+                                            isPremiumActive -> if (isDark) VipGoldLight else VipGoldDark
+                                            isExpired -> Color(0xFFF59E0B)
+                                            else -> primaryColor
+                                        },
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
-
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(
-                                        if (isExpired) Color(0xFFF59E0B)
-                                        else if (isPremiumActive) Color(0xFF10B981)
-                                        else Color(0xFF0284C7)
-                                    )
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            ) {
-                                Text(
-                                    text = if (isExpired) stringResource(R.string.account_badge_expired) else if (isPremiumActive) stringResource(R.string.account_badge_active) else stringResource(R.string.account_badge_free),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = Color.White
-                                )
-                            }
+                            VipCrownBadge(
+                                when {
+                                    isPremiumActive -> "VIP ACTIVE"
+                                    isExpired -> "EXPIRED"
+                                    else -> "FREE"
+                                }
+                            )
                         }
 
-                        // Subscription Situation Details
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(primaryColor.copy(alpha = 0.05f))
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            // 7 Days Free Trial Highlight Banner
-                            Box(
+                        val isGuestOnlyVip = isPremiumActive && vaultManager.isGuestVipActive() && vaultManager.getPaidVipStatus() != VipStatus.VIP
+                        if (isGuestOnlyVip) {
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(
-                                        if (isTimeOfferActive) Color(0xFF10B981).copy(alpha = 0.12f)
-                                        else Color(0xFFF59E0B).copy(alpha = 0.12f)
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (isTimeOfferActive) Color(0xFF10B981).copy(alpha = 0.3f)
-                                        else Color(0xFFF59E0B).copy(alpha = 0.3f),
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(VipGold.copy(alpha = 0.10f))
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        if (isTimeOfferActive) Icons.Default.CheckCircle else Icons.Default.Lock,
-                                        contentDescription = null,
-                                        tint = if (isTimeOfferActive) Color(0xFF10B981) else Color(0xFFF59E0B),
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = if (isTimeOfferActive)
-                                            stringResource(R.string.account_trial_active_fmt, remainingFormatted)
-                                        else
-                                            stringResource(R.string.account_offer_expired_reopened),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isTimeOfferActive) Color(0xFF10B981) else Color(0xFFF59E0B)
-                                    )
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Access Type", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Guest VIP Access", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isDark) VipGoldLight else VipGoldDark)
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Duration", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Active while in Guest Mode", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
+                        } else if (isPremiumActive || isExpired) {
+                            VipCountdownTimerCard(countdown = vipSnapshot.countdown)
 
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(stringResource(R.string.account_current_active_plan), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(vaultManager.getSelectedPlanTitle(), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(VipGold.copy(alpha = 0.08f))
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Selected Offer", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(vipSnapshot.activeOffer?.title ?: "VIP Membership", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Activation Date", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(VipCountdownCalculator.formatDate(vipSnapshot.activatedAtMs), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Expiration Date", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(vipSnapshot.countdown.formattedExpiryDate, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(stringResource(R.string.account_sub_price), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(vaultManager.getSelectedPlanPrice(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = primaryColor)
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(stringResource(R.string.account_time_remaining), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(
-                                    text = remainingFormatted,
-                                    fontSize = 11.sp,
-                                    color = if (isTimeOfferActive) Color(0xFF10B981) else Color(0xFFF59E0B),
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(stringResource(R.string.account_next_expiry), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(renewalFormatted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(stringResource(R.string.account_other_offers_status), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(
-                                    text = if (isTimeOfferActive) stringResource(R.string.account_locked_until_expiry) else stringResource(R.string.account_reopened_available),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isTimeOfferActive) Color(0xFFF59E0B) else Color(0xFF10B981)
-                                )
-                            }
-                        }
-
-                        // Subscription Plans Selection Cards
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(stringResource(R.string.account_subscription_plans), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        } else {
                             Text(
-                                text = if (isTimeOfferActive) stringResource(R.string.account_active_offer_running) else stringResource(R.string.account_offers_reopened),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isTimeOfferActive) primaryColor else Color(0xFF10B981)
+                                text = "Become a VIP Member to unlock all 6 VIP Tools, background video playback, extended music playlists, and up to ${VipConstants.VIP_MAX_GOOGLE_DRIVE_ACCOUNTS} Google Drive accounts.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                VipOffer.ALL_OFFERS.forEach { offer ->
+                                    VipOfferCard(
+                                        offer = offer,
+                                        currency = currency,
+                                        isSelected = vaultManager.getSelectedVipOffer() == offer,
+                                        isActiveCurrentOffer = false,
+                                        onSelect = {
+                                            vaultManager.setSelectedPlan(offer.id)
+                                            onOpenPremium()
+                                        }
+                                    )
+                                }
+                            }
                         }
 
+                        // Official VIP Benefits Summary
+                        Text("VIP Benefits", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            // Plan 1: 1 Month for $4.99
-                            val isP1Active = isTimeOfferActive && (activeOfferId == "PLAN_1_MONTH")
-                            val isP1Locked = isTimeOfferActive && (activeOfferId != "PLAN_1_MONTH")
-                            ProfilePlanOptionCard(
-                                title = stringResource(R.string.account_plan_1m_title),
-                                price = "$4.99",
-                                duration = stringResource(R.string.account_plan_1m_desc),
-                                trialNote = stringResource(R.string.account_first_7_days_free),
-                                savingsBadge = null,
-                                isSelected = currentSelectedPlan == "PLAN_1_MONTH",
-                                isCurrentActive = isP1Active,
-                                isLocked = isP1Locked,
-                                lockNotice = stringResource(R.string.account_unavailable_until_expiry),
-                                onClick = {
-                                    if (isP1Locked) {
-                                        onShowMessage(context.getString(R.string.account_other_offers_locked_msg))
-                                    } else if (!isTimeOfferActive) {
-                                        vaultManager.activateOffer("PLAN_1_MONTH")
-                                        refreshAccountSubState()
-                                        onShowMessage(context.getString(R.string.account_plan_1m_activated))
-                                    } else {
-                                        onShowMessage(context.getString(R.string.account_plan_1m_active_msg, remainingFormatted))
-                                    }
-                                }
-                            )
-
-                            // Plan 2: 2 Months + 1 Free Month for $9.99
-                            val isP2Active = isTimeOfferActive && (activeOfferId == "PLAN_3_MONTHS")
-                            val isP2Locked = isTimeOfferActive && (activeOfferId != "PLAN_3_MONTHS")
-                            ProfilePlanOptionCard(
-                                title = stringResource(R.string.account_plan_3m_title),
-                                price = "$9.99",
-                                duration = stringResource(R.string.account_plan_3m_desc),
-                                trialNote = stringResource(R.string.account_first_7_days_free),
-                                savingsBadge = stringResource(R.string.account_plan_3m_badge),
-                                isSelected = currentSelectedPlan == "PLAN_3_MONTHS",
-                                isCurrentActive = isP2Active,
-                                isLocked = isP2Locked,
-                                lockNotice = stringResource(R.string.account_unavailable_until_expiry),
-                                onClick = {
-                                    if (isP2Locked) {
-                                        onShowMessage(context.getString(R.string.account_other_offers_locked_msg))
-                                    } else if (!isTimeOfferActive) {
-                                        vaultManager.activateOffer("PLAN_3_MONTHS")
-                                        refreshAccountSubState()
-                                        onShowMessage(context.getString(R.string.account_plan_3m_activated))
-                                    } else {
-                                        onShowMessage(context.getString(R.string.account_plan_3m_active_msg, remainingFormatted))
-                                    }
-                                }
-                            )
-
-                            // Plan 3: 6 Months for $19.99
-                            val isP3Active = isTimeOfferActive && (activeOfferId == "PLAN_6_MONTHS")
-                            val isP3Locked = isTimeOfferActive && (activeOfferId != "PLAN_6_MONTHS")
-                            ProfilePlanOptionCard(
-                                title = stringResource(R.string.account_plan_6m_title),
-                                price = "$19.99",
-                                duration = stringResource(R.string.account_plan_6m_desc),
-                                trialNote = stringResource(R.string.account_first_7_days_free),
-                                savingsBadge = stringResource(R.string.account_plan_6m_badge),
-                                isSelected = currentSelectedPlan == "PLAN_6_MONTHS",
-                                isCurrentActive = isP3Active,
-                                isLocked = isP3Locked,
-                                lockNotice = stringResource(R.string.account_unavailable_until_expiry),
-                                onClick = {
-                                    if (isP3Locked) {
-                                        onShowMessage(context.getString(R.string.account_other_offers_locked_msg))
-                                    } else if (!isTimeOfferActive) {
-                                        vaultManager.activateOffer("PLAN_6_MONTHS")
-                                        refreshAccountSubState()
-                                        onShowMessage(context.getString(R.string.account_plan_6m_activated))
-                                    } else {
-                                        onShowMessage(context.getString(R.string.account_plan_6m_active_msg, remainingFormatted))
-                                    }
-                                }
-                            )
-
-                            // Plan 4: 1 Year for $39.99
-                            val isP4Active = isTimeOfferActive && (activeOfferId == "PLAN_1_YEAR")
-                            val isP4Locked = isTimeOfferActive && (activeOfferId != "PLAN_1_YEAR")
-                            ProfilePlanOptionCard(
-                                title = stringResource(R.string.account_plan_1y_title),
-                                price = "$39.99",
-                                duration = stringResource(R.string.account_plan_1y_desc),
-                                trialNote = stringResource(R.string.account_first_7_days_free),
-                                savingsBadge = stringResource(R.string.account_plan_1y_badge),
-                                isSelected = currentSelectedPlan == "PLAN_1_YEAR",
-                                isCurrentActive = isP4Active,
-                                isLocked = isP4Locked,
-                                lockNotice = stringResource(R.string.account_unavailable_until_expiry),
-                                onClick = {
-                                    if (isP4Locked) {
-                                        onShowMessage(context.getString(R.string.account_other_offers_locked_msg))
-                                    } else if (!isTimeOfferActive) {
-                                        vaultManager.activateOffer("PLAN_1_YEAR")
-                                        refreshAccountSubState()
-                                        onShowMessage(context.getString(R.string.account_plan_1y_activated))
-                                    } else {
-                                        onShowMessage(context.getString(R.string.account_plan_1y_active_msg, remainingFormatted))
-                                    }
-                                }
-                            )
-
-                            // Special Offer: Multi-Device (THE EXCEPTION: ALWAYS AVAILABLE)
-                            ProfilePlanOptionCard(
-                                title = stringResource(R.string.account_plan_multi_title),
-                                price = "$24.99",
-                                duration = stringResource(R.string.account_plan_multi_desc),
-                                trialNote = stringResource(R.string.account_plan_multi_note),
-                                savingsBadge = stringResource(R.string.account_plan_multi_badge),
-                                isSelected = currentSelectedPlan == "PLAN_MULTI_DEVICE",
-                                isCurrentActive = false,
-                                isLocked = false,
-                                lockNotice = null,
-                                onClick = {
-                                    currentSelectedPlan = "PLAN_MULTI_DEVICE"
-                                    vaultManager.addDeviceSlot()
-                                    refreshAccountSubState()
-                                    onShowMessage(context.getString(R.string.account_plan_multi_msg, vaultManager.getDeviceSlotCount()))
-                                }
-                            )
+                            PremiumSituationRow("6 VIP Tools", "Tasks, Hidden Items, Files Converter, Remote Share, Block Note, Scan & Convert", isPremiumActive)
+                            PremiumSituationRow("Background Video", "Continue playing video in background / screen-off", isPremiumActive)
+                            PremiumSituationRow("Extended Playlists", "Unlimited music playlists (Free max ${VipConstants.FREE_MAX_MUSIC_PLAYLISTS})", isPremiumActive)
+                            PremiumSituationRow("Google Drive Accounts", "Up to ${VipConstants.VIP_MAX_GOOGLE_DRIVE_ACCOUNTS} active accounts (Free max ${VipConstants.FREE_MAX_GOOGLE_DRIVE_ACCOUNTS})", isPremiumActive)
+                            PremiumSituationRow("Exclusive Shortcuts & Widgets", "Android 13+ VIP shortcuts & interactive widgets", isPremiumActive)
                         }
 
-                        // Premium Situations & Unlocked Capabilities
-                        Text(stringResource(R.string.account_active_premium_features), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            PremiumSituationRow(stringResource(R.string.account_feat_scan), stringResource(R.string.account_feat_scan_desc), isPremiumActive)
-                            PremiumSituationRow(stringResource(R.string.account_feat_vault), stringResource(R.string.account_feat_vault_desc), isPremiumActive)
-                            PremiumSituationRow(stringResource(R.string.account_feat_remote), stringResource(R.string.account_feat_remote_desc), isPremiumActive)
-                            PremiumSituationRow(stringResource(R.string.account_feat_studio), stringResource(R.string.account_feat_studio_desc), isPremiumActive)
-                            PremiumSituationRow(stringResource(R.string.account_feat_blocknote), stringResource(R.string.account_feat_blocknote_desc), isPremiumActive)
+                        if (vipSnapshot.paymentHistory.isNotEmpty()) {
+                            VipPaymentHistoryCard(records = vipSnapshot.paymentHistory)
                         }
 
                         Button(
                             onClick = onOpenPremium,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = primaryColor),
-                            contentPadding = PaddingValues(vertical = 10.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("account_open_vip_page_button"),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = VipGold,
+                                contentColor = Color(0xFF0A1428)
+                            )
                         ) {
-                            Icon(Icons.Default.Diamond, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_crown),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.account_open_pro_page), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = when {
+                                    isPremiumActive -> "Renew or Manage VIP Membership"
+                                    isExpired -> "Renew VIP Membership"
+                                    else -> "Become a VIP Member"
+                                },
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Black
+                            )
                         }
                     }
                 }
@@ -763,12 +640,12 @@ fun AccountProfilePage(
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isDark) Color(0xFF0F1E36).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.95f)
+                        containerColor = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenSurface.copy(alpha = 0.94f) else if (isDark) Color(0xFF0F1E36).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.95f)
                     ),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0), RoundedCornerShape(16.dp))
+                        .border(1.dp, if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0), RoundedCornerShape(16.dp))
                 ) {
                     Column(
                         modifier = Modifier
@@ -888,12 +765,12 @@ fun AccountProfilePage(
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isDark) Color(0xFF0F1E36).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.95f)
+                        containerColor = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenSurface.copy(alpha = 0.94f) else if (isDark) Color(0xFF0F1E36).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.95f)
                     ),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0), RoundedCornerShape(16.dp))
+                        .border(1.dp, if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0), RoundedCornerShape(16.dp))
                 ) {
                     Column(
                         modifier = Modifier
@@ -920,41 +797,6 @@ fun AccountProfilePage(
                                 },
                                 colors = SwitchDefaults.colors(checkedThumbColor = primaryColor, checkedTrackColor = primaryColor.copy(alpha = 0.4f))
                             )
-                        }
-
-                        // Multi-device Offer & device slots ($24.99 per device)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFF8B5CF6).copy(alpha = 0.08f))
-                                .border(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.25f), RoundedCornerShape(10.dp))
-                                .padding(10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(stringResource(R.string.account_multi_device_license), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8B5CF6))
-                                Text(
-                                    stringResource(R.string.account_multi_device_slots, activeDeviceSlots),
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Button(
-                                onClick = {
-                                    vaultManager.addDeviceSlot()
-                                    activeDeviceSlots = vaultManager.getDeviceSlotCount()
-                                    onShowMessage(context.getString(R.string.account_added_device_slot_msg, activeDeviceSlots))
-                                },
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6)),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(12.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(stringResource(R.string.account_add_price_btn), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            }
                         }
 
                         // Current Physical Device (Real Hardware Metadata)

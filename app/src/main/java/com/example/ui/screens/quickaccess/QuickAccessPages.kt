@@ -184,7 +184,7 @@ fun QuickAccessVideosPage(
     onBack: () -> Unit,
     onOpenFile: (FileItem) -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val context = LocalContext.current
     val mediaEngine = remember { MediaProcessingEngine() }
 
@@ -536,7 +536,7 @@ fun QuickAccessDocumentsPage(
     onOpenFile: (FileItem) -> Unit,
     onBack: () -> Unit
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val context = LocalContext.current
     val pdfEngine = remember(context) { PdfProcessingEngine(context) }
@@ -852,7 +852,7 @@ fun QuickAccessMusicPage(
     onBack: () -> Unit,
     onOpenFile: (FileItem) -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val context = LocalContext.current
     val mediaEngine = remember { MediaProcessingEngine() }
 
@@ -1208,7 +1208,7 @@ fun QuickAccessCloudStoragePage(
     localFilesToUpload: List<FileItem>,
     onBack: () -> Unit
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     var showAddDialog by remember { mutableStateOf(false) }

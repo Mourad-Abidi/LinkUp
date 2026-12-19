@@ -34,3 +34,35 @@ val DarkError = Color(0xFFFF6378)
 val DarkPremiumAccent = Color(0xFF8B65FF)
 val DarkGlowCyan = Color(0x3316D9FF)
 val DarkGlowBlue = Color(0x3300A8FF)
+
+// Golden VIP Identity Tokens
+val VipGold = Color(0xFFF59E0B)
+val VipGoldLight = Color(0xFFFBBF24)
+val VipGoldDark = Color(0xFFD97706)
+val VipGoldBright = Color(0xFFFDE68A)
+val VipGoldSoftBg = Color(0x26F59E0B)
+val VipGoldBorder = Color(0x66FBBF24)
+val VipDarkCardSurface = Color(0xFF0B1A33)
+val VipDarkElevatedSurface = Color(0xFF102447)
+
+// Luxury Golden VIP Theme Tokens (Deep Black + Charcoal + Metallic & Champagne Gold)
+val GoldenPrimaryBackground = Color(0xFF070709)
+val GoldenSecondaryBackground = Color(0xFF111014)
+val GoldenSurface = Color(0xFF161519)
+val GoldenElevatedSurface = Color(0xFF1F1D22)
+val GoldenPrimary = Color(0xFFD4AF37)
+val GoldenMetallicLight = Color(0xFFF3D578)
+val GoldenChampagne = Color(0xFFE6C87A)
+val GoldenBurnished = Color(0xFF9F7A1A)
+val GoldenText = Color(0xFFFAF6EB)
+val GoldenSoftText = Color(0xFFE7D39F)
+val GoldenDivider = Color(0x47D4AF37)
+val GoldenBorderStrong = Color(0x99E6C87A)
+val GoldenGlow = Color(0x33D4AF37)
+val GoldenOnPrimary = Color(0xFF141108)
+val GoldenGradientColors = listOf(
+    GoldenBurnished,
+    GoldenPrimary,
+    GoldenMetallicLight,
+    GoldenChampagne
+)

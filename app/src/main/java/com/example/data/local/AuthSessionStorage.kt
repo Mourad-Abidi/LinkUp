@@ -51,6 +51,7 @@ class AuthSessionStorage(context: Context) {
             .putString(KEY_SESSION_IV, encrypted.ivBase64)
             .putBoolean(KEY_GUEST_MODE, false)
             .commit()
+        VaultManager.bumpEntitlementVersion()
     }
 
     @Synchronized
@@ -99,12 +100,14 @@ class AuthSessionStorage(context: Context) {
             .remove(KEY_SESSION_IV)
             .remove(KEY_GUEST_MODE)
             .commit()
+        VaultManager.bumpEntitlementVersion()
     }
 
     fun isGuestMode(): Boolean = prefs.getBoolean(KEY_GUEST_MODE, false)
 
     fun setGuestMode(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_GUEST_MODE, enabled).commit()
+        VaultManager.bumpEntitlementVersion()
     }
 
     fun isIntroCompleted(): Boolean = prefs.getBoolean(KEY_INTRO_COMPLETED, false)
@@ -117,7 +120,7 @@ class AuthSessionStorage(context: Context) {
         internal const val PREFS_NAME = "linkup_secure_auth_session"
         internal const val KEY_SESSION_CIPHER = "auth_session_cipher_v1"
         internal const val KEY_SESSION_IV = "auth_session_iv_v1"
-        private const val KEY_GUEST_MODE = "auth_guest_mode_v1"
+        internal const val KEY_GUEST_MODE = "auth_guest_mode_v1"
         private const val KEY_INTRO_COMPLETED = "linkup_intro_completed_flag"
     }
 }

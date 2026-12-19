@@ -140,7 +140,7 @@ fun PdfReaderPage(
     var extractedPageText by remember { mutableStateOf("") }
     var pdfInfo by remember { mutableStateOf<PdfDocumentInfo?>(null) }
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     LaunchedEffect(currentPdf) {
@@ -423,7 +423,7 @@ fun PdfToolsPage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val realPdfs = remember(allPdfs) {
@@ -658,7 +658,7 @@ fun ZipCompressPage(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(
@@ -805,7 +805,7 @@ fun ZipExtractPage(
     var outputDir by remember { mutableStateOf<File?>(null) }
 
     val scope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     LaunchedEffect(selectedArchive) {
@@ -963,7 +963,7 @@ fun FileConverterPage(
     var outputFile by remember { mutableStateOf<File?>(null) }
 
     val scope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(
@@ -1108,7 +1108,7 @@ fun ImageEditorPage(
     var pendingExistingSize by remember { mutableStateOf(-1L) }
 
     val scope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     fun runSaveImage(img: FileItem, cfg: ImageProcessConfig, outBase: String, policy: FileConflictAction) {
@@ -1370,7 +1370,7 @@ fun TextEditorPage(
     var pendingConflictFile by remember { mutableStateOf<File?>(null) }
 
     val scope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     fun runSave(action: FileConflictAction) {

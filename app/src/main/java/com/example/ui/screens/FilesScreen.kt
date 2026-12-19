@@ -190,7 +190,7 @@ fun FilesScreen(
     onClearHighlightedFile: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val visualPrefs = LocalAppPreferences.current
     val perfProfile = LocalDevicePerformanceProfile.current
     val primaryAccent = visualPrefs.accentColor

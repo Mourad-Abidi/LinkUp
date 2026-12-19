@@ -75,7 +75,7 @@ fun ShareHomeScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val recentTransfers by shareManager.recentTransfers.collectAsState(initial = emptyList())
@@ -106,7 +106,7 @@ fun ShareHomeScreen(
                     .fillMaxWidth()
                     .border(
                         1.dp,
-                        if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0),
+                        if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0),
                         RoundedCornerShape(16.dp)
                     )
             ) {
@@ -265,7 +265,7 @@ fun ShareHomeScreen(
                     .fillMaxWidth()
                     .border(
                         1.dp,
-                        if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.35f) else Color(0xFFE2E8F0),
+                        if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.35f) else Color(0xFFE2E8F0),
                         RoundedCornerShape(12.dp)
                     )
             ) {
@@ -427,7 +427,7 @@ private fun HeroShareCard(
             )
             .border(
                 1.dp,
-                if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0),
+                if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0),
                 RoundedCornerShape(18.dp)
             )
             .testTag(testTag)
@@ -489,7 +489,7 @@ fun TransferHistoryItemRow(
             .clickable(onClick = onClick)
             .border(
                 1.dp,
-                if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.3f) else Color(0xFFE2E8F0),
+                if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.3f) else Color(0xFFE2E8F0),
                 RoundedCornerShape(12.dp)
             )
     ) {

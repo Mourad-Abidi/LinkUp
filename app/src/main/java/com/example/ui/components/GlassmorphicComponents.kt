@@ -48,29 +48,39 @@ fun GlassmorphicLabel(
     trailingBadge: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val prefs = com.example.util.LocalAppPreferences.current
-    val resolvedAccent = if (accentColor == Color(0xFF087CF0)) prefs.accentColor else accentColor
+    val isGolden = prefs.isGoldenTheme
+    val resolvedAccent = if (isGolden && accentColor == Color(0xFF087CF0)) com.example.ui.theme.GoldenPrimary
+        else if (accentColor == Color(0xFF087CF0)) prefs.accentColor else accentColor
     val lightFillAlpha = if (prefs.frostedGlassEnabled) 0.30f else 0.92f
     val darkFillAlpha = if (prefs.frostedGlassEnabled) 0.65f else 0.96f
 
-    // In Light mode: 70% transparent glassmorphism when enabled, crisp solid card otherwise
-    val backgroundColor = if (isDark) {
-        if (isSelected) resolvedAccent.copy(alpha = 0.30f) else Color(0xFF0E2A4C).copy(alpha = darkFillAlpha)
-    } else {
-        if (isSelected) resolvedAccent.copy(alpha = 0.20f) else Color(0xFFFFFFFF).copy(alpha = lightFillAlpha)
+    val backgroundColor = when {
+        isGolden && isSelected -> resolvedAccent.copy(alpha = 0.24f)
+        isGolden -> com.example.ui.theme.GoldenElevatedSurface.copy(alpha = if (prefs.frostedGlassEnabled) 0.86f else 0.97f)
+        isDark && isSelected -> resolvedAccent.copy(alpha = 0.30f)
+        isDark -> Color(0xFF0E2A4C).copy(alpha = darkFillAlpha)
+        isSelected -> resolvedAccent.copy(alpha = 0.20f)
+        else -> Color(0xFFFFFFFF).copy(alpha = lightFillAlpha)
     }
 
-    val borderColor = if (isDark) {
-        if (isSelected) resolvedAccent else Color(0xFF1E3A8A).copy(alpha = 0.5f)
-    } else {
-        if (isSelected) resolvedAccent.copy(alpha = 0.70f) else Color(0xFFFFFFFF).copy(alpha = 0.85f)
+    val borderColor = when {
+        isGolden && isSelected -> com.example.ui.theme.GoldenMetallicLight
+        isGolden -> com.example.ui.theme.GoldenDivider
+        isDark && isSelected -> resolvedAccent
+        isDark -> Color(0xFF1E3A8A).copy(alpha = 0.5f)
+        isSelected -> resolvedAccent.copy(alpha = 0.70f)
+        else -> Color(0xFFFFFFFF).copy(alpha = 0.85f)
     }
 
-    val textColor = if (isDark) {
-        if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
-    } else {
-        if (isSelected) resolvedAccent else LightPrimaryText
+    val textColor = when {
+        isGolden && isSelected -> com.example.ui.theme.GoldenMetallicLight
+        isGolden -> com.example.ui.theme.GoldenText
+        isDark && isSelected -> Color.White
+        isDark -> MaterialTheme.colorScheme.onSurface
+        isSelected -> resolvedAccent
+        else -> LightPrimaryText
     }
 
     Box(
@@ -111,7 +121,7 @@ fun GlassmorphicBadge(
     text: String,
     modifier: Modifier = Modifier,
     badgeColor: Color = Color(0xFF087CF0),
-    isDark: Boolean = MaterialTheme.colorScheme.background == DarkPrimaryBackground,
+    isDark: Boolean = com.example.ui.theme.LocalIsDarkTheme.current,
     fontSize: TextUnit = 10.sp
 ) {
     val prefs = com.example.util.LocalAppPreferences.current
@@ -156,19 +166,24 @@ fun Modifier.glassmorphicSurface(
     shape: Shape = RoundedCornerShape(12.dp),
     isSelected: Boolean = false,
     accentColor: Color = Color(0xFF087CF0),
-    frostedEnabled: Boolean = true
+    frostedEnabled: Boolean = true,
+    isGolden: Boolean = false
 ): Modifier {
-    val bg = if (isDark) {
-        if (isSelected) accentColor.copy(alpha = 0.25f)
-        else Color(0xFF0E2A4C).copy(alpha = if (frostedEnabled) 0.65f else 0.95f)
-    } else {
-        if (isSelected) accentColor.copy(alpha = 0.20f)
-        else Color(0xFFFFFFFF).copy(alpha = if (frostedEnabled) 0.30f else 0.92f)
+    val bg = when {
+        isGolden && isSelected -> com.example.ui.theme.GoldenPrimary.copy(alpha = 0.20f)
+        isGolden -> com.example.ui.theme.GoldenSurface.copy(alpha = if (frostedEnabled) 0.88f else 0.97f)
+        isDark && isSelected -> accentColor.copy(alpha = 0.25f)
+        isDark -> Color(0xFF0E2A4C).copy(alpha = if (frostedEnabled) 0.65f else 0.95f)
+        isSelected -> accentColor.copy(alpha = 0.20f)
+        else -> Color(0xFFFFFFFF).copy(alpha = if (frostedEnabled) 0.30f else 0.92f)
     }
-    val border = if (isDark) {
-        if (isSelected) accentColor else Color(0xFF1E3A8A).copy(alpha = 0.5f)
-    } else {
-        if (isSelected) accentColor.copy(alpha = 0.70f) else Color(0xFFFFFFFF).copy(alpha = 0.85f)
+    val border = when {
+        isGolden && isSelected -> com.example.ui.theme.GoldenMetallicLight
+        isGolden -> com.example.ui.theme.GoldenDivider
+        isDark && isSelected -> accentColor
+        isDark -> Color(0xFF1E3A8A).copy(alpha = 0.5f)
+        isSelected -> accentColor.copy(alpha = 0.70f)
+        else -> Color(0xFFFFFFFF).copy(alpha = 0.85f)
     }
     return this
         .clip(shape)

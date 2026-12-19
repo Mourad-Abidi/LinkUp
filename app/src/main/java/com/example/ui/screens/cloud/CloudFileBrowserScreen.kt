@@ -251,7 +251,7 @@ fun CloudBrowserBody(
     externalTypeFilter: UnifiedSearchTypeFilter = UnifiedSearchTypeFilter.ALL,
     onClearExternalSearch: () -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val accentColor = LocalAppPreferences.current.accentColor
     val brandColor = Color(account.provider.brandColorHex)
 
@@ -806,7 +806,7 @@ private fun CloudFileItemRow(
             .fillMaxWidth()
             .border(
                 width = 0.5.dp,
-                color = if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.4f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                color = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.4f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
                 shape = RoundedCornerShape(14.dp)
             )
             .clickable(onClick = onClick)
