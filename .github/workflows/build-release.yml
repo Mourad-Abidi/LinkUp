@@ -36,6 +36,7 @@ jobs:
             echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > my-upload-key.jks
           else
             echo "Generating default keystore for release build..."
+            rm -f my-upload-key.jks
             keytool -genkey -v -keystore my-upload-key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload -storepass android -keypass android -dname "CN=Android, OU=Android, O=Android, L=Mountain View, ST=California, C=US"
           fi
 
