@@ -2,7 +2,7 @@ name: Build and Publish Release APK
 
 on:
   push:
-    branches: [ "main", "master", "build" ]
+    branches: [ "**" ]
   workflow_dispatch:
 
 jobs:
