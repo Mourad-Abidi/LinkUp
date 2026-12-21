@@ -241,7 +241,7 @@ class UnifiedShareAndRemoteTest {
             onError = {}
         )
 
-        waitUntil { createdAccessCode != null && engine.remoteState.value == TransferState.COMPLETED }
+        waitUntil { createdAccessCode != null && engine.transferState.value == TransferState.COMPLETED }
         val code = createdAccessCode!!
         val invId = createdInvitationId!!
 
