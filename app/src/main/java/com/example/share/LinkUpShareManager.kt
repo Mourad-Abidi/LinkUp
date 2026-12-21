@@ -34,6 +34,7 @@ import com.example.share.model.TransferState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -57,7 +58,8 @@ enum class ShareScreenDestination {
 
 class LinkUpShareManager(val context: Context) {
 
-    private val managerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val supervisorJob = SupervisorJob()
+    private val managerScope = CoroutineScope(supervisorJob + Dispatchers.Main)
     private val database = AppDatabase.getDatabase(context)
     val historyRepository = TransferHistoryRepository(database.transferRecordDao())
     private val notificationRepository = NotificationRepository.getInstance(context)
@@ -514,5 +516,10 @@ class LinkUpShareManager(val context: Context) {
             nearbyEngine.stopAdvertising()
             nearbyEngine.networkController.stopNetworkMonitoring()
         }
+    }
+
+    fun dispose() {
+        cleanup()
+        supervisorJob.cancel()
     }
 }

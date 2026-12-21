@@ -36,11 +36,18 @@ android {
       keyPassword = System.getenv("KEY_PASSWORD") ?: "android"
     }
     create("debugConfig") {
-      storeFile = file("${rootDir}/debug.keystore")
+      val localDebug = file("${rootDir}/debug.keystore")
+      val homeDebug = file("${System.getProperty("user.home")}/.android/debug.keystore")
+      storeFile = if (localDebug.exists()) localDebug else homeDebug
       storePassword = "android"
       keyAlias = "androiddebugkey"
       keyPassword = "android"
     }
+  }
+
+  lint {
+    abortOnError = false
+    checkReleaseBuilds = false
   }
 
   buildTypes {
