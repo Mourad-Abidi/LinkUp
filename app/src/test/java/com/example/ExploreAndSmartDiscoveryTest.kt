@@ -232,15 +232,11 @@ class ExploreAndSmartDiscoveryTest {
             externalOthers
         )
         val connected = cloudInsights.filter { it.isConnected }
-        assertEquals(3, connected.size)
+        assertEquals(1, connected.size)
         val driveSummary = connected.first { it.id == "drive_1" }
         assertTrue(driveSummary.hasQuotaMetadata)
         assertEquals(10L * gb, driveSummary.availableBytes)
-        val dropboxSummary = connected.first { it.id == "dropbox_1" }
-        assertFalse(dropboxSummary.hasQuotaMetadata)
-        assertEquals(0L, dropboxSummary.totalQuotaBytes)
-        val oneDriveSummary = connected.first { it.id == "onedrive_1" }
-        assertEquals(60L * gb, oneDriveSummary.availableBytes)
+        assertTrue(cloudInsights.none { it.id == "dropbox_1" || it.id == "onedrive_1" })
     }
 
     // =========================================================================
@@ -347,13 +343,13 @@ class ExploreAndSmartDiscoveryTest {
                     lastSyncLabel = "Now"
                 ),
                 com.example.data.model.CloudStorageInsight(
-                    id = "db1",
-                    provider = com.example.data.model.CloudInsightProvider.DROPBOX,
-                    accountName = "Dropbox Sync",
-                    accountEmail = "user@dropbox.com",
-                    totalQuotaBytes = 2L * gb,
-                    usedBytes = 1L * gb,
-                    availableBytes = 1L * gb,
+                    id = "gd2",
+                    provider = com.example.data.model.CloudInsightProvider.GOOGLE_DRIVE,
+                    accountName = "Work Drive",
+                    accountEmail = "work@gmail.com",
+                    totalQuotaBytes = 15L * gb,
+                    usedBytes = 3L * gb,
+                    availableBytes = 12L * gb,
                     hasQuotaMetadata = true,
                     isConnected = true,
                     statusLabel = "Connected",
@@ -416,7 +412,7 @@ class ExploreAndSmartDiscoveryTest {
         composeRule.onNodeWithTag("explore_storage_sdcard_section").assertIsDisplayed()
         composeRule.onNodeWithTag("explore_storage_cloud_section").assertIsDisplayed()
         composeRule.onNodeWithText("Google Drive • Main Drive", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("Dropbox • Dropbox Sync", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Google Drive • Work Drive", substring = true).assertIsDisplayed()
 
         composeRule.onNodeWithTag("explore_screen").performScrollToNode(hasTestTag("explore_smart_discovery_card"))
         composeRule.waitForIdle()

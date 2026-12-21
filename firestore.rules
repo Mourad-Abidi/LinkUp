@@ -1,0 +1,170 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // 3. Entity Validation Helpers
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 &&
+             data.displayName.size() <= 80 &&
+             data.email is string &&
+             data.email.size() >= 3 &&
+             data.email.size() <= 254 &&
+             data.accountNumber is int &&
+             data.accountNumber >= 0 &&
+             data.accountNumber <= 999999999 &&
+             data.storageUsedBytes is int &&
+             data.storageUsedBytes >= 0 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidCloudNote(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 120 &&
+             data.content is string &&
+             data.content.size() <= 4000 &&
+             data.category in ['note', 'bookmark', 'backup'] &&
+             data.pinned is bool &&
+             (!('tag' in data) || (data.tag is string && data.tag.size() >= 1 && data.tag.size() <= 40)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    // 4. Collection Rules: Owner-only User Profiles (PII isolated to owner)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId',
+                         'displayName',
+                         'email',
+                         'accountNumber',
+                         'storageUsedBytes',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId',
+                         'displayName',
+                         'email',
+                         'accountNumber',
+                         'storageUsedBytes',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action: Sync or update profile metadata
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName',
+                           'email',
+                           'accountNumber',
+                           'storageUsedBytes',
+                           'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 5. Subcollection Rules: Owner-scoped Cloud Notes
+      match /cloud_notes/{noteId} {
+        allow get: if isOwner(userId) && isValidId(noteId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(noteId) &&
+                         incoming().keys().hasAll([
+                           'userId',
+                           'title',
+                           'content',
+                           'category',
+                           'pinned',
+                           'createdAt',
+                           'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId',
+                           'title',
+                           'content',
+                           'category',
+                           'pinned',
+                           'tag',
+                           'createdAt',
+                           'updatedAt'
+                         ]) &&
+                         isValidCloudNote(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(noteId) &&
+                         isValidCloudNote(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action: Toggle pin state
+                           incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAt']) ||
+                           // Action: Edit note details
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title',
+                             'content',
+                             'category',
+                             'pinned',
+                             'tag',
+                             'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(noteId);
+      }
+    }
+
+    // 6. Collection Rules: Public Read-Only Active Advertisements (managed server-side)
+    match /advertisements/{adId} {
+      allow get: if isValidId(adId) && existing().active == true;
+      allow list: if existing().active == true;
+      allow create, update, delete: if false;
+    }
+  }
+}

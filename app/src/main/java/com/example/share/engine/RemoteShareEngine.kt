@@ -95,7 +95,7 @@ class RemoteShareEngine(
         onError: (String) -> Unit
     ) {
         if (!_isUserPremium.value) {
-            onError("Remote Sharing requires LinkUp Pro access.")
+            onError("Remote Share requires VIP Membership.")
             return
         }
 

@@ -88,7 +88,7 @@ class TasksWidgetRedesignTest {
         Shadows.shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         AuthManager.seedAuthenticatedSessionForTesting(context)
         vaultManager = VaultManager(context)
-        vaultManager.resetDefaultSevenDayTrial()
+        vaultManager.activateOffer("vip_monthly")
         TasksWidgetPrefs.setGlobalConfig(
             context = context,
             taskCount = TasksWidgetPrefs.DEFAULT_TASK_COUNT,
@@ -106,7 +106,7 @@ class TasksWidgetRedesignTest {
         runBlocking {
             repository.getAllTasksSync().forEach { repository.deleteTask(it.id) }
         }
-        vaultManager.resetDefaultSevenDayTrial()
+        vaultManager.activateOffer("vip_monthly")
         TasksWidgetPrefs.setGlobalConfig(
             context = context,
             taskCount = TasksWidgetPrefs.DEFAULT_TASK_COUNT,
@@ -548,7 +548,7 @@ class TasksWidgetRedesignTest {
         }
 
         // 2. Renew subscription -> access immediately restores & saved tasks stay intact
-        vaultManager.activateOffer("PLAN_3_MONTHS")
+        vaultManager.activateOffer("vip_6_months")
 
         composeRule.waitUntil(5_000L) {
             composeRule.onAllNodesWithTag("explore_tasks_locked_banner").fetchSemanticsNodes().isEmpty()

@@ -110,7 +110,7 @@ fun ApplicationsManagerScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val accentColor = LocalAppPreferences.current.accentColor
 
     var selectedFilter by rememberSaveable { mutableStateOf(InstalledAppFilter.ALL) }
@@ -227,7 +227,7 @@ fun ApplicationsManagerScreen(
                             .border(
                                 width = 1.dp,
                                 color = if (isSelected) accentColor
-                                else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.55f)
+                                else if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.55f)
                                 else Color(0xFFE2E8F0),
                                 shape = RoundedCornerShape(20.dp)
                             )
@@ -284,12 +284,12 @@ fun ApplicationsManagerScreen(
                 Box {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isDark) Color(0xFF0F1E36).copy(alpha = 0.9f) else Color.White.copy(alpha = 0.85f),
+                        color = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenSurface else if (isDark) Color(0xFF0F1E36).copy(alpha = 0.9f) else Color.White.copy(alpha = 0.85f),
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .border(
                                 1.dp,
-                                if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.55f) else Color(0xFFE2E8F0),
+                                if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.55f) else Color(0xFFE2E8F0),
                                 RoundedCornerShape(10.dp)
                             )
                             .clickable { showSortMenu = true }
@@ -373,7 +373,7 @@ fun ApplicationsManagerScreen(
                         Card(
                             shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = if (isDark) Color(0xFF0F1E36).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.88f)
+                                containerColor = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenSurface else if (isDark) Color(0xFF0F1E36).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.88f)
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -470,13 +470,13 @@ private fun InstalledAppListRow(
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDark) Color(0xFF0F1E36).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.90f)
+            containerColor = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenSurface else if (isDark) Color(0xFF0F1E36).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.90f)
         ),
         modifier = Modifier
             .fillMaxWidth()
             .border(
                 1.dp,
-                if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.45f) else Color(0xFFE2E8F0),
+                if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.45f) else Color(0xFFE2E8F0),
                 RoundedCornerShape(16.dp)
             )
             .clickable(onClick = onClick)
@@ -562,7 +562,7 @@ fun InstalledAppDetailsScreen(
 ) {
     val context = LocalContext.current
     val prefs = LocalAppPreferences.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val accentColor = prefs.accentColor
 
     var permissions by remember(app.packageName) { mutableStateOf<List<InstalledAppPermissionInfo>?>(null) }
@@ -637,13 +637,13 @@ fun InstalledAppDetailsScreen(
                 Card(
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isDark) Color(0xFF0F1E36).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.92f)
+                        containerColor = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenSurface else if (isDark) Color(0xFF0F1E36).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.92f)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .border(
                             1.dp,
-                            if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.55f) else Color(0xFFE2E8F0),
+                            if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.55f) else Color(0xFFE2E8F0),
                             RoundedCornerShape(18.dp)
                         )
                 ) {
@@ -707,13 +707,13 @@ fun InstalledAppDetailsScreen(
                 Card(
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isDark) Color(0xFF0F1E36).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.90f)
+                        containerColor = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenSurface else if (isDark) Color(0xFF0F1E36).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.90f)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .border(
                             1.dp,
-                            if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.45f) else Color(0xFFE2E8F0),
+                            if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.45f) else Color(0xFFE2E8F0),
                             RoundedCornerShape(18.dp)
                         )
                 ) {
@@ -823,13 +823,13 @@ fun InstalledAppDetailsScreen(
                 Card(
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isDark) Color(0xFF0F1E36).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.90f)
+                        containerColor = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenSurface else if (isDark) Color(0xFF0F1E36).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.90f)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .border(
                             1.dp,
-                            if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.45f) else Color(0xFFE2E8F0),
+                            if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.45f) else Color(0xFFE2E8F0),
                             RoundedCornerShape(18.dp)
                         )
                 ) {
@@ -890,13 +890,13 @@ fun InstalledAppDetailsScreen(
                 Card(
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isDark) Color(0xFF0F1E36).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.90f)
+                        containerColor = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenSurface else if (isDark) Color(0xFF0F1E36).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.90f)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .border(
                             1.dp,
-                            if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.45f) else Color(0xFFE2E8F0),
+                            if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.45f) else Color(0xFFE2E8F0),
                             RoundedCornerShape(18.dp)
                         )
                 ) {

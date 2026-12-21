@@ -103,7 +103,7 @@ fun SmartCleanupProPage(
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val scope = rememberCoroutineScope()
 
@@ -312,7 +312,7 @@ fun ArchiveMasterPage(
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val scope = rememberCoroutineScope()
 
@@ -548,7 +548,7 @@ fun FileComparisonPage(
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val scope = rememberCoroutineScope()
 
@@ -796,7 +796,7 @@ fun FileIntegritySecurityPage(
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val scope = rememberCoroutineScope()
 

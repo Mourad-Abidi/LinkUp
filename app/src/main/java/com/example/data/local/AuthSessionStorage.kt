@@ -13,12 +13,13 @@ data class PersistedAuthSession(
     val accessToken: String,
     val refreshToken: String,
     val expiresAtEpochMs: Long,
-    val refreshExpiresAtEpochMs: Long
+    val refreshExpiresAtEpochMs: Long,
+    val accountNumber: Long = 0L
 )
 
 /**
- * Hardware-backed AES-256-GCM encrypted session storage for LinkUp authentication tokens.
- * Tokens are never persisted in plaintext SharedPreferences.
+ * Hardware-backed AES-256-GCM encrypted session storage for LinkUp authentication tokens
+ * and immutable backend-assigned numerical account IDs.
  */
 class AuthSessionStorage(context: Context) {
 
@@ -33,6 +34,7 @@ class AuthSessionStorage(context: Context) {
     fun saveSession(session: PersistedAuthSession) {
         val payload = JSONObject().apply {
             put("userId", session.userId)
+            put("accountNumber", session.accountNumber)
             put("email", session.email)
             put("fullName", session.fullName)
             put("username", session.username)
@@ -49,6 +51,7 @@ class AuthSessionStorage(context: Context) {
             .putString(KEY_SESSION_IV, encrypted.ivBase64)
             .putBoolean(KEY_GUEST_MODE, false)
             .commit()
+        VaultManager.bumpEntitlementVersion()
     }
 
     @Synchronized
@@ -81,7 +84,8 @@ class AuthSessionStorage(context: Context) {
                 accessToken = accessToken,
                 refreshToken = refreshToken,
                 expiresAtEpochMs = obj.optLong("expiresAtEpochMs", 0L),
-                refreshExpiresAtEpochMs = obj.optLong("refreshExpiresAtEpochMs", 0L)
+                refreshExpiresAtEpochMs = obj.optLong("refreshExpiresAtEpochMs", 0L),
+                accountNumber = obj.optLong("accountNumber", 0L).coerceAtLeast(0L)
             )
         } catch (_: Exception) {
             clearSession()
@@ -96,12 +100,14 @@ class AuthSessionStorage(context: Context) {
             .remove(KEY_SESSION_IV)
             .remove(KEY_GUEST_MODE)
             .commit()
+        VaultManager.bumpEntitlementVersion()
     }
 
     fun isGuestMode(): Boolean = prefs.getBoolean(KEY_GUEST_MODE, false)
 
     fun setGuestMode(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_GUEST_MODE, enabled).commit()
+        VaultManager.bumpEntitlementVersion()
     }
 
     fun isIntroCompleted(): Boolean = prefs.getBoolean(KEY_INTRO_COMPLETED, false)
@@ -114,7 +120,7 @@ class AuthSessionStorage(context: Context) {
         internal const val PREFS_NAME = "linkup_secure_auth_session"
         internal const val KEY_SESSION_CIPHER = "auth_session_cipher_v1"
         internal const val KEY_SESSION_IV = "auth_session_iv_v1"
-        private const val KEY_GUEST_MODE = "auth_guest_mode_v1"
+        internal const val KEY_GUEST_MODE = "auth_guest_mode_v1"
         private const val KEY_INTRO_COMPLETED = "linkup_intro_completed_flag"
     }
 }

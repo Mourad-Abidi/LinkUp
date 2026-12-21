@@ -119,8 +119,16 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     val utilityEngine get() = repository.utilityEngine
     val vaultManager = VaultManager(application)
     val settingsRepository = SettingsRepository(application, vaultManager)
-    val appSettings: StateFlow<AppSettings> = settingsRepository.settingsFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+    val appSettings: StateFlow<AppSettings> = combine(
+        settingsRepository.settingsFlow,
+        VaultManager.entitlementVersion
+    ) { settings, _ ->
+        if (settings.themeMode == AppThemeMode.GOLDEN && !vaultManager.isVipActive()) {
+            settings.copy(themeMode = AppThemeMode.BLACK)
+        } else {
+            settings
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     private val noteDao = database.noteDao()
     val noteRepository = NoteRepository(noteDao)
@@ -463,6 +471,24 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     private val _isStorageAnalyzerOpen = MutableStateFlow(false)
     val isStorageAnalyzerOpen: StateFlow<Boolean> = _isStorageAnalyzerOpen.asStateFlow()
 
+    private val _managedStorageSource = MutableStateFlow(StorageSource.LOCAL)
+    val managedStorageSource: StateFlow<StorageSource> = _managedStorageSource.asStateFlow()
+
+    private val _managedCloudAccountId = MutableStateFlow<String?>(null)
+    val managedCloudAccountId: StateFlow<String?> = _managedCloudAccountId.asStateFlow()
+
+    private val _secondaryRouteStack = MutableStateFlow<List<String>>(emptyList())
+    val secondaryRouteStack: StateFlow<List<String>> = _secondaryRouteStack.asStateFlow()
+
+    private val _activeToolId = MutableStateFlow<String?>(null)
+    val activeToolId: StateFlow<String?> = _activeToolId.asStateFlow()
+
+    private val _settingsSubPage = MutableStateFlow<com.example.ui.screens.settings.SettingsSubPage?>(null)
+    val settingsSubPage: StateFlow<com.example.ui.screens.settings.SettingsSubPage?> = _settingsSubPage.asStateFlow()
+
+    private val _isLauncherShortcutSession = MutableStateFlow(false)
+    val isLauncherShortcutSession: StateFlow<Boolean> = _isLauncherShortcutSession.asStateFlow()
+
     private val _isDuplicateScannerOpen = MutableStateFlow(false)
     val isDuplicateScannerOpen: StateFlow<Boolean> = _isDuplicateScannerOpen.asStateFlow()
 
@@ -590,7 +616,12 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
         viewModelScope.launch {
             settingsRepository.settingsFlow.collect { loaded ->
-                _themeMode.value = loaded.themeMode
+                val effectiveTheme = if (loaded.themeMode == AppThemeMode.GOLDEN && !vaultManager.isVipActive()) {
+                    AppThemeMode.BLACK
+                } else {
+                    loaded.themeMode
+                }
+                _themeMode.value = effectiveTheme
                 _viewMode.value = loaded.viewMode
                 _sortBy.value = loaded.sortBy
                 _sortAscending.value = loaded.sortAscending
@@ -777,10 +808,91 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun selectTab(tabIndex: Int) {
+        resetSearchState()
+        _secondaryRouteStack.value = emptyList()
+        _activeToolId.value = null
+        _isLauncherShortcutSession.value = false
+        _settingsSubPage.value = null
         _selectedTab.value = tabIndex
         if (tabIndex == 0) {
             refreshExploreStorageInsights()
         }
+    }
+
+    fun openSecondaryRoute(
+        routeId: String,
+        replaceRoot: Boolean = false,
+        isLauncherShortcut: Boolean = false
+    ) {
+        if (routeId.isBlank()) return
+        resetSearchState()
+        val nextStack = if (replaceRoot) {
+            listOf(routeId)
+        } else {
+            val current = _secondaryRouteStack.value
+            if (current.lastOrNull() == routeId) {
+                current
+            } else {
+                current.filterNot { it == routeId } + routeId
+            }
+        }
+        _secondaryRouteStack.value = nextStack
+        _activeToolId.value = nextStack.lastOrNull()
+        _isLauncherShortcutSession.value = isLauncherShortcut
+    }
+
+    fun popSecondaryRoute(): Boolean {
+        val current = _secondaryRouteStack.value
+        if (current.isEmpty()) {
+            _activeToolId.value = null
+            _isLauncherShortcutSession.value = false
+            return false
+        }
+        resetSearchState()
+        val popped = current.last()
+        val nextStack = current.dropLast(1)
+        _secondaryRouteStack.value = nextStack
+        _activeToolId.value = nextStack.lastOrNull()
+        if (nextStack.isEmpty()) {
+            _isLauncherShortcutSession.value = false
+        }
+        if (popped == "storage_analyzer" && "storage_analyzer" !in nextStack) {
+            closeStorageAnalyzer()
+        }
+        if ((popped == "documents_reader" || popped == "pdf_reader") &&
+            "documents_reader" !in nextStack && "pdf_reader" !in nextStack
+        ) {
+            closeDocumentReader()
+        }
+        if (popped == "text_editor" && "text_editor" !in nextStack) {
+            closeTextEditor()
+        }
+        return true
+    }
+
+    fun clearSecondaryRoutes() {
+        val current = _secondaryRouteStack.value
+        if (current.isNotEmpty()) {
+            resetSearchState()
+        }
+        if ("storage_analyzer" in current) {
+            closeStorageAnalyzer()
+        }
+        _secondaryRouteStack.value = emptyList()
+        _activeToolId.value = null
+        _isLauncherShortcutSession.value = false
+    }
+
+    fun openSettingsSubPage(subPage: com.example.ui.screens.settings.SettingsSubPage?) {
+        resetSearchState()
+        _settingsSubPage.value = subPage
+    }
+
+    fun navigateToSettingsSubPage(subPage: com.example.ui.screens.settings.SettingsSubPage) {
+        clearSecondaryRoutes()
+        resetSearchState()
+        _selectedTab.value = 4
+        _settingsSubPage.value = subPage
     }
 
     fun refreshExploreStorageInsights() {
@@ -804,7 +916,21 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun enforceGoldenThemeEntitlement() {
+        if (_themeMode.value == AppThemeMode.GOLDEN && !vaultManager.isVipActive()) {
+            _themeMode.value = AppThemeMode.BLACK
+            viewModelScope.launch {
+                settingsRepository.setThemeMode(AppThemeMode.BLACK)
+            }
+            showSnackbar("VIP Membership expired. Returned to default theme.")
+        }
+    }
+
     fun setThemeMode(mode: AppThemeMode) {
+        if (mode == AppThemeMode.GOLDEN && !vaultManager.isVipActive()) {
+            showSnackbar("Golden Theme is exclusive to LinkUp VIP members.")
+            return
+        }
         _themeMode.value = mode
         viewModelScope.launch {
             settingsRepository.setThemeMode(mode)
@@ -812,9 +938,21 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleTheme() {
-        val nextMode = if (_themeMode.value == AppThemeMode.BLACK) AppThemeMode.LIGHT else AppThemeMode.BLACK
+        val nextMode = when (_themeMode.value) {
+            AppThemeMode.LIGHT -> AppThemeMode.BLACK
+            AppThemeMode.BLACK -> AppThemeMode.LIGHT
+            AppThemeMode.GOLDEN -> AppThemeMode.LIGHT
+            AppThemeMode.SYSTEM -> AppThemeMode.LIGHT
+        }
         setThemeMode(nextMode)
-        showSnackbar(if (nextMode == AppThemeMode.BLACK) "Dark theme activated" else "Light theme activated")
+        showSnackbar(
+            when (nextMode) {
+                AppThemeMode.BLACK -> "Dark theme activated"
+                AppThemeMode.LIGHT -> "Light theme activated"
+                AppThemeMode.GOLDEN -> "Golden Theme activated"
+                AppThemeMode.SYSTEM -> "System theme activated"
+            }
+        )
     }
 
     private fun refreshPermissionStatusSync() {
@@ -1918,8 +2056,84 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
         com.example.data.processing.ToolResult.Success(updated, "Moved to ${targetDir.name}", destFile)
     }
 
-    fun openStorageAnalyzer() { _isStorageAnalyzerOpen.value = true }
-    fun closeStorageAnalyzer() { _isStorageAnalyzerOpen.value = false }
+    fun openStorageAnalyzer(
+        source: StorageSource = StorageSource.LOCAL,
+        cloudAccountId: String? = null
+    ) {
+        selectManagedStorage(source, cloudAccountId)
+        _isStorageAnalyzerOpen.value = true
+    }
+
+    fun closeStorageAnalyzer() {
+        _isStorageAnalyzerOpen.value = false
+        _managedStorageSource.value = StorageSource.LOCAL
+        _managedCloudAccountId.value = null
+    }
+
+    fun selectManagedStorage(
+        source: StorageSource,
+        cloudAccountId: String? = null
+    ) {
+        _managedStorageSource.value = source
+        _managedCloudAccountId.value = cloudAccountId
+        if (source == StorageSource.GOOGLE_DRIVE) {
+            val targetAccount = cloudAccounts.value.firstOrNull { acc ->
+                if (!cloudAccountId.isNullOrBlank()) {
+                    acc.id == cloudAccountId
+                } else {
+                    acc.provider == com.example.data.cloud.CloudProvider.GOOGLE_DRIVE &&
+                        (acc.status == com.example.data.cloud.CloudConnectionStatus.CONNECTED ||
+                            acc.status == com.example.data.cloud.CloudConnectionStatus.REFRESHING)
+                }
+            } ?: cloudAccounts.value.firstOrNull {
+                it.provider == com.example.data.cloud.CloudProvider.GOOGLE_DRIVE
+            }
+            if (targetAccount != null) {
+                cloudController.openAccountFolder(targetAccount)
+            }
+        } else {
+            setSource(source)
+        }
+    }
+
+    fun getStorageBreakdownAndStatsFor(
+        source: StorageSource,
+        device: StorageDevice?
+    ): Pair<Map<FileCategory, Long>, StorageDashboardStats> {
+        if (source == StorageSource.LOCAL) {
+            return getCategoryStorageBreakdown() to dashboardStats.value
+        }
+        val mountNorm = device?.mountPath?.takeIf { it.isNotBlank() }?.let {
+            StorageScannerEngine.normalizePathKey(it)
+        }.orEmpty()
+        val matchingItems = indexedFiles.value.filter { item ->
+            val pathNorm = StorageScannerEngine.normalizePathKey(item.path)
+            item.source == source || (mountNorm.isNotBlank() && (pathNorm == mountNorm || pathNorm.startsWith("$mountNorm/")))
+        }
+        val filesOnly = matchingItems.filter { !it.isDirectory }
+        val foldersOnly = matchingItems.filter { it.isDirectory }
+        val categorySizes = HashMap<FileCategory, Long>()
+        val categoryCounts = HashMap<FileCategory, Int>()
+        filesOnly.forEach { file ->
+            categorySizes[file.category] = (categorySizes[file.category] ?: 0L) + file.sizeBytes
+            categoryCounts[file.category] = (categoryCounts[file.category] ?: 0) + 1
+        }
+        val totalBytes = device?.totalBytes ?: 0L
+        val freeBytes = device?.freeBytes ?: 0L
+        val usedBytes = (totalBytes - freeBytes).coerceAtLeast(0L)
+        val stats = StorageDashboardStats(
+            totalBytes = totalBytes,
+            usedBytes = usedBytes,
+            availableBytes = freeBytes,
+            totalFilesCount = filesOnly.size,
+            totalFoldersCount = foldersOnly.size,
+            hiddenItemsCount = matchingItems.count { it.isHidden },
+            totalIndexedBytes = filesOnly.sumOf { it.sizeBytes },
+            categorySizes = categorySizes,
+            categoryCounts = categoryCounts
+        )
+        return categorySizes to stats
+    }
 
     fun openDuplicateScanner() { _isDuplicateScannerOpen.value = true }
     fun closeDuplicateScanner() { _isDuplicateScannerOpen.value = false }
@@ -2924,7 +3138,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
     fun scanHiddenItems(customRoots: List<File>? = null) {
         if (!vaultManager.isPremiumActive()) {
             hiddenRepository.clearScannedHiddenItems()
-            showSnackbar("LinkUp Pro subscription required to scan Hidden Items.")
+            showSnackbar("VIP Membership required to scan Hidden Items.")
             return
         }
         if (customRoots == null && !hasStoragePermission()) {
@@ -2945,7 +3159,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
     fun unhideItem(record: HiddenItemRecord) {
         if (!vaultManager.isPremiumActive()) {
-            showSnackbar("LinkUp Pro subscription required to reveal hidden items.")
+            showSnackbar("VIP Membership required to reveal hidden items.")
             return
         }
         viewModelScope.launch {
@@ -2971,7 +3185,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
     fun renameHiddenItem(record: HiddenItemRecord, newName: String) {
         if (!vaultManager.isPremiumActive()) {
-            showSnackbar("LinkUp Pro subscription required to rename hidden items.")
+            showSnackbar("VIP Membership required to rename hidden items.")
             return
         }
         viewModelScope.launch {
@@ -2990,7 +3204,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
     fun moveHiddenItem(record: HiddenItemRecord, targetFolder: File, keepHidden: Boolean) {
         if (!vaultManager.isPremiumActive()) {
-            showSnackbar("LinkUp Pro subscription required to move hidden items.")
+            showSnackbar("VIP Membership required to move hidden items.")
             return
         }
         viewModelScope.launch {
@@ -3013,7 +3227,7 @@ class LinkUpViewModel(application: Application) : AndroidViewModel(application) 
 
     fun deleteHiddenItemPermanently(record: HiddenItemRecord) {
         if (!vaultManager.isPremiumActive()) {
-            showSnackbar("LinkUp Pro subscription required to delete hidden items.")
+            showSnackbar("VIP Membership required to delete hidden items.")
             return
         }
         viewModelScope.launch {

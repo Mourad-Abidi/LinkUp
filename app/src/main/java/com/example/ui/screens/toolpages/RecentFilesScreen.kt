@@ -92,7 +92,7 @@ fun RecentFilesScreen(
     onClearExternalSearch: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val appPrefs = LocalAppPreferences.current
     val accent = appPrefs.accentColor
     val unifiedShareHandler = LocalUnifiedShareHandler.current
@@ -482,7 +482,7 @@ private fun RecentFileHistoryRow(
         color = if (isDark) Color(0xFF10203A).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.90f),
         border = BorderStroke(
             0.8.dp,
-            if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.45f) else Color(0xFFE2E8F0)
+            if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.45f) else Color(0xFFE2E8F0)
         ),
         modifier = Modifier
             .fillMaxWidth()

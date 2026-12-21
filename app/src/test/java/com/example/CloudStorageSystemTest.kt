@@ -550,6 +550,84 @@ class CloudStorageSystemTest {
     }
 
     @Test
+    fun cloudFileBrowserShowsSixFoldersPerRowWithoutLabels() {
+        var openedFolderId = ""
+        val account = CloudAccount(
+            id = "acc_drive_grid",
+            provider = CloudProvider.GOOGLE_DRIVE,
+            displayName = "Alex Mercer",
+            emailOrUsername = "alex@gmail.com",
+            storageName = "My Drive",
+            status = CloudConnectionStatus.CONNECTED
+        )
+        val folderNames = listOf("Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta")
+        val items = folderNames.mapIndexed { idx, name ->
+            CloudFileItem(
+                id = "cdir_$idx",
+                accountId = account.id,
+                provider = CloudProvider.GOOGLE_DRIVE,
+                name = name,
+                remotePath = "cdir_$idx",
+                parentId = "root",
+                isDirectory = true,
+                sizeBytes = 0L,
+                modifiedTimeMs = 1_700_000_000_000L
+            )
+        }
+
+        composeRule.setContent {
+            LinkUpTheme {
+                CloudFileBrowserScreen(
+                    account = account,
+                    browserState = CloudBrowserUiState(
+                        activeAccountId = account.id,
+                        breadcrumbs = listOf(CloudBreadcrumb("root", "My Drive")),
+                        items = items
+                    ),
+                    activeTransfers = emptyList(),
+                    onNavigateBackFolderOrClose = {},
+                    onNavigateIntoFolder = { openedFolderId = it.id },
+                    onNavigateToBreadcrumb = {},
+                    onRefresh = {},
+                    onReconnectAccount = {},
+                    onOpenFile = {},
+                    onDownloadFile = {},
+                    onShareFile = {},
+                    onUploadSelectedUri = { _, _ -> },
+                    onCreateFolder = {},
+                    onRenameItem = { _, _ -> },
+                    onMoveItem = { _, _ -> },
+                    onCopyItem = { _, _ -> },
+                    onDeleteItem = {},
+                    onListSubfoldersForPicker = { _, _ -> emptyList() },
+                    onCancelTransfer = {},
+                    onDismissTransfer = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // First 6 folders share the same horizontal row, 7th wraps to row 2
+        val firstRowTops = (0 until 6).map { idx ->
+            composeRule.onNodeWithTag("cloud_folder_grid_item_cdir_$idx").fetchSemanticsNode().boundsInRoot.top
+        }
+        val expectedTop = firstRowTops.first()
+        firstRowTops.forEachIndexed { idx, top ->
+            assertEquals("Expected cloud folder cdir_$idx on row 1", expectedTop, top, 2f)
+        }
+        val seventhTop = composeRule.onNodeWithTag("cloud_folder_grid_item_cdir_6").fetchSemanticsNode().boundsInRoot.top
+        assertTrue("Expected 7th cloud folder to wrap to row 2", seventhTop > expectedTop + 10f)
+
+        // No "Folder" label or size label under cloud folders
+        assertTrue(composeRule.onAllNodesWithText("Folder", ignoreCase = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("0 B", substring = true).fetchSemanticsNodes().isEmpty())
+
+        // Tapping opens the folder
+        composeRule.onNodeWithTag("cloud_folder_grid_item_cdir_0").performClick()
+        assertEquals("cdir_0", openedFolderId)
+    }
+
+    @Test
     fun cloudFileBrowserDisplaysOfflineErrorAndRetry() {
         val account = CloudAccount(
             id = "acc_drive",

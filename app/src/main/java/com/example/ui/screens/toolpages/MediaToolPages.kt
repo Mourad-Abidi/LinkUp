@@ -144,7 +144,7 @@ fun VideoPlayerPage(
     var durationMs by remember { mutableLongStateOf(0L) }
     var videoInfo by remember { mutableStateOf<VideoMetadataInfo?>(null) }
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val exoPlayer = remember { ExoPlayer.Builder(context).build() }
@@ -441,7 +441,7 @@ fun MusicPlayerPage(
     var durationMs by remember { mutableLongStateOf(0L) }
     var audioInfo by remember { mutableStateOf<AudioMetadataInfo?>(null) }
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val exoPlayer = remember { ExoPlayer.Builder(context).build() }
 
@@ -726,7 +726,7 @@ fun GalleryPage(
     var imageMeta by remember { mutableStateOf<ImageMetadataInfo?>(null) }
     var rotation by remember { mutableFloatStateOf(0f) }
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     LaunchedEffect(selectedImage) {
@@ -914,7 +914,7 @@ fun VideoLecturePage(
     var exportError by remember { mutableStateOf<String?>(null) }
     var exportedFile by remember { mutableStateOf<File?>(null) }
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val exoPlayer = remember { ExoPlayer.Builder(context).build() }
 

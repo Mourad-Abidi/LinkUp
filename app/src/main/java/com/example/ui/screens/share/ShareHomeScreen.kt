@@ -29,15 +29,23 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QrCode
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,10 +72,16 @@ import com.example.data.local.LinkupStorageManager
 import com.example.data.local.TransferRecordEntity
 import com.example.share.LinkUpShareManager
 import com.example.share.ShareScreenDestination
+import com.example.share.model.ConnectionMethod
+import com.example.share.model.ShareFormatters
 import com.example.share.util.ShareSoundManager
 import com.example.ui.theme.DarkElectricBlue
-import com.example.ui.theme.DarkPrimaryBackground
+import com.example.ui.theme.GoldenPrimary
+import com.example.ui.theme.GoldenChampagne
+import com.example.ui.theme.GoldenDivider
 import com.example.ui.theme.LightPrimaryBlue
+import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalIsGoldenTheme
 
 @Composable
 fun ShareHomeScreen(
@@ -75,17 +90,23 @@ fun ShareHomeScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
-    val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
+    val isDark = LocalIsDarkTheme.current
+    val isGolden = LocalIsGoldenTheme.current
+    val primaryAccent = if (isGolden) GoldenPrimary else if (isDark) DarkElectricBlue else LightPrimaryBlue
+    val cardBorder = if (isGolden) GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0)
 
     val recentTransfers by shareManager.recentTransfers.collectAsState(initial = emptyList())
     val customDeviceName by shareManager.customDeviceName.collectAsState()
     val localIp by shareManager.localIp.collectAsState()
     val isAdvertising by shareManager.nearbyEngine.isAdvertising.collectAsState()
-    val isLocalConnected = remember(localIp) { shareManager.nearbyEngine.isLocalNetworkConnected() }
+    val isWifiEnabled by shareManager.isWifiEnabled.collectAsState()
+    val activeHotspot by shareManager.activeHotspot.collectAsState()
+    val resumable by shareManager.resumableTransfer.collectAsState()
+    val isLocalConnected = remember(localIp, activeHotspot) { shareManager.nearbyEngine.isLocalNetworkConnected() }
     var storageStatus by remember { mutableStateOf(LinkupStorageManager.ensureLinkupStructure(context)) }
 
     LaunchedEffect(Unit) {
+        shareManager.nearbyEngine.networkController.refreshWifiState()
         shareManager.nearbyEngine.getLocalIpAddress()
         storageStatus = LinkupStorageManager.ensureLinkupStructure(context)
     }
@@ -94,94 +115,190 @@ fun ShareHomeScreen(
         modifier = modifier
             .fillMaxSize()
             .testTag("share_home_screen"),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Device Status Banner
+        // 1. Device Status & Wi-Fi Control Banner
         item {
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.7f else 0.85f),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.78f else 0.9f),
                 tonalElevation = 1.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(
-                        1.dp,
-                        if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0),
-                        RoundedCornerShape(16.dp)
-                    )
+                    .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(1f)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (isLocalConnected) Color(0xFF10B981).copy(alpha = 0.15f)
-                                    else Color(0xFFF59E0B).copy(alpha = 0.15f)
-                                ),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(10.dp)
+                                    .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(if (isLocalConnected) Color(0xFF10B981) else Color(0xFFF59E0B))
-                            )
-                        }
-
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = customDeviceName,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (isAdvertising) "• Ready" else if (isLocalConnected) "• Wi-Fi" else "• Offline",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (isLocalConnected) Color(0xFF10B981) else Color(0xFFF59E0B)
+                                    .background(
+                                        if (isLocalConnected || activeHotspot != null) Color(0xFF10B981).copy(alpha = 0.16f)
+                                        else Color(0xFFF59E0B).copy(alpha = 0.16f)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = when {
+                                        activeHotspot != null -> Icons.Default.WifiTethering
+                                        isLocalConnected -> Icons.Default.Wifi
+                                        else -> Icons.Default.WifiOff
+                                    },
+                                    contentDescription = null,
+                                    tint = if (isLocalConnected || activeHotspot != null) Color(0xFF10B981) else Color(0xFFF59E0B),
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = if (isLocalConnected) "Local IP: $localIp" else "Connect both devices to the same Wi-Fi or Hotspot",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = customDeviceName,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = when {
+                                            activeHotspot != null -> "• Hotspot"
+                                            isAdvertising -> "• Ready"
+                                            isLocalConnected -> "• Wi-Fi"
+                                            else -> "• Offline"
+                                        },
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (isLocalConnected || activeHotspot != null) Color(0xFF10B981) else Color(0xFFF59E0B)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = when {
+                                        activeHotspot != null -> "Hotspot: ${activeHotspot!!.ssid}"
+                                        isLocalConnected -> "Encrypted offline LAN • $localIp"
+                                        else -> "Enable Wi-Fi or start a Hotspot (no internet needed)"
+                                    },
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = { shareManager.startNearbyReceiveFlow(ConnectionMethod.QR_CODE) },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("qr_pair_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.QrCode,
+                                contentDescription = "Show Receive QR Code",
+                                tint = primaryAccent
                             )
                         }
                     }
 
-                    IconButton(
-                        onClick = { shareManager.startNearbyReceiveFlow() },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("qr_pair_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.QrCode,
-                            contentDescription = "Show Receive QR Code",
-                            tint = primaryAccent
-                        )
+                    if (!isWifiEnabled && activeHotspot == null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { shareManager.nearbyEngine.networkController.openWifiSystemControl() },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = primaryAccent,
+                                    contentColor = if (isGolden) Color(0xFF111111) else Color.White
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("enable_wifi_btn")
+                            ) {
+                                Icon(Icons.Default.Wifi, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Enable Wi-Fi", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { shareManager.startNearbyReceiveFlow(ConnectionMethod.HOTSPOT) },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("quick_hotspot_btn")
+                            ) {
+                                Icon(Icons.Default.WifiTethering, contentDescription = null, modifier = Modifier.size(16.dp), tint = primaryAccent)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Hotspot", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = primaryAccent)
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // 2. Storage Permission Recovery Banner (shown only if storage access is restricted)
+        // 2. Interrupted Transfer Resume Banner (if checkpoint exists)
+        resumable?.let { cp ->
+            item {
+                val totalSize = cp.fileCheckpoints.values.sumOf { it.declaredSizeBytes }
+                val verifiedSize = cp.fileCheckpoints.values.sumOf { it.bytesVerified }
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = primaryAccent.copy(alpha = 0.14f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, primaryAccent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                        .testTag("resume_transfer_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.Default.Sync, contentDescription = null, tint = primaryAccent, modifier = Modifier.size(22.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Paused transfer ready to resume",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${cp.peerName} • ${ShareFormatters.formatBytes(verifiedSize)} / ${ShareFormatters.formatBytes(totalSize)}",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                shareManager.resumeActiveTransfer()
+                                shareManager.navigateTo(ShareScreenDestination.TRANSFER_PROGRESS)
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = primaryAccent),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Resume", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Storage Permission Recovery Banner (if needed)
         if (storageStatus.needsStoragePermission && storageStatus.permissionMessage != null) {
             item {
                 Surface(
@@ -226,48 +343,122 @@ fun ShareHomeScreen(
             }
         }
 
-        // 3. Primary Two Choices: Send & Receive
+        // 4. Primary Two Choices: SEND & RECEIVE
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 HeroShareCard(
-                    title = "Send",
-                    subtitle = "Choose files to share",
+                    title = "SEND",
+                    subtitle = "Files, apps & folders",
                     icon = Icons.Default.Send,
-                    iconBgColor = Color(0xFF2563EB),
+                    accentBrush = if (isGolden) {
+                        Brush.linearGradient(listOf(GoldenPrimary, GoldenChampagne))
+                    } else {
+                        Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF3B82F6)))
+                    },
+                    iconTint = if (isGolden) Color(0xFF111111) else Color.White,
                     onClick = { shareManager.startNearbySendFlow() },
                     isDark = isDark,
+                    cardBorder = cardBorder,
                     modifier = Modifier.weight(1f),
                     testTag = "action_send_nearby"
                 )
 
                 HeroShareCard(
-                    title = "Receive",
-                    subtitle = "QR code & Wi-Fi",
+                    title = "RECEIVE",
+                    subtitle = "QR code, Wi-Fi & Hotspot",
                     icon = Icons.Default.Download,
-                    iconBgColor = Color(0xFF10B981),
+                    accentBrush = if (isGolden) {
+                        Brush.linearGradient(listOf(Color(0xFF1F2937), Color(0xFF374151)))
+                    } else {
+                        Brush.linearGradient(listOf(Color(0xFF059669), Color(0xFF10B981)))
+                    },
+                    iconTint = if (isGolden) GoldenPrimary else Color.White,
                     onClick = { shareManager.startNearbyReceiveFlow() },
                     isDark = isDark,
+                    cardBorder = cardBorder,
                     modifier = Modifier.weight(1f),
                     testTag = "action_receive_nearby"
                 )
             }
         }
 
-        // 4. Saved Folder Info
+        // 5. Three Connection Methods Section
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Connection Methods",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = Color(0xFF10B981),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "AES-256 Encrypted",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF10B981)
+                        )
+                    }
+                }
+
+                ConnectionMethodCard(
+                    title = "QR Code Connection",
+                    subtitle = "Pair instantly with expiring QR & optional hotspot",
+                    icon = Icons.Default.QrCodeScanner,
+                    accentColor = primaryAccent,
+                    cardBorder = cardBorder,
+                    isDark = isDark,
+                    testTag = "method_qr_code",
+                    onClick = { shareManager.startConnectionMethodFlow(ConnectionMethod.QR_CODE) }
+                )
+
+                ConnectionMethodCard(
+                    title = "Nearby Devices",
+                    subtitle = "Discover phones via Wi-Fi Direct & local beacon",
+                    icon = Icons.Default.Radar,
+                    accentColor = if (isGolden) GoldenChampagne else Color(0xFF8B5CF6),
+                    cardBorder = cardBorder,
+                    isDark = isDark,
+                    testTag = "method_nearby_devices",
+                    onClick = { shareManager.startConnectionMethodFlow(ConnectionMethod.NEARBY_DEVICES) }
+                )
+
+                ConnectionMethodCard(
+                    title = "Same Wi-Fi Network",
+                    subtitle = "High-speed offline transfer over shared Wi-Fi",
+                    icon = Icons.Default.Wifi,
+                    accentColor = Color(0xFF10B981),
+                    cardBorder = cardBorder,
+                    isDark = isDark,
+                    testTag = "method_same_wifi",
+                    onClick = { shareManager.startConnectionMethodFlow(ConnectionMethod.SAME_WIFI) }
+                )
+            }
+        }
+
+        // 6. Saved Folder Info
         item {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.55f else 0.75f),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.55f else 0.78f),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(
-                        1.dp,
-                        if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.35f) else Color(0xFFE2E8F0),
-                        RoundedCornerShape(12.dp)
-                    )
+                    .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
             ) {
                 Row(
                     modifier = Modifier
@@ -279,18 +470,18 @@ fun ShareHomeScreen(
                     Icon(
                         imageVector = Icons.Default.Folder,
                         contentDescription = null,
-                        tint = Color(0xFFF59E0B),
+                        tint = if (isGolden) GoldenPrimary else Color(0xFFF59E0B),
                         modifier = Modifier.size(18.dp)
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Linkup Folder Organization",
+                            text = "Linkup/Received Storage",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Received files are automatically saved to ${storageStatus.displayPath}/Received",
+                            text = "Saved to ${storageStatus.displayPath}/Received • Folders preserved • SHA-256 verified",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 14.sp
@@ -300,7 +491,7 @@ fun ShareHomeScreen(
             }
         }
 
-        // 5. Recent Transfers Header & List
+        // 7. Recent Transfers Header & List
         item {
             Row(
                 modifier = Modifier
@@ -392,13 +583,78 @@ fun ShareHomeScreen(
 }
 
 @Composable
+private fun ConnectionMethodCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accentColor: Color,
+    cardBorder: Color,
+    isDark: Boolean,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.72f else 0.88f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable {
+                ShareSoundManager.playClick()
+                onClick()
+            }
+            .border(1.dp, cardBorder, RoundedCornerShape(14.dp))
+            .testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(accentColor.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = accentColor,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 14.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun HeroShareCard(
     title: String,
     subtitle: String,
     icon: ImageVector,
-    iconBgColor: Color,
+    accentBrush: Brush,
+    iconTint: Color,
     onClick: () -> Unit,
     isDark: Boolean,
+    cardBorder: Color,
     modifier: Modifier = Modifier,
     testTag: String
 ) {
@@ -412,7 +668,7 @@ private fun HeroShareCard(
 
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.80f else 0.90f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.82f else 0.92f),
         tonalElevation = 2.dp,
         modifier = modifier
             .graphicsLayer(scaleX = scale, scaleY = scale)
@@ -425,11 +681,7 @@ private fun HeroShareCard(
                     onClick()
                 }
             )
-            .border(
-                1.dp,
-                if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0),
-                RoundedCornerShape(18.dp)
-            )
+            .border(1.dp, cardBorder, RoundedCornerShape(18.dp))
             .testTag(testTag)
     ) {
         Column(
@@ -440,15 +692,15 @@ private fun HeroShareCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(50.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(iconBgColor),
+                    .background(accentBrush),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
-                    tint = Color.White,
+                    tint = iconTint,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -457,7 +709,7 @@ private fun HeroShareCard(
                 Text(
                     text = title,
                     fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(2.dp))
@@ -478,18 +730,22 @@ fun TransferHistoryItemRow(
     onClick: () -> Unit
 ) {
     val isSend = record.direction == "SEND"
-    val isSuccess = record.state == "COMPLETED"
+    val statusColor = when (record.state) {
+        "COMPLETED" -> Color(0xFF10B981)
+        "PAUSED", "INTERRUPTED", "PARTIALLY_COMPLETED" -> Color(0xFFF59E0B)
+        else -> Color(0xFFEF4444)
+    }
 
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.65f else 0.75f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.65f else 0.78f),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .border(
                 1.dp,
-                if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.3f) else Color(0xFFE2E8F0),
+                if (LocalIsGoldenTheme.current) GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.3f) else Color(0xFFE2E8F0),
                 RoundedCornerShape(12.dp)
             )
     ) {
@@ -539,17 +795,14 @@ fun TransferHistoryItemRow(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .background(
-                        if (isSuccess) Color(0xFF10B981).copy(alpha = 0.15f)
-                        else Color(0xFFEF4444).copy(alpha = 0.15f)
-                    )
+                    .background(statusColor.copy(alpha = 0.15f))
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = record.state,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (isSuccess) Color(0xFF10B981) else Color(0xFFEF4444)
+                    color = statusColor
                 )
             }
         }

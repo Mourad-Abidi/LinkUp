@@ -85,7 +85,7 @@ fun FolderPickerDialog(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     LaunchedEffect(currentDir.absolutePath, refreshTick) {
@@ -303,7 +303,7 @@ fun FolderPickerDialog(
                                         imageVector = Icons.Default.Folder,
                                         contentDescription = null,
                                         tint = Color(0xFFF59E0B),
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(28.dp)
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Text(

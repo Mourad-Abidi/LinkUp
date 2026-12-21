@@ -126,11 +126,20 @@ class NotificationRepository private constructor(
 
         fun getInstance(context: Context): NotificationRepository {
             val appCtx = context.applicationContext
-            return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: NotificationRepository(
-                    appCtx,
-                    AppDatabase.getDatabase(appCtx).appNotificationDao()
-                ).also { INSTANCE = it }
+            val existing = INSTANCE
+            if (existing != null && existing.context === appCtx) {
+                return existing
+            }
+            return synchronized(this) {
+                val cur = INSTANCE
+                if (cur != null && cur.context === appCtx) {
+                    cur
+                } else {
+                    NotificationRepository(
+                        appCtx,
+                        AppDatabase.getDatabase(appCtx).appNotificationDao()
+                    ).also { INSTANCE = it }
+                }
             }
         }
     }

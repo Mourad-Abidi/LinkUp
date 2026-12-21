@@ -82,7 +82,7 @@ class TasksUpgradeVerificationTest {
         Shadows.shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         AuthManager.seedAuthenticatedSessionForTesting(context)
         vaultManager = VaultManager(context)
-        vaultManager.resetDefaultSevenDayTrial()
+        vaultManager.activateOffer("vip_monthly")
         TaskNotificationPrefs.resetToDefaults(context)
         repository = TaskRepository.getInstance(context)
         runBlocking {

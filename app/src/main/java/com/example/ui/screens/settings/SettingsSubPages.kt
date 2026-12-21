@@ -1,6 +1,9 @@
 package com.example.ui.screens.settings
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -13,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,6 +35,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
@@ -72,6 +77,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -120,7 +126,7 @@ fun AccountSettingsPage(
     externalAccountsCount: Int = 0
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = LocalAppPreferences.current.accentColor
     val user = authManager?.currentUser?.collectAsState()?.value
 
@@ -159,44 +165,92 @@ fun AccountSettingsPage(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(primaryColor, Color(0xFF0D9488)))),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(initials, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(primaryColor, Color(0xFF0D9488)))),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(initials, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
 
-                        Spacer(modifier = Modifier.width(14.dp))
+                            Spacer(modifier = Modifier.width(14.dp))
 
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = fullName,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    GlassmorphicBadge(
+                                        text = if (user != null) stringResource(R.string.account_badge_active) else stringResource(R.string.account_badge_signed_out),
+                                        badgeColor = primaryColor
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = fullName,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                GlassmorphicBadge(
-                                    text = if (user != null) stringResource(R.string.account_badge_active) else stringResource(R.string.account_badge_signed_out),
-                                    badgeColor = primaryColor
+                                    text = if (user != null) "@$username" else stringResource(R.string.account_not_signed_in),
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = if (user != null) "@$username" else stringResource(R.string.account_not_signed_in),
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        }
+
+                        val displayAcctId = user?.formattedAccountId()
+                        val exactAcctId = user?.exactNumericAccountId()
+                        if (displayAcctId != null && exactAcctId != null) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(primaryColor.copy(alpha = 0.08f))
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.account_id_label),
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = displayAcctId,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText("Account ID", exactAcctId))
+                                        onShowMessage(context.getString(R.string.account_id_copied_msg))
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ContentCopy,
+                                        contentDescription = stringResource(R.string.account_id_copy_desc),
+                                        tint = primaryColor,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -414,7 +468,7 @@ fun PrivacySecuritySettingsPage(
     onRequestStoragePermission: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = LocalAppPreferences.current.accentColor
     val audit = permissionAudit ?: remember(context) { SettingsRepository(context).auditDevicePermissions() }
     val bioCapabilities = remember(context) { BiometricAuthHelper.getHardwareCapabilities(context) }
@@ -1021,7 +1075,7 @@ fun NotificationsSettingsPage(
     onPermissionUpdated: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = LocalAppPreferences.current.accentColor
     var hasSysPermission by remember(context) {
         mutableStateOf(NotificationHelper.hasNotificationPermission(context))
@@ -1379,11 +1433,15 @@ fun AppearanceSettingsPage(
     onToggleFrostedGlass: (Boolean) -> Unit = {},
     onToggleAnimatedWaves: (Boolean) -> Unit = {},
     onFontScaleChange: (Float) -> Unit = {},
-    onToggleAnimations: (Boolean) -> Unit = {}
+    onToggleAnimations: (Boolean) -> Unit = {},
+    isVipActive: Boolean = false,
+    onOpenPremium: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isGolden = com.example.ui.theme.LocalIsGoldenTheme.current
     val primaryColor = LocalAppPreferences.current.accentColor
+    var showGoldenVipUpgradeDialog by remember { mutableStateOf(false) }
 
     val fontScales = listOf(
         0.85f to stringResource(R.string.appearance_scale_compact),
@@ -1411,7 +1469,12 @@ fun AppearanceSettingsPage(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.75f else 0.85f)
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (isGolden) Modifier.border(0.8.dp, com.example.ui.theme.GoldenDivider, RoundedCornerShape(16.dp))
+                            else Modifier
+                        )
                 ) {
                     Column(
                         modifier = Modifier
@@ -1458,6 +1521,166 @@ fun AppearanceSettingsPage(
                                 onShowMessage(context.getString(R.string.appearance_theme_system_msg))
                             }
                         )
+
+                        // Golden Theme (Exclusive VIP Theme — previewable by all, selectable only by active VIP)
+                        val isGoldenSelected = currentTheme == AppThemeMode.GOLDEN && isVipActive
+                        val goldenCardBorder = when {
+                            isGoldenSelected -> com.example.ui.theme.GoldenMetallicLight
+                            isVipActive -> com.example.ui.theme.GoldenPrimary.copy(alpha = 0.72f)
+                            else -> com.example.ui.theme.GoldenPrimary.copy(alpha = 0.45f)
+                        }
+                        val goldenCardBg = Brush.linearGradient(
+                            colors = if (isDark) {
+                                listOf(
+                                    com.example.ui.theme.GoldenSecondaryBackground,
+                                    Color(0xFF1F1A0D),
+                                    com.example.ui.theme.GoldenPrimaryBackground
+                                )
+                            } else {
+                                listOf(
+                                    Color(0xFFFFFBEB),
+                                    Color(0xFFFEF3C7).copy(alpha = 0.85f),
+                                    Color(0xFFFFF7D6)
+                                )
+                            }
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("appearance_golden_vip_theme_card")
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(goldenCardBg)
+                                .border(
+                                    width = if (isGoldenSelected) 2.dp else 1.dp,
+                                    color = goldenCardBorder,
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                                .clickable {
+                                    if (isVipActive) {
+                                        onThemeChange(AppThemeMode.GOLDEN)
+                                        onShowMessage("Golden Theme activated")
+                                    } else {
+                                        showGoldenVipUpgradeDialog = true
+                                    }
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                // Mini luxury obsidian-and-gold swatch preview
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(
+                                                    com.example.ui.theme.GoldenPrimaryBackground,
+                                                    com.example.ui.theme.GoldenElevatedSurface
+                                                )
+                                            )
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            color = com.example.ui.theme.GoldenPrimary.copy(alpha = 0.8f),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_crown),
+                                        contentDescription = "Golden Theme",
+                                        tint = com.example.ui.theme.GoldenMetallicLight,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "Golden Theme",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isDark) com.example.ui.theme.GoldenText else Color(0xFF3F2E07)
+                                        )
+                                        com.example.ui.screens.premium.VipCrownBadge(
+                                            label = "VIP",
+                                            compact = true,
+                                            glowing = true,
+                                            modifier = Modifier.testTag("appearance_golden_vip_theme_badge")
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = if (isVipActive) {
+                                            "Luxurious obsidian & metallic gold across LinkUp"
+                                        } else {
+                                            "Exclusive gold-and-black theme for VIP members"
+                                        },
+                                        fontSize = 11.sp,
+                                        color = if (isDark) com.example.ui.theme.GoldenSoftText.copy(alpha = 0.88f) else Color(0xFF78530A)
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    // Subtle palette preview dots
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        listOf(
+                                            com.example.ui.theme.GoldenPrimaryBackground,
+                                            com.example.ui.theme.GoldenSurface,
+                                            com.example.ui.theme.GoldenBurnished,
+                                            com.example.ui.theme.GoldenPrimary,
+                                            com.example.ui.theme.GoldenMetallicLight
+                                        ).forEach { swatch ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(10.dp)
+                                                    .clip(CircleShape)
+                                                    .background(swatch)
+                                                    .border(0.5.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                                            )
+                                        }
+                                    }
+                                }
+                                if (!isVipActive) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(com.example.ui.theme.GoldenPrimary.copy(alpha = 0.18f))
+                                            .border(1.dp, com.example.ui.theme.GoldenPrimary.copy(alpha = 0.65f), CircleShape)
+                                            .testTag("appearance_golden_vip_lock_icon"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Lock,
+                                            contentDescription = "Locked for VIP members",
+                                            tint = if (isDark) com.example.ui.theme.GoldenMetallicLight else Color(0xFF92400E),
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+                                } else if (isGoldenSelected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .clip(CircleShape)
+                                            .background(com.example.ui.theme.goldenGradientBrush())
+                                            .testTag("appearance_golden_vip_selected_icon"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = stringResource(R.string.appearance_selected_desc),
+                                            tint = com.example.ui.theme.GoldenOnPrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1624,6 +1847,93 @@ fun AppearanceSettingsPage(
 
             item { Spacer(modifier = Modifier.height(40.dp)) }
         }
+    }
+
+    if (showGoldenVipUpgradeDialog) {
+        AlertDialog(
+            onDismissRequest = { showGoldenVipUpgradeDialog = false },
+            containerColor = com.example.ui.theme.GoldenSecondaryBackground,
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier
+                .border(
+                    width = 1.dp,
+                    color = com.example.ui.theme.GoldenBorderStrong,
+                    shape = RoundedCornerShape(22.dp)
+                )
+                .testTag("golden_theme_vip_upgrade_dialog"),
+            icon = {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(com.example.ui.theme.goldenGradientBrush()),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_crown),
+                        contentDescription = "VIP Crown",
+                        tint = com.example.ui.theme.GoldenOnPrimary,
+                        modifier = Modifier.size(30.dp)
+                    )
+                }
+            },
+            title = {
+                Text(
+                    text = "Unlock Golden Theme",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = com.example.ui.theme.GoldenMetallicLight
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Transform every screen of LinkUp with deep luxury black, dark charcoal surfaces, metallic gold accents, and champagne highlights.",
+                        fontSize = 13.sp,
+                        color = com.example.ui.theme.GoldenText.copy(alpha = 0.92f)
+                    )
+                    Text(
+                        text = "Golden Theme is included exclusively with an active LinkUp VIP Membership.",
+                        fontSize = 12.sp,
+                        color = com.example.ui.theme.GoldenSoftText
+                    )
+                }
+            },
+            confirmButton = {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(com.example.ui.theme.goldenGradientBrush())
+                        .clickable {
+                            showGoldenVipUpgradeDialog = false
+                            onOpenPremium()
+                        }
+                        .defaultMinSize(minHeight = 48.dp)
+                        .padding(horizontal = 18.dp, vertical = 10.dp)
+                        .testTag("golden_theme_vip_upgrade_cta"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Become a VIP Member",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = com.example.ui.theme.GoldenOnPrimary
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showGoldenVipUpgradeDialog = false },
+                    modifier = Modifier.testTag("golden_theme_vip_upgrade_dismiss")
+                ) {
+                    Text(
+                        text = "Not Now",
+                        color = com.example.ui.theme.GoldenSoftText,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        )
     }
 }
 

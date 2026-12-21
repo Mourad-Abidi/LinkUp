@@ -37,6 +37,9 @@ class LinkUpApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         DevicePerformanceManager.getProfile(this)
+        com.example.data.local.NoteRepository.setPrimaryMutationListener {
+            com.example.widget.BlockNoteWidgetUpdater.refreshAllWidgetsAsync(this)
+        }
     }
 
     override fun newImageLoader(): ImageLoader {

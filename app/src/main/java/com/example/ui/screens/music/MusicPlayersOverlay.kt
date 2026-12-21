@@ -185,7 +185,7 @@ fun FullScreenMusicPlayer(
 ) {
     val track = state.currentTrack
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val prefs = LocalAppPreferences.current
     val accentColor = MaterialTheme.colorScheme.primary
 

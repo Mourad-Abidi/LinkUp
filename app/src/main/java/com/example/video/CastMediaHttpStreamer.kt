@@ -258,20 +258,35 @@ class CastMediaHttpStreamer(
 
     fun resolveLanIpv4(): String? {
         return try {
-            val interfaces = NetworkInterface.getNetworkInterfaces()
+            val candidates = mutableListOf<Pair<Int, String>>()
+            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
             while (interfaces.hasMoreElements()) {
                 val iface = interfaces.nextElement()
                 if (!iface.isUp || iface.isLoopback) continue
+                val name = iface.name.orEmpty().lowercase()
+                if (name.startsWith("tun") || name.startsWith("ppp") || name.startsWith("dummy")) {
+                    continue
+                }
+                val priority = when {
+                    name.startsWith("wlan") -> 0
+                    name.startsWith("eth") -> 1
+                    name.startsWith("ap") || name.startsWith("swlan") -> 2
+                    name.startsWith("rmnet") || name.startsWith("ccmni") -> 4
+                    else -> 3
+                }
                 val addrs = iface.inetAddresses
                 while (addrs.hasMoreElements()) {
                     val addr = addrs.nextElement()
                     if (!addr.isLoopbackAddress && addr is Inet4Address) {
                         val ip = addr.hostAddress
-                        if (!ip.isNullOrBlank()) return ip
+                        if (!ip.isNullOrBlank()) {
+                            val siteLocalBonus = if (addr.isSiteLocalAddress) 0 else 10
+                            candidates += (priority + siteLocalBonus) to ip
+                        }
                     }
                 }
             }
-            null
+            candidates.minByOrNull { it.first }?.second
         } catch (_: Exception) {
             null
         }

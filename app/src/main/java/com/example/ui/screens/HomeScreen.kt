@@ -64,6 +64,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.cloud.CloudAccount
+import com.example.data.cloud.CloudConnectionStatus
+import com.example.data.cloud.CloudProvider
 import com.example.data.model.FileCategory
 import com.example.data.model.FileItem
 import com.example.data.model.StorageDashboardStats
@@ -114,7 +116,7 @@ fun HomeScreen(
     onClearExternalSearch: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = LocalAppPreferences.current.accentColor
     val isSearchFiltering = externalSearchQuery.isNotBlank() || externalTypeFilter != UnifiedSearchTypeFilter.ALL
 
@@ -141,25 +143,64 @@ fun HomeScreen(
     } else {
         emptyList()
     }
-    val localReadableDevices = devices.filter { dev ->
+    val connectedPhysicalDevices = devices.filter { dev ->
         dev.isConnected &&
             dev.totalBytes > 0 &&
             dev.source != StorageSource.GOOGLE_DRIVE &&
             dev.source != StorageSource.ADD_STORAGE
     }
-    val matchingDevices = if (isSearchFiltering && externalTypeFilter == UnifiedSearchTypeFilter.ALL) {
-        localReadableDevices.filter { dev ->
+    val connectedCloudAccounts = cloudAccounts.filter { acc ->
+        acc.status == CloudConnectionStatus.CONNECTED ||
+            acc.status == CloudConnectionStatus.REFRESHING
+    }
+    val cloudStorageEntries = if (connectedCloudAccounts.isNotEmpty()) {
+        connectedCloudAccounts.map { acc ->
+            HomeStorageEntry(
+                device = StorageDevice(
+                    source = when (acc.provider) {
+                        CloudProvider.GOOGLE_DRIVE -> StorageSource.GOOGLE_DRIVE
+                    },
+                    totalBytes = acc.quotaTotalBytes,
+                    freeBytes = (acc.quotaTotalBytes - acc.quotaUsedBytes).coerceAtLeast(0L),
+                    isConnected = true,
+                    mountPath = acc.id,
+                    statusText = acc.status.label,
+                    volumeLabel = acc.emailOrUsername.ifBlank { acc.displayName }
+                ),
+                cloudAccount = acc
+            )
+        }
+    } else {
+        devices
+            .filter { it.isConnected && it.source == StorageSource.GOOGLE_DRIVE }
+            .map { HomeStorageEntry(device = it, cloudAccount = null) }
+    }
+    val availableStorageEntries = connectedPhysicalDevices.map { HomeStorageEntry(it) } + cloudStorageEntries
+
+    val matchingStorageEntries = if (isSearchFiltering && externalTypeFilter == UnifiedSearchTypeFilter.ALL) {
+        availableStorageEntries.filter { entry ->
+            val dev = entry.device
             UnifiedSearchMatcher.matchesAnyField(
                 externalSearchQuery,
                 dev.volumeLabel,
                 dev.source.displayName,
-                dev.mountPath
+                dev.mountPath,
+                entry.cloudAccount?.storageName.orEmpty(),
+                entry.cloudAccount?.displayName.orEmpty()
             )
         }
     } else if (!isSearchFiltering) {
-        localReadableDevices
+        availableStorageEntries
     } else {
         emptyList()
+    }
+
+    val onStorageEntryClick: (HomeStorageEntry) -> Unit = { entry ->
+        val acc = entry.cloudAccount
+        if (acc != null) {
+            onCloudAccountClick(acc)
+        }
+        onStorageClick(entry.device)
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -246,7 +287,7 @@ fun HomeScreen(
             }
 
             if (isSearchFiltering) {
-                val hasAnyMatch = matchingDevices.isNotEmpty() ||
+                val hasAnyMatch = matchingStorageEntries.isNotEmpty() ||
                     matchingQuickShortcuts.isNotEmpty() ||
                     matchingRecentFiles.isNotEmpty()
 
@@ -259,22 +300,35 @@ fun HomeScreen(
                         )
                     }
                 } else {
-                    if (matchingDevices.isNotEmpty()) {
+                    if (matchingStorageEntries.isNotEmpty()) {
                         item {
-                            Text(
-                                text = stringResource(R.string.home_local_storage),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable(onClick = onOpenStorageAnalyzer)
+                                    .padding(vertical = 4.dp)
+                                    .testTag("home_search_local_storage_header"),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.home_local_storage),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
-                        items(matchingDevices, key = { it.source.name + it.mountPath + it.volumeLabel }) { dev ->
+                        items(
+                            matchingStorageEntries,
+                            key = {
+                                val dev = it.device
+                                "${dev.source.name}_${dev.mountPath}_${dev.volumeLabel}"
+                            }
+                        ) { entry ->
                             StorageCard(
-                                device = dev,
-                                onClick = {
-                                    if (!hasStoragePermission) onRequestStoragePermission()
-                                    else onStorageClick(dev)
-                                },
+                                device = entry.device,
+                                onClick = { onStorageEntryClick(entry) },
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -333,11 +387,16 @@ fun HomeScreen(
                 item {
                     Column(modifier = Modifier.fillMaxWidth().testTag("home_local_storage_section")) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(onClick = onOpenStorageAnalyzer)
+                                .padding(vertical = 4.dp)
+                                .testTag("home_local_storage_header"),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = stringResource(R.string.home_local_storage),
                                     fontSize = 17.sp,
@@ -350,49 +409,28 @@ fun HomeScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            IconButton(
+                                onClick = onRescan,
+                                modifier = Modifier.testTag("home_rescan_button")
                             ) {
-                                IconButton(
-                                    onClick = onRescan,
-                                    modifier = Modifier.size(32.dp).testTag("home_rescan_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Refresh,
-                                        contentDescription = stringResource(R.string.home_rescan_storage),
-                                        tint = primaryAccent,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                GlassmorphicLabel(
-                                    text = stringResource(R.string.home_manage),
-                                    accentColor = primaryAccent,
-                                    shape = RoundedCornerShape(8.dp),
-                                    fontSize = 12.sp,
-                                    horizontalPadding = 8.dp,
-                                    verticalPadding = 3.dp,
-                                    onClick = { onOpenStorageAnalyzer() }
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = stringResource(R.string.home_rescan_storage),
+                                    tint = primaryAccent,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        val onDeviceClick: (StorageDevice) -> Unit = { dev ->
-                            if (!hasStoragePermission) {
-                                onRequestStoragePermission()
-                            } else {
-                                onStorageClick(dev)
-                            }
-                        }
-
-                        if (localReadableDevices.isEmpty()) {
+                        if (availableStorageEntries.isEmpty()) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                                    .clickable(onClick = onOpenStorageAnalyzer)
                                     .padding(16.dp),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -402,24 +440,24 @@ fun HomeScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        } else if (localReadableDevices.size == 1) {
+                        } else if (availableStorageEntries.size == 1) {
                             StorageCard(
-                                device = localReadableDevices[0],
-                                onClick = { onDeviceClick(localReadableDevices[0]) },
+                                device = availableStorageEntries[0].device,
+                                onClick = { onStorageEntryClick(availableStorageEntries[0]) },
                                 modifier = Modifier.fillMaxWidth()
                             )
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                val chunked = localReadableDevices.chunked(2)
+                                val chunked = availableStorageEntries.chunked(2)
                                 for (row in chunked) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        for (dev in row) {
+                                        for (entry in row) {
                                             StorageCard(
-                                                device = dev,
-                                                onClick = { onDeviceClick(dev) },
+                                                device = entry.device,
+                                                onClick = { onStorageEntryClick(entry) },
                                                 modifier = Modifier.weight(1f)
                                             )
                                         }
@@ -552,6 +590,11 @@ fun HomeScreen(
     }
 }
 
+private data class HomeStorageEntry(
+    val device: StorageDevice,
+    val cloudAccount: CloudAccount? = null
+)
+
 private data class ShortcutData(
     val id: String,
     val name: String,
@@ -581,7 +624,7 @@ private fun QuickAccessSquircleItem(
                 .background(if (isDark) Color(0xFF0A1D37).copy(alpha = 0.85f) else Color(0xFFFFFFFF).copy(alpha = 0.30f))
                 .border(
                     width = 1.dp,
-                    color = if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.7f) else Color(0xFFFFFFFF).copy(alpha = 0.85f),
+                    color = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.7f) else Color(0xFFFFFFFF).copy(alpha = 0.85f),
                     shape = RoundedCornerShape(16.dp)
                 ),
             contentAlignment = Alignment.Center

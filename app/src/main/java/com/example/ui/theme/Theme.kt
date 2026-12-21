@@ -5,16 +5,21 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
@@ -39,8 +44,12 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 enum class AppThemeMode {
     SYSTEM,
     LIGHT,
-    BLACK
+    BLACK,
+    GOLDEN
 }
+
+val LocalIsGoldenTheme = compositionLocalOf { false }
+val LocalIsDarkTheme = compositionLocalOf { true }
 
 val LinkUpDarkColorScheme = darkColorScheme(
     primary = DarkElectricBlue,
@@ -60,6 +69,28 @@ val LinkUpDarkColorScheme = darkColorScheme(
     surfaceVariant = DarkElevatedSurface,
     onSurfaceVariant = DarkSecondaryText,
     outline = DarkDivider,
+    error = DarkError,
+    onError = Color.White
+)
+
+val LinkUpGoldenColorScheme = darkColorScheme(
+    primary = GoldenPrimary,
+    onPrimary = GoldenOnPrimary,
+    primaryContainer = GoldenElevatedSurface,
+    onPrimaryContainer = GoldenMetallicLight,
+    secondary = GoldenChampagne,
+    onSecondary = GoldenOnPrimary,
+    secondaryContainer = GoldenSecondaryBackground,
+    onSecondaryContainer = GoldenSoftText,
+    tertiary = GoldenMetallicLight,
+    onTertiary = GoldenOnPrimary,
+    background = GoldenPrimaryBackground,
+    onBackground = GoldenText,
+    surface = GoldenSurface,
+    onSurface = GoldenText,
+    surfaceVariant = GoldenElevatedSurface,
+    onSurfaceVariant = GoldenSoftText,
+    outline = GoldenDivider,
     error = DarkError,
     onError = Color.White
 )
@@ -86,33 +117,86 @@ val LinkUpLightColorScheme = lightColorScheme(
     onError = Color.White
 )
 
+/** Luxury metallic-to-champagne gold brush for primary buttons, rings, and highlights. */
+fun goldenGradientBrush(): Brush = Brush.linearGradient(GoldenGradientColors)
+
+@Composable
+private fun animateColorScheme(
+    target: ColorScheme,
+    animate: Boolean
+): ColorScheme {
+    if (!animate) return target
+    val spec = remember { tween<Color>(durationMillis = 280) }
+    val primary by animateColorAsState(target.primary, spec, label = "theme_primary")
+    val onPrimary by animateColorAsState(target.onPrimary, spec, label = "theme_on_primary")
+    val primaryContainer by animateColorAsState(target.primaryContainer, spec, label = "theme_primary_container")
+    val onPrimaryContainer by animateColorAsState(target.onPrimaryContainer, spec, label = "theme_on_primary_container")
+    val secondary by animateColorAsState(target.secondary, spec, label = "theme_secondary")
+    val onSecondary by animateColorAsState(target.onSecondary, spec, label = "theme_on_secondary")
+    val secondaryContainer by animateColorAsState(target.secondaryContainer, spec, label = "theme_secondary_container")
+    val onSecondaryContainer by animateColorAsState(target.onSecondaryContainer, spec, label = "theme_on_secondary_container")
+    val tertiary by animateColorAsState(target.tertiary, spec, label = "theme_tertiary")
+    val background by animateColorAsState(target.background, spec, label = "theme_bg")
+    val onBackground by animateColorAsState(target.onBackground, spec, label = "theme_on_bg")
+    val surface by animateColorAsState(target.surface, spec, label = "theme_surface")
+    val onSurface by animateColorAsState(target.onSurface, spec, label = "theme_on_surface")
+    val surfaceVariant by animateColorAsState(target.surfaceVariant, spec, label = "theme_surface_variant")
+    val onSurfaceVariant by animateColorAsState(target.onSurfaceVariant, spec, label = "theme_on_surface_variant")
+    val outline by animateColorAsState(target.outline, spec, label = "theme_outline")
+    return target.copy(
+        primary = primary,
+        onPrimary = onPrimary,
+        primaryContainer = primaryContainer,
+        onPrimaryContainer = onPrimaryContainer,
+        secondary = secondary,
+        onSecondary = onSecondary,
+        secondaryContainer = secondaryContainer,
+        onSecondaryContainer = onSecondaryContainer,
+        tertiary = tertiary,
+        background = background,
+        onBackground = onBackground,
+        surface = surface,
+        onSurface = onSurface,
+        surfaceVariant = surfaceVariant,
+        onSurfaceVariant = onSurfaceVariant,
+        outline = outline
+    )
+}
+
 @Composable
 fun LinkUpTheme(
     themeMode: AppThemeMode = AppThemeMode.BLACK,
     appSettings: AppSettings = AppSettings(themeMode = themeMode),
     content: @Composable () -> Unit
 ) {
+    val isGolden = themeMode == AppThemeMode.GOLDEN
     val isDark = when (themeMode) {
         AppThemeMode.SYSTEM -> isSystemInDarkTheme()
         AppThemeMode.LIGHT -> false
         AppThemeMode.BLACK -> true
+        AppThemeMode.GOLDEN -> true
     }
 
-    val selectedAccent = Color(appSettings.accentColorArgb)
+    val selectedAccent = if (isGolden) GoldenPrimary else Color(appSettings.accentColorArgb)
 
-    val colorScheme = if (isDark) {
-        LinkUpDarkColorScheme.copy(
+    val targetColorScheme = when {
+        isGolden -> LinkUpGoldenColorScheme
+        isDark -> LinkUpDarkColorScheme.copy(
             primary = selectedAccent,
             secondary = selectedAccent.copy(alpha = 0.85f),
             onPrimaryContainer = selectedAccent
         )
-    } else {
-        LinkUpLightColorScheme.copy(
+        else -> LinkUpLightColorScheme.copy(
             primary = selectedAccent,
             secondary = selectedAccent.copy(alpha = 0.85f),
             onPrimaryContainer = selectedAccent
         )
     }
+
+    val colorScheme = animateColorScheme(
+        target = targetColorScheme,
+        animate = appSettings.animationsEnabled
+    )
 
     val baseContext = LocalContext.current
     val localizedContext = remember(baseContext, appSettings.languageTag) {
@@ -133,7 +217,7 @@ fun LinkUpTheme(
         )
     }
 
-    val visualPrefs = remember(appSettings, selectedAccent) {
+    val visualPrefs = remember(appSettings, selectedAccent, isGolden) {
         AppVisualPreferences(
             accentColor = selectedAccent,
             frostedGlassEnabled = appSettings.frostedGlassEnabled,
@@ -144,7 +228,8 @@ fun LinkUpTheme(
             displayFileSizes = appSettings.displayFileSizes,
             is24HourTime = appSettings.is24HourTime,
             dateFormatPattern = appSettings.dateFormatPattern,
-            languageTag = appSettings.languageTag
+            languageTag = appSettings.languageTag,
+            isGoldenTheme = isGolden
         )
     }
 
@@ -157,9 +242,9 @@ fun LinkUpTheme(
             val window = baseContext.findActivity()?.window
             if (window != null) {
                 @Suppress("DEPRECATION")
-                window.statusBarColor = colorScheme.background.toArgb()
+                window.statusBarColor = targetColorScheme.background.toArgb()
                 @Suppress("DEPRECATION")
-                window.navigationBarColor = colorScheme.background.toArgb()
+                window.navigationBarColor = targetColorScheme.background.toArgb()
                 val controller = WindowCompat.getInsetsController(window, view)
                 controller.isAppearanceLightStatusBars = !isDark
                 controller.isAppearanceLightNavigationBars = !isDark
@@ -173,6 +258,8 @@ fun LinkUpTheme(
         add(LocalLayoutDirection provides layoutDir)
         add(LocalDensity provides scaledDensity)
         add(LocalAppPreferences provides visualPrefs)
+        add(LocalIsGoldenTheme provides isGolden)
+        add(LocalIsDarkTheme provides isDark)
         if (activityResultRegistryOwner != null) {
             add(LocalActivityResultRegistryOwner provides activityResultRegistryOwner)
         }

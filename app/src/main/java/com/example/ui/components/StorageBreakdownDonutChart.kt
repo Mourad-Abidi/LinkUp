@@ -80,7 +80,7 @@ fun StorageBreakdownDonutDashboard(
     val freeBytes = storageDevice?.freeBytes?.takeIf { it >= 0 } ?: dashboardStats.availableBytes
     val usedBytes = (totalBytes - freeBytes).coerceAtLeast(0L)
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val counts = dashboardStats.categoryCounts
@@ -150,7 +150,7 @@ fun StorageBreakdownDonutDashboard(
             .fillMaxWidth()
             .border(
                 1.dp,
-                if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFCBD5E1),
+                if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFCBD5E1),
                 RoundedCornerShape(20.dp)
             )
             .testTag("storage_breakdown_dashboard")
@@ -344,7 +344,7 @@ fun StorageBreakdownDonutDashboard(
                             )
                             .border(
                                 width = if (isSelected) 1.2.dp else 0.8.dp,
-                                color = if (isSelected) seg.color else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.4f) else Color(0xFFE2E8F0),
+                                color = if (isSelected) seg.color else if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.4f) else Color(0xFFE2E8F0),
                                 shape = RoundedCornerShape(8.dp)
                             )
                             .clickable {
@@ -451,7 +451,7 @@ private fun MetricPill(
             .background(if (isDark) Color(0xFF102138) else Color(0xFFF8FAFC))
             .border(
                 1.dp,
-                if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0),
+                if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFE2E8F0),
                 RoundedCornerShape(12.dp)
             )
             .padding(8.dp),

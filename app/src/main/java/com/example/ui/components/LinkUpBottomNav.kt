@@ -63,12 +63,13 @@ fun LinkUpBottomNav(
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isGolden = com.example.ui.theme.LocalIsGoldenTheme.current
     val prefs = LocalAppPreferences.current
     val primaryAccent = prefs.accentColor
     val cyanAccent = MaterialTheme.colorScheme.secondary
     val lightAlpha = if (prefs.frostedGlassEnabled) 0.45f else 0.96f
-    val darkAlpha = if (prefs.frostedGlassEnabled) 0.88f else 0.98f
+    val darkAlpha = if (prefs.frostedGlassEnabled) (if (isGolden) 0.94f else 0.88f) else 0.98f
 
     Surface(
         color = if (isDark) {
@@ -81,10 +82,10 @@ fun LinkUpBottomNav(
             .fillMaxWidth()
             .border(
                 width = 1.dp,
-                color = if (isDark) {
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                } else {
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
+                color = when {
+                    isGolden -> com.example.ui.theme.GoldenPrimary.copy(alpha = 0.42f)
+                    isDark -> MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
                 }
             )
     ) {
@@ -166,8 +167,13 @@ private fun NavTabItem(
     testTag: String,
     onClick: () -> Unit
 ) {
+    val isGolden = com.example.ui.theme.LocalIsGoldenTheme.current
     val iconColor by animateColorAsState(
-        targetValue = if (isSelected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+        targetValue = if (isSelected) {
+            if (isGolden) com.example.ui.theme.GoldenMetallicLight else primaryColor
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+        },
         animationSpec = spring(),
         label = "tab_icon_color"
     )
@@ -178,6 +184,18 @@ private fun NavTabItem(
         modifier = Modifier
             .size(width = 64.dp, height = 52.dp)
             .clip(RoundedCornerShape(12.dp))
+            .then(
+                if (isSelected && isGolden) {
+                    Modifier.background(
+                        Brush.verticalGradient(
+                            listOf(
+                                com.example.ui.theme.GoldenPrimary.copy(alpha = 0.16f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+                } else Modifier
+            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(bounded = true, color = primaryColor),
@@ -189,8 +207,21 @@ private fun NavTabItem(
             Box(
                 modifier = Modifier
                     .size(width = 36.dp, height = 4.dp)
+                    .then(
+                        if (isGolden) {
+                            Modifier.shadow(
+                                elevation = 6.dp,
+                                shape = RoundedCornerShape(2.dp),
+                                ambientColor = com.example.ui.theme.GoldenPrimary,
+                                spotColor = com.example.ui.theme.GoldenMetallicLight
+                            )
+                        } else Modifier
+                    )
                     .clip(RoundedCornerShape(2.dp))
-                    .background(primaryColor)
+                    .background(
+                        if (isGolden) com.example.ui.theme.goldenGradientBrush()
+                        else Brush.horizontalGradient(listOf(primaryColor, primaryColor))
+                    )
             )
             Spacer(modifier = Modifier.height(2.dp))
         }
@@ -217,6 +248,7 @@ private fun CenterHomeTabItem(
     cyanAccent: Color,
     onClick: () -> Unit
 ) {
+    val isGolden = com.example.ui.theme.LocalIsGoldenTheme.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -232,23 +264,34 @@ private fun CenterHomeTabItem(
         Box(
             modifier = Modifier
                 .size(54.dp)
-                .shadow(elevation = if (isSelected) 10.dp else 4.dp, shape = CircleShape)
+                .shadow(
+                    elevation = if (isSelected) (if (isGolden) 14.dp else 10.dp) else 4.dp,
+                    shape = CircleShape,
+                    ambientColor = if (isGolden) com.example.ui.theme.GoldenPrimary else Color.Black,
+                    spotColor = if (isGolden) com.example.ui.theme.GoldenMetallicLight else Color.Black
+                )
                 .clip(CircleShape)
                 .background(
-                    if (isSelected) {
-                        Brush.linearGradient(listOf(primaryAccent, cyanAccent))
-                    } else {
-                        Brush.linearGradient(
+                    when {
+                        isSelected && isGolden -> com.example.ui.theme.goldenGradientBrush()
+                        isSelected -> Brush.linearGradient(listOf(primaryAccent, cyanAccent))
+                        else -> Brush.linearGradient(
                             listOf(
-                                primaryAccent.copy(alpha = 0.35f),
-                                cyanAccent.copy(alpha = 0.25f)
+                                primaryAccent.copy(alpha = 0.30f),
+                                cyanAccent.copy(alpha = 0.20f)
                             )
                         )
                     }
                 )
                 .border(
                     width = 2.dp,
-                    brush = Brush.linearGradient(listOf(cyanAccent, primaryAccent)),
+                    brush = if (isGolden) {
+                        Brush.linearGradient(
+                            listOf(com.example.ui.theme.GoldenMetallicLight, com.example.ui.theme.GoldenPrimary)
+                        )
+                    } else {
+                        Brush.linearGradient(listOf(cyanAccent, primaryAccent))
+                    },
                     shape = CircleShape
                 ),
             contentAlignment = Alignment.Center
@@ -256,7 +299,11 @@ private fun CenterHomeTabItem(
             Icon(
                 imageVector = Icons.Filled.Home,
                 contentDescription = stringResource(R.string.nav_home),
-                tint = if (isSelected) Color.White else primaryAccent,
+                tint = when {
+                    isSelected && isGolden -> com.example.ui.theme.GoldenOnPrimary
+                    isSelected -> Color.White
+                    else -> primaryAccent
+                },
                 modifier = Modifier.size(26.dp)
             )
         }
@@ -268,7 +315,11 @@ private fun CenterHomeTabItem(
             text = homeLabel,
             fontSize = 11.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = if (isSelected) primaryAccent else MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (isSelected) {
+                if (isGolden) com.example.ui.theme.GoldenMetallicLight else primaryAccent
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
         )
     }
 }

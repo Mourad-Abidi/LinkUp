@@ -107,7 +107,7 @@ fun PdfProfessionalScreen(
     onWatermarkPdfToDir: (suspend (FileItem, String, String, String?) -> ToolResult<PdfDocumentInfo>)? = null
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val scope = rememberCoroutineScope()
 

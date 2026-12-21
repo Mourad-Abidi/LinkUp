@@ -7,10 +7,12 @@ import android.net.NetworkCapabilities
 import android.os.Looper
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
@@ -94,7 +96,7 @@ class UnifiedShareAndRemoteTest {
         }
     }
 
-    private fun waitUntil(timeoutMs: Long = 5_000L, predicate: () -> Boolean) {
+    private fun waitUntil(timeoutMs: Long = 5_000L, label: () -> String = { "" }, predicate: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -102,7 +104,12 @@ class UnifiedShareAndRemoteTest {
             Thread.sleep(25L)
         }
         Shadows.shadowOf(Looper.getMainLooper()).idle()
-        assertTrue("Condition was not satisfied within ${timeoutMs}ms", predicate())
+        val extra = label()
+        assertTrue(
+            if (extra.isNotBlank()) "Condition was not satisfied within ${timeoutMs}ms ($extra)"
+            else "Condition was not satisfied within ${timeoutMs}ms",
+            predicate()
+        )
     }
 
     @Test
@@ -187,7 +194,7 @@ class UnifiedShareAndRemoteTest {
         assertEquals(TransferMode.REMOTE_SECURE, manager.activeMode.value)
         assertEquals(ShareScreenDestination.REMOTE_SHARE_CONFIG, manager.currentScreen.value)
         assertEquals(1, manager.selectedFiles.value.size)
-        manager.dispose()
+        manager.cleanup()
     }
 
     @Test
@@ -322,9 +329,14 @@ class UnifiedShareAndRemoteTest {
         manager.setSelectedFiles(listOf(manifestItem))
         manager.navigateTo(ShareScreenDestination.TRANSFER_RESULTS)
 
+        val showConfig = mutableStateOf(false)
         composeRule.setContent {
             LinkUpTheme(themeMode = AppThemeMode.BLACK) {
-                TransferResultsScreen(shareManager = manager)
+                if (showConfig.value) {
+                    RemoteShareConfigScreen(shareManager = manager)
+                } else {
+                    TransferResultsScreen(shareManager = manager)
+                }
             }
         }
         composeRule.waitForIdle()
@@ -354,16 +366,18 @@ class UnifiedShareAndRemoteTest {
         composeRule.onNodeWithTag("result_copy_remote_link_btn").performClick()
 
         // Verify RemoteShareConfigScreen shows persisted session card with Copy button
-        composeRule.setContent {
-            LinkUpTheme(themeMode = AppThemeMode.BLACK) {
-                RemoteShareConfigScreen(shareManager = manager)
-            }
-        }
+        showConfig.value = true
         composeRule.waitForIdle()
 
         val invId = createdInvId!!
+        waitUntil {
+            composeRule.onNodeWithTag("remote_share_config_screen")
+                .let { list ->
+                    runCatching { list.performScrollToNode(hasTestTag("copy_remote_link_$invId")) }.isSuccess
+                }
+        }
         composeRule.onNodeWithTag("copy_remote_link_$invId").assertIsDisplayed()
         composeRule.onNodeWithTag("copy_remote_link_$invId").performClick()
-        manager.dispose()
+        manager.cleanup()
     }
 }

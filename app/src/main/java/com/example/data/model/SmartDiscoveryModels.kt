@@ -8,17 +8,13 @@ enum class CloudInsightProvider(
     val displayName: String,
     val brandColorHex: Long
 ) {
-    GOOGLE_DRIVE("Google Drive", 0xFF1A73E8L),
-    DROPBOX("Dropbox", 0xFF0061FFL),
-    ONEDRIVE("OneDrive", 0xFF0078D4L);
+    GOOGLE_DRIVE("Google Drive", 0xFF1A73E8L);
 
     companion object {
         fun fromRawProvider(raw: String?): CloudInsightProvider? {
             val normalized = raw?.trim()?.lowercase(java.util.Locale.ROOT).orEmpty()
             return when {
                 normalized.contains("google") || normalized == "drive" -> GOOGLE_DRIVE
-                normalized.contains("dropbox") -> DROPBOX
-                normalized.contains("onedrive") || normalized.contains("one drive") || normalized.contains("microsoft") -> ONEDRIVE
                 else -> null
             }
         }

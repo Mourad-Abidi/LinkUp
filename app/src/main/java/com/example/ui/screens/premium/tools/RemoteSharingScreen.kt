@@ -86,7 +86,7 @@ fun RemoteSharingScreen(
     onClearExternalSearch: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val scope = rememberCoroutineScope()
     val utilityEngine = remember { FileUtilityEngine() }

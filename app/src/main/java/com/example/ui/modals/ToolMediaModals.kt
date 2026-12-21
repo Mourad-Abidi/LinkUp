@@ -113,7 +113,7 @@ fun VideoPlayerModal(
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
     var isMuted by remember { mutableStateOf(false) }
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val infiniteTransition = rememberInfiniteTransition(label = "videoScanline")
@@ -342,7 +342,7 @@ fun MusicPlayerModal(
     var isShuffle by remember { mutableStateOf(false) }
     var isRepeat by remember { mutableStateOf(true) }
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val infiniteTransition = rememberInfiniteTransition(label = "audioBars")
@@ -531,7 +531,7 @@ fun GalleryModal(
     var zoomLevel by remember { mutableFloatStateOf(1.0f) }
     var rotationAngle by remember { mutableFloatStateOf(0f) }
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     AlertDialog(
@@ -708,7 +708,7 @@ fun VideoLectureModal(
     var savedNotes by remember { mutableStateOf(defaultNotes) }
     var speed by remember { mutableFloatStateOf(1.25f) }
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     AlertDialog(

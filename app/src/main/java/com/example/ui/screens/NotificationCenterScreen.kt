@@ -87,7 +87,7 @@ fun NotificationCenterScreen(
     onOpenTarget: (AppNotificationEntity) -> Unit,
     onOpenSettings: () -> Unit
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = LocalAppPreferences.current.accentColor
     var selectedCategory by remember { mutableStateOf<NotificationCategory?>(null) }
 

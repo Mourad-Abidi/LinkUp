@@ -137,7 +137,7 @@ object MusicPalette {
     val isDark: Boolean
         @Composable
         @ReadOnlyComposable
-        get() = MaterialTheme.colorScheme.background == DarkPrimaryBackground ||
+        get() = com.example.ui.theme.LocalIsDarkTheme.current ||
             MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     val TextMuted: Color
@@ -155,8 +155,9 @@ fun Modifier.musicCardSurface(
         isDark = isDark,
         shape = shape,
         isSelected = isSelected,
-        accentColor = MusicPalette.RedAccent,
-        frostedEnabled = prefs.frostedGlassEnabled
+        accentColor = if (prefs.isGoldenTheme) com.example.ui.theme.GoldenPrimary else MusicPalette.RedAccent,
+        frostedEnabled = prefs.frostedGlassEnabled,
+        isGolden = prefs.isGoldenTheme
     )
 }
 
@@ -164,11 +165,12 @@ fun Modifier.musicCardSurface(
 @ReadOnlyComposable
 fun musicSecondaryContainerColor(): Color {
     val isDark = MusicPalette.isDark
-    val frosted = LocalAppPreferences.current.frostedGlassEnabled
-    return if (isDark) {
-        Color(0xFF0E2A4C).copy(alpha = if (frosted) 0.65f else 0.95f)
-    } else {
-        Color.White.copy(alpha = if (frosted) 0.45f else 0.92f)
+    val prefs = LocalAppPreferences.current
+    val frosted = prefs.frostedGlassEnabled
+    return when {
+        prefs.isGoldenTheme -> com.example.ui.theme.GoldenSurface.copy(alpha = if (frosted) 0.88f else 0.97f)
+        isDark -> Color(0xFF0E2A4C).copy(alpha = if (frosted) 0.65f else 0.95f)
+        else -> Color.White.copy(alpha = if (frosted) 0.45f else 0.92f)
     }
 }
 
@@ -176,10 +178,11 @@ fun musicSecondaryContainerColor(): Color {
 @ReadOnlyComposable
 fun musicSecondaryBorderColor(): Color {
     val isDark = MusicPalette.isDark
-    return if (isDark) {
-        Color(0xFF1E3A8A).copy(alpha = 0.5f)
-    } else {
-        Color.White.copy(alpha = 0.85f)
+    val prefs = LocalAppPreferences.current
+    return when {
+        prefs.isGoldenTheme -> com.example.ui.theme.GoldenDivider
+        isDark -> Color(0xFF1E3A8A).copy(alpha = 0.5f)
+        else -> Color.White.copy(alpha = 0.85f)
     }
 }
 

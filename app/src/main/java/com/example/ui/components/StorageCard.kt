@@ -61,8 +61,13 @@ fun StorageCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
-    val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isGolden = com.example.ui.theme.LocalIsGoldenTheme.current
+    val primaryAccent = when {
+        isGolden -> com.example.ui.theme.GoldenPrimary
+        isDark -> DarkElectricBlue
+        else -> LightPrimaryBlue
+    }
 
     val (icon, iconBg, iconColor) = when (device.source) {
         StorageSource.LOCAL -> Triple(Icons.Default.PhoneAndroid, Color(0xFF0284C7), Color.White)
@@ -91,14 +96,18 @@ fun StorageCard(
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.75f else 0.85f)
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isGolden) 0.92f else if (isDark) 0.75f else 0.85f)
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier
             .fillMaxWidth()
             .border(
-                width = 0.5.dp,
-                color = if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                width = if (isGolden) 1.dp else 0.5.dp,
+                color = when {
+                    isGolden -> com.example.ui.theme.GoldenDivider
+                    isDark -> Color(0xFF1E3A8A).copy(alpha = 0.6f)
+                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                },
                 shape = RoundedCornerShape(16.dp)
             )
             .clickable(onClick = onClick)
@@ -197,6 +206,33 @@ fun StorageCard(
 
                 Text(
                     text = "${device.formattedUsed} / ${device.formattedTotal}",
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else if (device.source == StorageSource.GOOGLE_DRIVE && device.isConnected) {
+                if (device.volumeLabel.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            tint = Color(0xFF0284C7),
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = device.volumeLabel,
+                            fontSize = 10.sp,
+                            color = Color(0xFF0284C7)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+                Text(
+                    text = if (device.usedBytes > 0L) {
+                        stringResource(R.string.storage_mgmt_cloud_used_fmt, device.formattedUsed)
+                    } else {
+                        stringResource(R.string.storage_mgmt_quota_syncing)
+                    },
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

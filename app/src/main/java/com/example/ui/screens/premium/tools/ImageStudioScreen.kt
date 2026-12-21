@@ -83,7 +83,7 @@ fun ImageStudioScreen(
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val scope = rememberCoroutineScope()
 
@@ -157,7 +157,7 @@ fun ImageStudioScreen(
                                 .fillMaxWidth()
                                 .height(180.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (isDark) Color(0xFF0F1E36) else Color(0xFFE2EDF8))
+                                .background(if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenSurface else if (isDark) Color(0xFF0F1E36) else Color(0xFFE2EDF8))
                                 .border(1.dp, primaryColor.copy(alpha = 0.3f), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {

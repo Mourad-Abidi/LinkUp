@@ -124,6 +124,7 @@ import com.example.data.model.FileCategory
 import com.example.data.model.FileItem
 import com.example.data.model.SecureVaultItem
 import com.example.data.model.StorageDevice
+import com.example.data.model.StorageSource
 import com.example.data.processing.ArchiveInspection
 import com.example.data.processing.FileUtilityEngine
 import com.example.data.processing.ToolResult
@@ -169,7 +170,7 @@ fun ShareAnythingPage(
     }
     var showQrSummary by remember { mutableStateOf(false) }
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val selectedList = regularFiles.filter { it.path in selectedPaths }
@@ -361,7 +362,7 @@ fun NearbyDevicesPage(
         label = "pulse"
     )
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(
@@ -566,7 +567,7 @@ fun PrivateVaultPage(
     var isDecrypting by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val filteredItems = remember(securedItems, selectedCategoryFilter) {
@@ -959,7 +960,7 @@ fun AppLockPage(
     val context = LocalContext.current
     val bioCapabilities = remember(context) { com.example.util.BiometricAuthHelper.getHardwareCapabilities(context) }
 
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     val timeoutOptions = listOf(
@@ -1263,7 +1264,7 @@ fun SecureTransferPage(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val utilityEngine = remember { FileUtilityEngine() }
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     LaunchedEffect(selectedFile) {
@@ -1443,7 +1444,7 @@ fun HiddenFilesPage(
     onOpenPremiumPaywall: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     var activeFilter by remember { mutableStateOf(HiddenItemsFilter.ALL) }
@@ -2083,7 +2084,7 @@ fun HiddenFilesPage(
     }
 }
 
-// 7. STORAGE ANALYZER PAGE
+// 7. STORAGE ANALYZER / MANAGEMENT PAGE
 @Composable
 fun StorageAnalyzerPage(
     breakdown: Map<FileCategory, Long>,
@@ -2093,152 +2094,90 @@ fun StorageAnalyzerPage(
     dashboardStats: com.example.data.model.StorageDashboardStats = com.example.data.model.StorageDashboardStats(),
     scanState: com.example.data.model.StorageScanState = com.example.data.model.StorageScanState(),
     onRescan: () -> Unit = {},
+    managedSource: StorageSource = StorageSource.LOCAL,
+    hasStoragePermission: Boolean = true,
+    onRequestStoragePermission: () -> Unit = {},
+    currentPath: String = "",
+    files: List<FileItem> = emptyList(),
+    onNavigateToFolder: (String) -> Unit = {},
+    onNavigateUp: () -> Boolean = { false },
+    onFileClick: (FileItem) -> Unit = {},
+    onFileFavoriteToggle: (FileItem) -> Unit = {},
+    onFileMoreClick: (FileItem) -> Unit = {},
+    onCreateFolder: (String) -> Unit = {},
+    onOpenFullBrowser: () -> Unit = {},
+    cloudAccount: com.example.data.cloud.CloudAccount? = null,
+    cloudBrowserState: com.example.data.cloud.CloudBrowserUiState = com.example.data.cloud.CloudBrowserUiState(),
+    cloudTransfers: List<com.example.data.cloud.CloudTransferTask> = emptyList(),
+    onNavigateIntoCloudFolder: (com.example.data.cloud.CloudFileItem) -> Unit = {},
+    onNavigateBackCloudFolder: () -> Boolean = { false },
+    onNavigateToCloudBreadcrumb: (Int) -> Unit = {},
+    onRefreshCloudFolder: () -> Unit = {},
+    onReconnectCloudAccount: (com.example.data.cloud.CloudAccount) -> Unit = {},
+    onOpenCloudFile: (com.example.data.cloud.CloudFileItem) -> Unit = {},
+    onDownloadCloudFile: (com.example.data.cloud.CloudFileItem) -> Unit = {},
+    onShareCloudFile: (com.example.data.cloud.CloudFileItem) -> Unit = {},
+    onUploadCloudUri: (String, android.net.Uri, String) -> Unit = { _, _, _ -> },
+    onCreateCloudFolder: (String) -> Unit = {},
+    onRenameCloudItem: (com.example.data.cloud.CloudFileItem, String) -> Unit = { _, _ -> },
+    onMoveCloudItem: (com.example.data.cloud.CloudFileItem, String) -> Unit = { _, _ -> },
+    onCopyCloudItem: (com.example.data.cloud.CloudFileItem, String) -> Unit = { _, _ -> },
+    onDeleteCloudItem: (com.example.data.cloud.CloudFileItem) -> Unit = {},
+    onListCloudSubfoldersForPicker: suspend (String, String) -> List<com.example.data.cloud.CloudFileItem> = { _, _ -> emptyList() },
+    onCancelCloudTransfer: (String) -> Unit = {},
+    onDismissCloudTransfer: (String) -> Unit = {},
+    onOpenCloudHub: () -> Unit = {},
+    externalSearchQuery: String = "",
+    externalTypeFilter: com.example.ui.search.UnifiedSearchTypeFilter = com.example.ui.search.UnifiedSearchTypeFilter.ALL,
+    onClearExternalSearch: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
-    val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
-
-    val orderedCategories = listOf(
-        Triple(FileCategory.IMAGES, stringResource(R.string.category_images), Color(0xFF10B981)),
-        Triple(FileCategory.VIDEOS, stringResource(R.string.category_videos), Color(0xFF8B5CF6)),
-        Triple(FileCategory.AUDIO, stringResource(R.string.category_audio), Color(0xFFF59E0B)),
-        Triple(FileCategory.DOCUMENTS, stringResource(R.string.category_documents), Color(0xFF0284C7)),
-        Triple(FileCategory.PDF, stringResource(R.string.category_pdf), Color(0xFFEF4444)),
-        Triple(FileCategory.APK, stringResource(R.string.category_apk), Color(0xFF84CC16)),
-        Triple(FileCategory.ARCHIVES, stringResource(R.string.category_archives), Color(0xFFEC4899)),
-        Triple(FileCategory.APPLICATIONS, stringResource(R.string.category_applications), Color(0xFF6366F1)),
-        Triple(FileCategory.DOWNLOADS, stringResource(R.string.category_downloads), Color(0xFF14B8A6)),
-        Triple(FileCategory.OTHER, stringResource(R.string.category_other_files), Color(0xFF64748B))
-    )
-    val totalIndexed = dashboardStats.totalIndexedBytes.coerceAtLeast(breakdown.values.sum()).coerceAtLeast(1L)
-
-    ToolPageLayout(
-        title = stringResource(R.string.sec_storage_dashboard_title),
-        subtitle = stringResource(R.string.sec_storage_dashboard_sub),
-        icon = Icons.Default.PieChart,
-        iconBg = Color(0xFF3B82F6),
+    StorageManagementScreen(
+        managedSource = managedSource,
+        breakdown = breakdown,
+        storageDevice = storageDevice,
+        onCleanCache = onCleanCache,
         onBack = onBack,
-        actions = {
-            IconButton(onClick = onRescan) {
-                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.sec_storage_rescan_desc), tint = primaryAccent)
-            }
-        },
+        dashboardStats = dashboardStats,
+        scanState = scanState,
+        onRescan = onRescan,
+        hasStoragePermission = hasStoragePermission,
+        onRequestStoragePermission = onRequestStoragePermission,
+        currentPath = currentPath,
+        files = files,
+        onNavigateToFolder = onNavigateToFolder,
+        onNavigateUp = onNavigateUp,
+        onFileClick = onFileClick,
+        onFileFavoriteToggle = onFileFavoriteToggle,
+        onFileMoreClick = onFileMoreClick,
+        onCreateFolder = onCreateFolder,
+        onOpenFullBrowser = onOpenFullBrowser,
+        cloudAccount = cloudAccount,
+        cloudBrowserState = cloudBrowserState,
+        cloudTransfers = cloudTransfers,
+        onNavigateIntoCloudFolder = onNavigateIntoCloudFolder,
+        onNavigateBackCloudFolder = onNavigateBackCloudFolder,
+        onNavigateToCloudBreadcrumb = onNavigateToCloudBreadcrumb,
+        onRefreshCloudFolder = onRefreshCloudFolder,
+        onReconnectCloudAccount = onReconnectCloudAccount,
+        onOpenCloudFile = onOpenCloudFile,
+        onDownloadCloudFile = onDownloadCloudFile,
+        onShareCloudFile = onShareCloudFile,
+        onUploadCloudUri = onUploadCloudUri,
+        onCreateCloudFolder = onCreateCloudFolder,
+        onRenameCloudItem = onRenameCloudItem,
+        onMoveCloudItem = onMoveCloudItem,
+        onCopyCloudItem = onCopyCloudItem,
+        onDeleteCloudItem = onDeleteCloudItem,
+        onListCloudSubfoldersForPicker = onListCloudSubfoldersForPicker,
+        onCancelCloudTransfer = onCancelCloudTransfer,
+        onDismissCloudTransfer = onDismissCloudTransfer,
+        onOpenCloudHub = onOpenCloudHub,
+        externalSearchQuery = externalSearchQuery,
+        externalTypeFilter = externalTypeFilter,
+        onClearExternalSearch = onClearExternalSearch,
         modifier = modifier
-    ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
-        ) {
-            if (scanState.isScanning) {
-                item {
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = primaryAccent.copy(alpha = 0.10f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(scanState.statusMessage, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = primaryAccent)
-                                Text(stringResource(R.string.storage_files_folders_count, scanState.discoveredFilesCount, scanState.discoveredFoldersCount), fontSize = 11.sp)
-                            }
-                            LinearProgressIndicator(
-                                progress = { scanState.progressFraction.coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                                color = primaryAccent
-                            )
-                        }
-                    }
-                }
-            }
-
-            item {
-                StorageBreakdownDonutDashboard(
-                    breakdown = breakdown,
-                    storageDevice = storageDevice,
-                    dashboardStats = dashboardStats,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(stringResource(R.string.sec_storage_usage_cat), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Text(
-                                stringResource(R.string.storage_files_folders_count, dashboardStats.totalFilesCount, dashboardStats.totalFoldersCount),
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        orderedCategories.forEach { (cat, label, color) ->
-                            val bytes = breakdown[cat] ?: 0L
-                            val count = dashboardStats.categoryCounts[cat] ?: 0
-                            val fraction = (bytes.toFloat() / totalIndexed.toFloat()).coerceIn(0f, 1f)
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(color))
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(stringResource(R.string.sec_storage_count_fmt, label, count), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                    }
-                                    Text(
-                                        StorageDevice.formatBytes(bytes),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                                LinearProgressIndicator(
-                                    progress = { fraction },
-                                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
-                                    color = color,
-                                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            item {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
-                        onClick = onRescan,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f).height(48.dp)
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.action_rescan), fontWeight = FontWeight.Bold)
-                    }
-                    Button(
-                        onClick = onCleanCache,
-                        colors = ButtonDefaults.buttonColors(containerColor = primaryAccent),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f).height(48.dp)
-                    ) {
-                        Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.sec_storage_clean_cache), fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-    }
+    )
 }
 
 // 8. LARGE FILES PAGE
@@ -2311,7 +2250,7 @@ fun AllToolsHubPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(
@@ -2362,7 +2301,7 @@ fun AdvancedTransferPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(
@@ -2409,7 +2348,7 @@ fun BatchOperationsPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
 
     ToolPageLayout(

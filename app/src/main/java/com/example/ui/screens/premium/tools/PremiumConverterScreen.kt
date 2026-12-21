@@ -106,9 +106,9 @@ fun PremiumConverterScreen(
     val context = LocalContext.current
     val unifiedShareHandler = com.example.ui.components.LocalUnifiedShareHandler.current
     val scope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val brandBlue = if (isDark) DarkElectricBlue else LightPrimaryBlue
-    val cardBorder = if (isDark) Color(0xFF1E3A8A) else Color(0xFFE2E8F0)
+    val cardBorder = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A) else Color(0xFFE2E8F0)
     val cardBg = if (isDark) Color(0xFF071426).copy(alpha = 0.92f) else Color.White
 
     val regularFiles = remember(allFiles) { allFiles.filter { !it.isDirectory } }

@@ -223,7 +223,7 @@ fun UnifiedSearchBarStrip(
     requestFocusOnMount: Boolean = true,
     accentColor: Color = LocalAppPreferences.current.accentColor
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 

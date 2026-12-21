@@ -93,12 +93,41 @@ class CloudController(
         onNotifyMessage("Google sign-in cancelled")
     }
 
+    fun getActiveConnectedGoogleDriveCount(): Int {
+        return accounts.value.count {
+            it.provider == CloudProvider.GOOGLE_DRIVE && it.status == CloudConnectionStatus.CONNECTED
+        }
+    }
+
+    fun getMaxAllowedGoogleDriveAccounts(): Int {
+        return com.example.data.local.VaultManager(context.applicationContext).getMaxAllowedGoogleDriveAccounts()
+    }
+
+    fun canConnectAnotherGoogleDriveAccount(reconnectAccountId: String? = null): Boolean {
+        val alreadyConnectedTarget = reconnectAccountId != null &&
+            accounts.value.any { it.id == reconnectAccountId && it.status == CloudConnectionStatus.CONNECTED }
+        if (alreadyConnectedTarget) return true
+        return getActiveConnectedGoogleDriveCount() < getMaxAllowedGoogleDriveAccounts()
+    }
+
     fun connectGoogleDriveWithAccessToken(
         accessToken: String,
         loginHintEmail: String = "",
         reconnectAccountId: String? = null,
         onConnected: (CloudAccount) -> Unit = {}
     ) {
+        if (!canConnectAnotherGoogleDriveAccount(reconnectAccountId)) {
+            val maxAllowed = getMaxAllowedGoogleDriveAccounts()
+            val msg = if (maxAllowed <= 1) {
+                "Free accounts can keep 1 active Google Drive account. Become a VIP Member for up to 5 active accounts."
+            } else {
+                "Maximum of $maxAllowed active Google Drive accounts reached. Disconnect an account to connect another."
+            }
+            _isConnectingAuth.value = false
+            _authErrorMessage.value = msg
+            onNotifyMessage(msg)
+            return
+        }
         scope.launch {
             _isConnectingAuth.value = true
             _authErrorMessage.value = null

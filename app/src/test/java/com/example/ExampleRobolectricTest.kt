@@ -167,53 +167,39 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `verify 7-day default trial, offer locking and multi-device exception`() {
+  fun `verify VIP default free state, activation and expiry lifecycle`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
+    context.getSharedPreferences("linkup_vault_prefs", Context.MODE_PRIVATE).edit().clear().commit()
     val vaultManager = com.example.data.local.VaultManager(context)
 
-    // 1. By default on new account: 7-day free trial is running
+    // 1. By default on fresh install: FREE member (no automatic 7-day trial)
+    org.junit.Assert.assertFalse(vaultManager.isTimeOfferActive())
+    org.junit.Assert.assertFalse(vaultManager.isPremiumActive())
+    assertEquals(com.example.data.vip.VipStatus.FREE, vaultManager.getVipStatus())
+
+    // 2. Exactly 3 VIP offers exist; legacy multi-device & 3-month offers are removed
+    assertEquals(3, com.example.data.vip.VipOffer.ALL_OFFERS.size)
+    org.junit.Assert.assertFalse(vaultManager.isPlanAvailable("PLAN_MULTI_DEVICE"))
+    org.junit.Assert.assertFalse(vaultManager.isPlanAvailable("PLAN_3_MONTHS"))
+    assertTrue(vaultManager.isPlanAvailable("vip_monthly"))
+    assertTrue(vaultManager.isPlanAvailable("vip_6_months"))
+    assertTrue(vaultManager.isPlanAvailable("vip_yearly"))
+
+    // 3. Activate VIP Yearly -> active VIP entitlement
+    vaultManager.activateOffer("vip_yearly")
     assertTrue(vaultManager.isTimeOfferActive())
     assertTrue(vaultManager.isPremiumActive())
-    val remainingDays = vaultManager.getOfferRemainingDays()
-    assertTrue(remainingDays in 6..7)
+    assertEquals(com.example.data.vip.VipStatus.VIP, vaultManager.getVipStatus())
+    assertEquals("vip_yearly", vaultManager.getActiveOfferId())
 
-    val activeOffer = vaultManager.getActiveOfferId()
-
-    // 2. Exception: Multi-device offer is ALWAYS available
-    assertTrue(vaultManager.isPlanAvailable("PLAN_MULTI_DEVICE"))
-
-    // 3. Current active offer is available
-    assertTrue(vaultManager.isPlanAvailable(activeOffer))
-
-    // 4. Other time offers are LOCKED while current offer is running
-    val otherPlan = if (activeOffer == "PLAN_1_YEAR") "PLAN_1_MONTH" else "PLAN_1_YEAR"
-    org.junit.Assert.assertFalse(vaultManager.isPlanAvailable(otherPlan))
-
-    // 5. Expire the current offer -> ALL offers reopen!
+    // 4. Expire the current offer -> reverts to EXPIRED and keeps all 3 offers available
     vaultManager.expireCurrentOfferForTesting()
     org.junit.Assert.assertFalse(vaultManager.isTimeOfferActive())
     org.junit.Assert.assertFalse(vaultManager.isPremiumActive())
-    assertTrue(vaultManager.isPlanAvailable("PLAN_1_MONTH"))
-    assertTrue(vaultManager.isPlanAvailable("PLAN_3_MONTHS"))
-    assertTrue(vaultManager.isPlanAvailable("PLAN_6_MONTHS"))
-    assertTrue(vaultManager.isPlanAvailable("PLAN_1_YEAR"))
-    assertTrue(vaultManager.isPlanAvailable("PLAN_MULTI_DEVICE"))
-
-    // 6. User selects and activates a new offer (e.g. 1 Year)
-    vaultManager.activateOffer("PLAN_1_YEAR")
-    assertTrue(vaultManager.isTimeOfferActive())
-    assertEquals("PLAN_1_YEAR", vaultManager.getActiveOfferId())
-
-    // 7. Other time offers are now locked again, while device offer remains open
-    org.junit.Assert.assertFalse(vaultManager.isPlanAvailable("PLAN_1_MONTH"))
-    org.junit.Assert.assertFalse(vaultManager.isPlanAvailable("PLAN_3_MONTHS"))
-    assertTrue(vaultManager.isPlanAvailable("PLAN_1_YEAR"))
-    assertTrue(vaultManager.isPlanAvailable("PLAN_MULTI_DEVICE"))
-
-    // 8. Adding device slots works regardless
-    val initialSlots = vaultManager.getDeviceSlotCount()
-    vaultManager.addDeviceSlot()
-    assertEquals(initialSlots + 1, vaultManager.getDeviceSlotCount())
+    assertEquals(com.example.data.vip.VipStatus.EXPIRED, vaultManager.getVipStatus())
+    assertTrue(vaultManager.isPlanAvailable("vip_monthly"))
+    assertTrue(vaultManager.isPlanAvailable("vip_6_months"))
+    assertTrue(vaultManager.isPlanAvailable("vip_yearly"))
   }
 }
 

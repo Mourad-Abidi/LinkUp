@@ -90,7 +90,7 @@ fun FileItemRow(
     modifier: Modifier = Modifier,
     isHighlighted: Boolean = false
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val appPrefs = LocalAppPreferences.current
     val primaryAccent = appPrefs.accentColor
     val (icon, iconColor) = getFileIcon(item)
@@ -304,8 +304,8 @@ fun FileItemGrid(
 
             Box(
                 modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(iconColor.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -313,28 +313,24 @@ fun FileItemGrid(
                     imageVector = icon,
                     contentDescription = item.extension,
                     tint = iconColor,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(if (item.isDirectory) 24.dp else 20.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             Text(
                 text = displayName,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 2,
+                minLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
-
-            if (appPrefs.displayFileSizes) {
-                Text(
-                    text = item.formattedSize,
-                    fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
     }
 }

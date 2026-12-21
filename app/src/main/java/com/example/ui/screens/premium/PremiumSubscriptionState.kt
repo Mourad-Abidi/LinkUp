@@ -44,7 +44,7 @@ object PremiumToolsCatalog {
         // Tool 2: Premium Wi-Fi Transfer
         PremiumToolDefinition(
             id = "premium_wifi_transfer",
-            title = "Premium Wi-Fi Transfer",
+            title = "VIP Wi-Fi Transfer",
             category = "Sharing & Connectivity",
             description = "Local wireless multi-stream transfer with dynamic pairing credentials, speed measurement, and SHA-256 check.",
             iconName = "WifiTethering",
@@ -118,9 +118,9 @@ object PremiumToolsCatalog {
             id = "cloud_backup_sync",
             title = "Cloud Backup & Sync",
             category = "Security & Cloud",
-            description = "Multi-provider cloud synchronization (Google Drive, OneDrive, LinkUp Cloud) with conflict guards and Wi-Fi restriction.",
+            description = "Multi-account Google Drive synchronization (up to 5 active accounts for VIP) with conflict guards and Wi-Fi restriction.",
             iconName = "CloudSync",
-            capabilities = listOf("Google Drive & OneDrive", "Two-Way Sync", "Wi-Fi Only Mode", "Conflict Guard")
+            capabilities = listOf("Up to 5 Google Drive Accounts", "Two-Way Sync", "Wi-Fi Only Mode", "Conflict Guard")
         ),
         // Tool 11: Advanced Archive Manager
         PremiumToolDefinition(
@@ -145,9 +145,9 @@ object PremiumToolsCatalog {
             id = "block_note",
             title = "Block Note",
             category = "Productivity & Utilities",
-            description = "Premium notebook for rich notes, notebooks, checklists, drawings, and encrypted vault storage.",
+            description = "VIP rich-text notebook with mind maps, freehand drawing, paper styles, per-note lock, PDF export, and offline ZIP backups.",
             iconName = "Edit",
-            capabilities = listOf("Rich Notes", "Notebooks", "Checklists", "Drawing", "Private Vault", "Cloud Backup")
+            capabilities = listOf("Rich Text", "Mind Maps", "Drawing", "Offline ZIP Backup", "Per-Note Lock", "PDF/TXT Export")
         )
     )
 

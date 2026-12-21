@@ -16,6 +16,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter
+import com.example.data.local.VaultManager
 import com.example.data.video.VideoCastDevice
 import com.example.data.video.VideoCastState
 import com.example.data.video.VideoItem
@@ -178,7 +179,18 @@ class VideoCastController(
         }
     }
 
+    private fun isVipAllowed(): Boolean =
+        runCatching { VaultManager(context.applicationContext).isVipActive() }.getOrDefault(false)
+
     fun startDiscovery() {
+        if (!isVipAllowed()) {
+            stopDiscovery()
+            _castState.value = _castState.value.copy(
+                isDiscovering = false,
+                statusMessage = "Video casting is exclusive to LinkUp VIP Members."
+            )
+            return
+        }
         val ready = ensureInitialized()
         if (!ready) return
         val router = mediaRouter ?: return
@@ -240,11 +252,19 @@ class VideoCastController(
         video: VideoItem,
         startPositionMs: Long
     ) {
+        if (!isVipAllowed()) {
+            _castState.value = _castState.value.copy(
+                isConnecting = false,
+                statusMessage = "Video casting is exclusive to LinkUp VIP Members."
+            )
+            return
+        }
         if (!ensureInitialized()) return
         val router = mediaRouter ?: return
         val route = runCatching { router.routes.firstOrNull { it.id == device.id } }.getOrNull()
         if (route == null) {
             _castState.value = _castState.value.copy(
+                isConnecting = false,
                 statusMessage = "${device.name} is no longer available on this Wi-Fi network."
             )
             refreshRoutes()
@@ -289,6 +309,13 @@ class VideoCastController(
     }
 
     fun reconnectLastDevice(video: VideoItem, positionMs: Long) {
+        if (!isVipAllowed()) {
+            _castState.value = _castState.value.copy(
+                isConnecting = false,
+                statusMessage = "Video casting is exclusive to LinkUp VIP Members."
+            )
+            return
+        }
         val last = _castState.value.lastConnectedDevice ?: _castState.value.devices.firstOrNull()
         if (last == null) {
             startDiscovery()

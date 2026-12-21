@@ -35,7 +35,8 @@ import kotlin.math.sin
 
 @Composable
 fun BackgroundAtmosphere(modifier: Modifier = Modifier) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val isGolden = com.example.ui.theme.LocalIsGoldenTheme.current
     val prefs = LocalAppPreferences.current
     val perfProfile = LocalDevicePerformanceProfile.current
     val allowAmbientMotion = rememberAllowAmbientMotion()
@@ -43,17 +44,24 @@ fun BackgroundAtmosphere(modifier: Modifier = Modifier) {
     val bgDrawable = if (isDark) R.drawable.bg_linkup_dark else R.drawable.bg_linkup_light
 
     val context = LocalContext.current
-    val overlayBrush = remember(isDark) {
-        if (isDark) {
-            Brush.verticalGradient(
+    val overlayBrush = remember(isDark, isGolden) {
+        when {
+            isGolden -> Brush.verticalGradient(
+                listOf(
+                    Color(0xFF070709),
+                    Color(0xFF0E0D11),
+                    Color(0xFF141216),
+                    Color(0xFF09080B)
+                )
+            )
+            isDark -> Brush.verticalGradient(
                 listOf(
                     Color(0x66030914),
                     Color(0x99030914),
                     Color(0xCC030914)
                 )
             )
-        } else {
-            Brush.verticalGradient(
+            else -> Brush.verticalGradient(
                 listOf(
                     Color(0x40FFFFFF),
                     Color(0x66EFF9FF),
@@ -64,19 +72,53 @@ fun BackgroundAtmosphere(modifier: Modifier = Modifier) {
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        AsyncImage(
-            model = remember(bgDrawable, perfProfile.backgroundArtworkMaxPx, perfProfile.preferRgb565) {
-                ImageRequest.Builder(context)
-                    .data(bgDrawable)
-                    .size(perfProfile.backgroundArtworkMaxPx)
-                    .allowRgb565(perfProfile.preferRgb565)
-                    .crossfade(false)
-                    .build()
-            },
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
+        if (isGolden) {
+            // Pure luxury obsidian-to-charcoal canvas with subtle metallic gold corner sheen
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(overlayBrush)
+                    .drawWithCache {
+                        val w = size.width.coerceAtLeast(1f)
+                        val h = size.height.coerceAtLeast(1f)
+                        val topRightGlow = Brush.radialGradient(
+                            colors = listOf(
+                                com.example.ui.theme.GoldenPrimary.copy(alpha = 0.14f),
+                                com.example.ui.theme.GoldenChampagne.copy(alpha = 0.05f),
+                                Color.Transparent
+                            ),
+                            center = Offset(w * 0.88f, h * 0.10f),
+                            radius = (w * 0.72f).coerceAtLeast(1f)
+                        )
+                        val bottomLeftGlow = Brush.radialGradient(
+                            colors = listOf(
+                                com.example.ui.theme.GoldenBurnished.copy(alpha = 0.12f),
+                                Color.Transparent
+                            ),
+                            center = Offset(w * 0.12f, h * 0.88f),
+                            radius = (w * 0.65f).coerceAtLeast(1f)
+                        )
+                        onDrawBehind {
+                            drawRect(brush = topRightGlow)
+                            drawRect(brush = bottomLeftGlow)
+                        }
+                    }
+            )
+        } else {
+            AsyncImage(
+                model = remember(bgDrawable, perfProfile.backgroundArtworkMaxPx, perfProfile.preferRgb565) {
+                    ImageRequest.Builder(context)
+                        .data(bgDrawable)
+                        .size(perfProfile.backgroundArtworkMaxPx)
+                        .allowRgb565(perfProfile.preferRgb565)
+                        .crossfade(false)
+                        .build()
+                },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
         if (allowAmbientMotion) {
             val transition = rememberInfiniteTransition(label = "bg_waves")
@@ -84,7 +126,7 @@ fun BackgroundAtmosphere(modifier: Modifier = Modifier) {
                 initialValue = 0f,
                 targetValue = (2 * Math.PI).toFloat(),
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 7000, easing = LinearEasing),
+                    animation = tween(durationMillis = if (isGolden) 9000 else 7000, easing = LinearEasing),
                     repeatMode = RepeatMode.Restart
                 ),
                 label = "wave_phase"
@@ -97,13 +139,18 @@ fun BackgroundAtmosphere(modifier: Modifier = Modifier) {
                         val width = size.width
                         val height = size.height
                         val reusablePath = Path()
-                        val strokeStyle = Stroke(width = 2.5f)
-                        val waveColor = accentColor.copy(alpha = if (isDark) 0.14f else 0.10f)
+                        val strokeStyle = Stroke(width = if (isGolden) 1.8f else 2.5f)
+                        val waveColor = if (isGolden) {
+                            com.example.ui.theme.GoldenChampagne.copy(alpha = 0.13f)
+                        } else {
+                            accentColor.copy(alpha = if (isDark) 0.14f else 0.10f)
+                        }
                         val radialCenter = Offset(width * 0.85f, height * 0.15f)
                         val radialRadius = (width * 0.45f).coerceAtLeast(1f)
                         val radialBrush = Brush.radialGradient(
                             colors = listOf(
-                                accentColor.copy(alpha = if (isDark) 0.16f else 0.08f),
+                                if (isGolden) com.example.ui.theme.GoldenMetallicLight.copy(alpha = 0.11f)
+                                else accentColor.copy(alpha = if (isDark) 0.16f else 0.08f),
                                 Color.Transparent
                             ),
                             center = radialCenter,
@@ -136,12 +183,14 @@ fun BackgroundAtmosphere(modifier: Modifier = Modifier) {
             )
         }
 
-        // Subtle gradient overlay to ensure UI elements and cards have optimal readability
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(overlayBrush)
-        )
+        if (!isGolden) {
+            // Subtle gradient overlay to ensure UI elements and cards have optimal readability
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(overlayBrush)
+            )
+        }
     }
 }
 

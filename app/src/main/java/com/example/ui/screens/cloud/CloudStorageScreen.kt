@@ -131,7 +131,7 @@ fun CloudStorageScreen(
     onClearExternalSearch: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val accentColor = LocalAppPreferences.current.accentColor
     val driveColor = Color(CloudProvider.GOOGLE_DRIVE.brandColorHex)
     val clipboard = LocalClipboardManager.current
@@ -142,16 +142,51 @@ fun CloudStorageScreen(
     var inlineGmailHint by remember { mutableStateOf("") }
     var inlineEmailError by remember { mutableStateOf<String?>(null) }
 
+    val vaultManager = remember(context) { com.example.data.local.VaultManager(context.applicationContext) }
+    val isVipActive = remember(accounts) { vaultManager.isVipActive() }
+    val maxDriveAccounts = if (isVipActive) {
+        com.example.data.vip.VipConstants.VIP_MAX_GOOGLE_DRIVE_ACCOUNTS
+    } else {
+        com.example.data.vip.VipConstants.FREE_MAX_GOOGLE_DRIVE_ACCOUNTS
+    }
+    val activeConnectedDriveCount = remember(accounts) {
+        accounts.count {
+            it.provider == CloudProvider.GOOGLE_DRIVE &&
+                it.status == com.example.data.cloud.CloudConnectionStatus.CONNECTED
+        }
+    }
+    val hasDriveSlotAvailable = activeConnectedDriveCount < maxDriveAccounts
+    var showVipLimitNotice by remember { mutableStateOf<String?>(null) }
+
     val openConnectDialog: () -> Unit = {
-        modalReconnectAccount = null
-        onClearAuthError()
-        showConnectDialog = true
+        if (!hasDriveSlotAvailable) {
+            showVipLimitNotice = if (isVipActive) {
+                "Maximum of $maxDriveAccounts active Google Drive accounts reached. Disconnect an account to free a slot."
+            } else {
+                "Free accounts can keep 1 active Google Drive account connected. Become a VIP Member for up to 5 active accounts."
+            }
+        } else {
+            showVipLimitNotice = null
+            modalReconnectAccount = null
+            onClearAuthError()
+            showConnectDialog = true
+        }
     }
 
     val openReconnectDialog: (CloudAccount) -> Unit = { acc ->
-        modalReconnectAccount = acc
-        onClearAuthError()
-        showConnectDialog = true
+        val alreadyConnected = acc.status == com.example.data.cloud.CloudConnectionStatus.CONNECTED
+        if (!alreadyConnected && !hasDriveSlotAvailable) {
+            showVipLimitNotice = if (isVipActive) {
+                "Maximum of $maxDriveAccounts active Google Drive accounts reached. Disconnect an active account before reconnecting this one."
+            } else {
+                "Free accounts can keep 1 active Google Drive account connected. Disconnect your current account or become a VIP Member for up to 5 active accounts."
+            }
+        } else {
+            showVipLimitNotice = null
+            modalReconnectAccount = acc
+            onClearAuthError()
+            showConnectDialog = true
+        }
     }
 
     val activeBrowserAccount = remember(accounts, browserState.activeAccountId) {
@@ -197,11 +232,7 @@ fun CloudStorageScreen(
             title = stringResource(R.string.cloud_storage_title),
             icon = Icons.Default.CloudQueue,
             iconBg = driveColor,
-            subtitle = if (accounts.isEmpty()) {
-                stringResource(R.string.cloud_accounts_subtitle_empty)
-            } else {
-                stringResource(R.string.cloud_accounts_subtitle_count_fmt, accounts.size)
-            },
+            subtitle = "$activeConnectedDriveCount / $maxDriveAccounts active Google Drive account${if (maxDriveAccounts > 1) "s" else ""}",
             onBack = onBackToQuickAccess,
             actions = {
                 if (accounts.isNotEmpty()) {
@@ -224,6 +255,54 @@ fun CloudStorageScreen(
                 contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isVipActive) Color(0xFFF59E0B).copy(alpha = 0.14f) else driveColor.copy(alpha = 0.10f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(
+                                1.dp,
+                                if (isVipActive) Color(0xFFFBBF24).copy(alpha = 0.55f) else driveColor.copy(alpha = 0.3f),
+                                RoundedCornerShape(14.dp)
+                            )
+                            .testTag("cloud_drive_quota_banner")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = if (isVipActive) {
+                                    "VIP Google Drive Slots: $activeConnectedDriveCount / $maxDriveAccounts Active"
+                                } else {
+                                    "Free Google Drive Slots: $activeConnectedDriveCount / $maxDriveAccounts Active"
+                                },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isVipActive && isDark) Color(0xFFFDE68A) else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (isVipActive) {
+                                    "Only actively connected accounts count toward your limit. Existing accounts are never deleted on expiry."
+                                } else {
+                                    "Become a VIP Member to connect up to 5 active Google Drive accounts simultaneously."
+                                },
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (showVipLimitNotice != null) {
+                                Text(
+                                    text = showVipLimitNotice!!,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFFF59E0B),
+                                    modifier = Modifier.testTag("cloud_drive_limit_notice")
+                                )
+                            }
+                        }
+                    }
+                }
                 if (activeTransfers.isNotEmpty()) {
                     item {
                         Text(

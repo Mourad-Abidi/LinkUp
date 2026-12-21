@@ -152,7 +152,7 @@ fun ScanConvertScreen(
 ) {
     val context = LocalContext.current
     val unifiedShareHandler = com.example.ui.components.LocalUnifiedShareHandler.current
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val primaryColor = if (isDark) DarkElectricBlue else LightPrimaryBlue
     val scope = rememberCoroutineScope()
 
@@ -392,7 +392,7 @@ fun ScanConvertScreen(
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                Text("Premium Tool Locked", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text("VIP Tool Locked", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 Text("Upgrade to unlock multi-page scanner & OCR export", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -853,11 +853,11 @@ private fun ScanHomePage(
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isDark) Color(0xFF0F1E36).copy(alpha = 0.9f) else Color(0xFFF0F7FF)
+                    containerColor = if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenSurface else if (isDark) Color(0xFF0F1E36).copy(alpha = 0.9f) else Color(0xFFF0F7FF)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFBFDBFE), RoundedCornerShape(16.dp))
+                    .border(1.dp, if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.5f) else Color(0xFFBFDBFE), RoundedCornerShape(16.dp))
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),

@@ -8,7 +8,7 @@
     <string name="nav_tools">Herramientas</string>
     <string name="nav_settings">Ajustes</string>
     <string name="action_search">Buscar</string>
-    <string name="action_premium">Premium</string>
+    <string name="action_premium">VIP</string>
 
     <string name="action_cancel">Cancelar</string>
     <string name="action_save">Guardar</string>

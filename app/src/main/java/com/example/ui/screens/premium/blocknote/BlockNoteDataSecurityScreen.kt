@@ -1,9 +1,12 @@
 package com.example.ui.screens.premium.blocknote
 
+import android.net.Uri
+import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,23 +19,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,32 +41,43 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.local.BackupValidationResult
+import com.example.data.local.BlockNoteBackupEntry
+import com.example.data.local.BlockNoteBackupManager
+import com.example.data.local.BlockNoteStorageManager
 import com.example.data.local.NoteRepository
 import com.example.data.model.Note
 import com.example.share.util.ShareSoundManager
-import com.example.ui.components.GlassmorphicBadge
+import com.example.util.BiometricAuthHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun BlockNoteDataSecurityScreen(
@@ -79,16 +89,56 @@ fun BlockNoteDataSecurityScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var selectedTab by remember { mutableStateOf(0) }
-    val tabs = listOf("Private", "Archive", "Trash", "Backup", "Sync")
+    var selectedTab by remember { mutableIntStateOf(0) }
+    val tabs = listOf("Locked", "Archive", "Trash", "Backups")
 
     val privateNotes by noteRepository.privateNotes.collectAsState(initial = emptyList())
     val archivedNotes by noteRepository.archivedNotes.collectAsState(initial = emptyList())
     val trashedNotes by noteRepository.trashedNotes.collectAsState(initial = emptyList())
 
+    var backups by remember { mutableStateOf<List<BlockNoteBackupEntry>>(emptyList()) }
     var showEmptyTrashDialog by remember { mutableStateOf(false) }
-    var restoreJsonText by remember { mutableStateOf("") }
-    var showRestoreDialog by remember { mutableStateOf(false) }
+    var pendingRestoreFile by remember { mutableStateOf<File?>(null) }
+    var pendingValidation by remember { mutableStateOf<BackupValidationResult?>(null) }
+    var pendingDeleteBackup by remember { mutableStateOf<BlockNoteBackupEntry?>(null) }
+
+    fun reloadBackups() {
+        scope.launch {
+            backups = withContext(Dispatchers.IO) { BlockNoteBackupManager.listBackups(context) }
+        }
+    }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 3) {
+            reloadBackups()
+        }
+    }
+
+    val importZipLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val copied = withContext(Dispatchers.IO) {
+                    val backupsDir = BlockNoteStorageManager.getSubfolder(context, com.example.data.local.BlocNoteSubfolder.BACKUPS)
+                    val dest = File(backupsDir, "imported_backup_${System.currentTimeMillis()}.zip")
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        FileOutputStream(dest).use { output -> input.copyTo(output) }
+                    }
+                    dest
+                }
+                val validation = BlockNoteBackupManager.validateBackup(copied)
+                if (!validation.isValid) {
+                    copied.delete()
+                    onShowMessage("Invalid backup ZIP: ${validation.errorMessage}")
+                } else {
+                    reloadBackups()
+                    pendingRestoreFile = copied
+                    pendingValidation = validation
+                }
+            }
+        }
+    }
 
     BackHandler { onBack() }
 
@@ -99,28 +149,26 @@ fun BlockNoteDataSecurityScreen(
             .padding(14.dp)
             .testTag("block_note_data_security_screen")
     ) {
-        // Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = onBack, modifier = Modifier.testTag("security_back_btn")) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Privacy & Storage", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Vault, Trash & Backups", fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
         }
 
-        // Tabs
         ScrollableTabRow(
             selectedTabIndex = selectedTab,
             containerColor = Color.Transparent,
             edgePadding = 0.dp,
-            contentColor = Color(0xFF6366F1),
-            modifier = Modifier.padding(vertical = 8.dp)
+            contentColor = Color(0xFF0284C7),
+            modifier = Modifier.padding(vertical = 6.dp)
         ) {
             tabs.forEachIndexed { index, title ->
                 Tab(
@@ -132,10 +180,11 @@ fun BlockNoteDataSecurityScreen(
                     text = {
                         Text(
                             text = title,
-                            fontSize = 12.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal
                         )
-                    }
+                    },
+                    modifier = Modifier.testTag("security_tab_${title.lowercase()}")
                 )
             }
         }
@@ -144,26 +193,26 @@ fun BlockNoteDataSecurityScreen(
 
         when (selectedTab) {
             0 -> {
-                // Tab 0: Private Notes
+                // Tab 0: Locked Notes
                 Column(modifier = Modifier.fillMaxSize()) {
                     Text(
-                        text = "Encrypted & locked notes protected from unauthorized access.",
+                        text = "Locked notes require Fingerprint or Device PIN / Password to open or unlock individually.",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(10.dp))
 
                     if (privateNotes.isEmpty()) {
-                        EmptyStateNotice("No private notes locked.")
+                        EmptyStateNotice("No locked notes.")
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(privateNotes) { note ->
+                            items(privateNotes, key = { it.id }) { note ->
                                 Card(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+                                        .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.3f), RoundedCornerShape(12.dp))
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -172,28 +221,32 @@ fun BlockNoteDataSecurityScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                                             Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
                                             Spacer(modifier = Modifier.width(10.dp))
                                             Column {
-                                                Text(note.title.ifBlank { "Untitled" }, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                                Text("Protected in vault", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text(note.title.ifBlank { "Untitled" }, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                                                Text("Protected individually", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         }
-
                                         Row {
-                                            TextButton(onClick = {
-                                                ShareSoundManager.playClick()
-                                                onOpenNote(note)
-                                            }) {
-                                                Text("View", fontSize = 11.sp, color = Color(0xFF6366F1))
+                                            TextButton(onClick = { onOpenNote(note) }) {
+                                                Text("Open", fontSize = 12.sp, color = Color(0xFF0284C7))
                                             }
                                             IconButton(onClick = {
-                                                ShareSoundManager.playClick()
-                                                scope.launch { noteRepository.toggleLock(note) }
-                                                onShowMessage("Unlocked note")
+                                                BiometricAuthHelper.authenticate(
+                                                    context = context,
+                                                    title = "Unlock Note",
+                                                    subtitle = "Verify identity to remove lock from \"${note.title.ifBlank { "Note" }}\"",
+                                                    allowDeviceCredential = true,
+                                                    onSuccess = {
+                                                        scope.launch { noteRepository.setLocked(note, false) }
+                                                        onShowMessage("Note unlocked")
+                                                    },
+                                                    onError = { onShowMessage(it) }
+                                                )
                                             }) {
-                                                Icon(Icons.Default.LockOpen, contentDescription = "Unlock", modifier = Modifier.size(16.dp))
+                                                Icon(Icons.Default.LockOpen, contentDescription = "Remove lock", modifier = Modifier.size(18.dp))
                                             }
                                         }
                                     }
@@ -207,19 +260,18 @@ fun BlockNoteDataSecurityScreen(
                 // Tab 1: Archive
                 Column(modifier = Modifier.fillMaxSize()) {
                     Text(
-                        text = "Archived notes hidden from Home without being deleted.",
+                        text = "Archived notes hidden from main feed without deleting files.",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(10.dp))
-
                     if (archivedNotes.isEmpty()) {
                         EmptyStateNotice("No archived notes.")
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(archivedNotes) { note ->
+                            items(archivedNotes, key = { it.id }) { note ->
                                 Card(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -231,20 +283,18 @@ fun BlockNoteDataSecurityScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(note.title.ifBlank { "Untitled" }, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                            Text(note.notebookName, fontSize = 11.sp, color = Color(0xFF6366F1))
+                                            Text(note.title.ifBlank { "Untitled" }, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                                            Text(note.notebookName, fontSize = 11.sp, color = Color(0xFF0284C7))
                                         }
-
                                         Button(
                                             onClick = {
-                                                ShareSoundManager.playClick()
                                                 scope.launch { noteRepository.unarchiveNote(note) }
                                                 onShowMessage("Restored to ${note.notebookName}")
                                             },
                                             shape = RoundedCornerShape(8.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6366F1))
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7))
                                         ) {
-                                            Text("Unarchive", fontSize = 11.sp)
+                                            Text("Restore", fontSize = 11.5.sp)
                                         }
                                     }
                                 }
@@ -261,26 +311,24 @@ fun BlockNoteDataSecurityScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "${trashedNotes.size} notes in trash",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Text("${trashedNotes.size} notes in trash", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (trashedNotes.isNotEmpty()) {
-                            TextButton(onClick = { showEmptyTrashDialog = true }) {
-                                Text("Empty Trash", fontSize = 11.sp, color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                            TextButton(
+                                onClick = { showEmptyTrashDialog = true },
+                                modifier = Modifier.testTag("empty_trash_btn")
+                            ) {
+                                Text("Empty Trash", fontSize = 12.sp, color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
-
                     if (trashedNotes.isEmpty()) {
                         EmptyStateNotice("Trash is empty.")
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(trashedNotes) { note ->
+                            items(trashedNotes, key = { it.id }) { note ->
                                 Card(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -292,34 +340,33 @@ fun BlockNoteDataSecurityScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(note.title.ifBlank { "Untitled" }, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                            Text("Deleted item", fontSize = 10.sp, color = Color(0xFFEF4444))
+                                            Text(note.title.ifBlank { "Untitled" }, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                                            Text("In Trash", fontSize = 11.sp, color = Color(0xFFEF4444))
                                         }
-
                                         Row {
                                             IconButton(onClick = {
-                                                ShareSoundManager.playClick()
                                                 scope.launch { noteRepository.restoreFromTrash(note) }
-                                                onShowMessage("Restored note")
+                                                onShowMessage("Restored from Trash")
                                             }) {
-                                                Icon(Icons.Default.Restore, contentDescription = "Restore", tint = Color(0xFF10B981))
+                                                Icon(Icons.Default.Restore, contentDescription = "Restore note", tint = Color(0xFF10B981))
                                             }
                                             IconButton(onClick = {
-                                                com.example.util.BiometricAuthHelper.authenticate(
+                                                BiometricAuthHelper.authenticate(
                                                     context = context,
                                                     title = "Delete Note Permanently",
-                                                    subtitle = "Confirm with Fingerprint or Face ID to delete from Trash",
-                                                    negativeButtonText = "Cancel",
+                                                    subtitle = "Confirm identity to permanently erase note",
+                                                    allowDeviceCredential = true,
                                                     onSuccess = {
-                                                        ShareSoundManager.playTransferError()
-                                                        scope.launch { noteRepository.deleteNote(note) }
+                                                        scope.launch {
+                                                            noteRepository.deleteNote(note)
+                                                            BlockNoteStorageManager.deleteRichNoteFiles(context, note.id)
+                                                        }
                                                         onShowMessage("Permanently deleted")
                                                     },
-                                                    onError = { err -> onShowMessage(err) },
-                                                    onCancel = { onShowMessage("Fingerprint or Face ID authentication required.") }
+                                                    onError = { onShowMessage(it) }
                                                 )
                                             }) {
-                                                Icon(Icons.Default.DeleteForever, contentDescription = "Delete", tint = Color(0xFFEF4444))
+                                                Icon(Icons.Default.DeleteForever, contentDescription = "Delete forever", tint = Color(0xFFEF4444))
                                             }
                                         }
                                     }
@@ -330,120 +377,118 @@ fun BlockNoteDataSecurityScreen(
                 }
             }
             3 -> {
-                // Tab 3: Backup & Restore
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                // Tab 3: Offline ZIP Backups (Linkup/Bloc Note/Backups/)
+                Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF6366F1).copy(alpha = 0.12f)),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF0284C7).copy(alpha = 0.12f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("Export Complete Backup", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6366F1))
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                "Create a JSON backup file containing all notes, notebooks, tags, and checklists.",
-                                fontSize = 11.sp,
+                                "Offline ZIP Backup & Restore",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF0284C7)
+                            )
+                            Text(
+                                "Bundles text, rich formatting, checklists, images, drawings, mind maps, folders, and appearance inside Linkup/Bloc Note/Backups/.",
+                                fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Button(
-                                onClick = {
-                                    scope.launch {
-                                        val json = noteRepository.exportBackupJson()
-                                        ShareSoundManager.playTransferSuccess()
-                                        onShowMessage("Backup created (${json.length} bytes)")
-                                    }
-                                },
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6366F1))
-                            ) {
-                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Create Backup")
-                            }
-                        }
-                    }
-
-                    Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("Restore from Backup", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Text(
-                                "Import notes, notebooks, and checklists from a previously exported backup.",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Button(
-                                onClick = { showRestoreDialog = true },
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
-                            ) {
-                                Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Restore Backup")
-                            }
-                        }
-                    }
-                }
-            }
-            4 -> {
-                // Tab 4: Cloud Sync
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, Color(0xFF10B981).copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.CloudDone, contentDescription = null, tint = Color(0xFF10B981))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Local Storage Active", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        scope.launch {
+                                            BlockNoteBackupManager.backupAllNotes(
+                                                context = context,
+                                                noteRepository = noteRepository
+                                            ).onSuccess { file ->
+                                                reloadBackups()
+                                                ShareSoundManager.playTransferSuccess()
+                                                onShowMessage("Backup created: ${file.name}")
+                                            }.onFailure { err ->
+                                                onShowMessage("Backup failed: ${err.localizedMessage}")
+                                            }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                                    modifier = Modifier.testTag("backup_create_full_btn")
+                                ) {
+                                    Icon(Icons.Default.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Backup All", fontSize = 12.sp)
                                 }
-                                GlassmorphicBadge(text = "OFFLINE-READY", badgeColor = Color(0xFF10B981))
+                                OutlinedButton(
+                                    onClick = { importZipLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Import ZIP", fontSize = 12.sp)
+                                }
                             }
-                            Text(
-                                "All notes and notebooks are encrypted and securely stored on-device. Fully functional without internet connectivity.",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        }
+                    }
 
-                            Button(
-                                onClick = {
-                                    ShareSoundManager.playDeviceFound()
-                                    onShowMessage("Synchronized local database")
-                                },
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
-                            ) {
-                                Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Sync Now")
+                    if (backups.isEmpty()) {
+                        EmptyStateNotice("No backup ZIP files yet in Linkup/Bloc Note/Backups/.")
+                    } else {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(backups, key = { it.file.absolutePath }) { entry ->
+                                val dateStr = remember(entry.createdAtMillis) {
+                                    SimpleDateFormat("MMM d, yyyy HH:mm", Locale.getDefault()).format(Date(entry.createdAtMillis))
+                                }
+                                val sizeStr = remember(entry.sizeBytes) {
+                                    Formatter.formatShortFileSize(context, entry.sizeBytes)
+                                }
+                                Card(
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("backup_entry_${entry.name}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                            Icon(Icons.Default.FolderZip, contentDescription = null, tint = Color(0xFF0284C7))
+                                            Spacer(modifier = Modifier.width(10.dp))
+                                            Column {
+                                                Text(entry.name, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                                Text("${entry.noteCount} notes • $sizeStr • $dateStr", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                        Row {
+                                            TextButton(
+                                                onClick = {
+                                                    scope.launch {
+                                                        val file = entry.file
+                                                        val validation = BlockNoteBackupManager.validateBackup(file)
+                                                        if (!validation.isValid) {
+                                                            onShowMessage("Backup invalid: ${validation.errorMessage}")
+                                                        } else {
+                                                            pendingRestoreFile = file
+                                                            pendingValidation = validation
+                                                        }
+                                                    }
+                                                },
+                                                modifier = Modifier.testTag("backup_restore_${entry.name}")
+                                            ) {
+                                                Text("Restore", fontSize = 12.sp, color = Color(0xFF10B981), fontWeight = FontWeight.Bold)
+                                            }
+                                            IconButton(onClick = { pendingDeleteBackup = entry }) {
+                                                Icon(Icons.Default.Delete, contentDescription = "Delete backup", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -452,92 +497,130 @@ fun BlockNoteDataSecurityScreen(
         }
     }
 
-    // Empty Trash Confirmation
-    if (showEmptyTrashDialog) {
+    // Overwrite Confirmation Before Restoring Backup
+    val restoreTarget = pendingRestoreFile
+    val validation = pendingValidation
+    if (restoreTarget != null && validation != null) {
         AlertDialog(
-            onDismissRequest = { showEmptyTrashDialog = false },
-            title = { Text("Empty Trash", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+            onDismissRequest = {
+                pendingRestoreFile = null
+                pendingValidation = null
+            },
+            title = { Text("Restore Backup (${validation.noteCount} Notes)", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "Permanently delete all items in Trash? This action cannot be undone and requires Fingerprint or Face ID authentication.",
+                    "Do you want to overwrite existing notes that share the same title & notebook, or keep existing notes and restore only missing items?",
                     fontSize = 13.sp
                 )
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        showEmptyTrashDialog = false
-                        com.example.util.BiometricAuthHelper.authenticate(
-                            context = context,
-                            title = "Empty Notes Trash",
-                            subtitle = "Confirm with Fingerprint or Face ID to permanently delete all notes",
-                            negativeButtonText = "Cancel",
-                            onSuccess = {
-                                ShareSoundManager.playTransferError()
-                                scope.launch { noteRepository.emptyTrash() }
-                                onShowMessage("Trash emptied")
-                            },
-                            onError = { err -> onShowMessage(err) },
-                            onCancel = { onShowMessage("Fingerprint or Face ID authentication required.") }
-                        )
+                        val file = restoreTarget
+                        pendingRestoreFile = null
+                        pendingValidation = null
+                        scope.launch {
+                            BlockNoteBackupManager.restoreBackup(context, file, noteRepository, overwriteExisting = true)
+                                .onSuccess { res ->
+                                    ShareSoundManager.playTransferSuccess()
+                                    onShowMessage("Restored ${res.restoredNotesCount} notes & ${res.restoredFoldersCount} folders")
+                                }
+                                .onFailure { onShowMessage("Restore failed: ${it.localizedMessage}") }
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
-                    shape = RoundedCornerShape(8.dp)
+                    modifier = Modifier.testTag("backup_overwrite_btn")
+                ) {
+                    Text("Overwrite Existing")
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            val file = restoreTarget
+                            pendingRestoreFile = null
+                            pendingValidation = null
+                            scope.launch {
+                                BlockNoteBackupManager.restoreBackup(context, file, noteRepository, overwriteExisting = false)
+                                    .onSuccess { res ->
+                                        ShareSoundManager.playTransferSuccess()
+                                        onShowMessage("Restored ${res.restoredNotesCount} new notes")
+                                    }
+                                    .onFailure { onShowMessage("Restore failed: ${it.localizedMessage}") }
+                            }
+                        },
+                        modifier = Modifier.testTag("backup_keep_existing_btn")
+                    ) {
+                        Text("Keep Existing")
+                    }
+                    TextButton(onClick = {
+                        pendingRestoreFile = null
+                        pendingValidation = null
+                    }) {
+                        Text("Cancel")
+                    }
+                }
+            },
+            modifier = Modifier.testTag("backup_restore_confirm_dialog")
+        )
+    }
+
+    pendingDeleteBackup?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteBackup = null },
+            title = { Text("Delete Backup?", fontWeight = FontWeight.Bold) },
+            text = { Text("Delete \"${entry.name}\" from Linkup/Bloc Note/Backups/?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        BlockNoteBackupManager.deleteBackup(entry.file)
+                        pendingDeleteBackup = null
+                        reloadBackups()
+                        onShowMessage("Backup deleted")
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteBackup = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showEmptyTrashDialog) {
+        AlertDialog(
+            onDismissRequest = { showEmptyTrashDialog = false },
+            title = { Text("Empty Trash", fontWeight = FontWeight.Bold) },
+            text = { Text("Permanently delete all notes in Trash? Requires Fingerprint or Device PIN.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showEmptyTrashDialog = false
+                        BiometricAuthHelper.authenticate(
+                            context = context,
+                            title = "Empty Bloc Note Trash",
+                            subtitle = "Verify identity to permanently delete trashed notes",
+                            allowDeviceCredential = true,
+                            onSuccess = {
+                                scope.launch {
+                                    trashedNotes.forEach { BlockNoteStorageManager.deleteRichNoteFiles(context, it.id) }
+                                    noteRepository.emptyTrash()
+                                }
+                                onShowMessage("Trash emptied")
+                            },
+                            onError = { onShowMessage(it) }
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
                 ) {
                     Text("Delete All")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showEmptyTrashDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    // Restore Backup Dialog
-    if (showRestoreDialog) {
-        AlertDialog(
-            onDismissRequest = { showRestoreDialog = false },
-            title = { Text("Restore Backup", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Paste JSON backup data below:", fontSize = 12.sp)
-                    OutlinedTextField(
-                        value = restoreJsonText,
-                        onValueChange = { restoreJsonText = it },
-                        placeholder = { Text("{\"version\":1, \"notes\":[...]}", fontSize = 11.sp) },
-                        minLines = 4,
-                        maxLines = 6,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        scope.launch {
-                            val count = noteRepository.restoreBackupJson(restoreJsonText)
-                            if (count > 0) {
-                                ShareSoundManager.playTransferSuccess()
-                                onShowMessage("Restored $count notes successfully")
-                                showRestoreDialog = false
-                                restoreJsonText = ""
-                            } else {
-                                onShowMessage("Invalid backup JSON")
-                            }
-                        }
-                    },
-                    shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488))
-                ) {
-                    Text("Import")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRestoreDialog = false }) {
-                    Text("Cancel")
-                }
+                TextButton(onClick = { showEmptyTrashDialog = false }) { Text("Cancel") }
             }
         )
     }
@@ -551,10 +634,6 @@ private fun EmptyStateNotice(message: String) {
             .padding(vertical = 40.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = message,
-            fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Text(text = message, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

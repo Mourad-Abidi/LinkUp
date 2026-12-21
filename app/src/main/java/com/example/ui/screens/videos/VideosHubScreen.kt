@@ -147,9 +147,18 @@ fun VideosHubScreen(
     onCreateFolder: suspend (String, String) -> File? = { _, _ -> null },
     externalSearchQuery: String = "",
     onClearExternalSearch: () -> Unit = {},
-    onOpenAppSettings: () -> Unit = {}
+    onOpenAppSettings: () -> Unit = {},
+    isVipActive: Boolean? = null,
+    onOpenPremium: () -> Unit = {}
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val resolvedIsVip = isVipActive ?: remember(context) {
+        runCatching { com.example.data.local.VaultManager(context.applicationContext).isVipActive() }.getOrDefault(false)
+    }
+    var showBgVipPreview by remember { mutableStateOf(false) }
+    var showCastVipPreview by remember { mutableStateOf(false) }
+
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val accent = LocalAppPreferences.current.accentColor
 
     var selectedCategory by remember(initialCategory) { mutableStateOf(initialCategory) }
@@ -263,12 +272,12 @@ fun VideosHubScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(
-                        if (isDark) Color(0xFF0F1E36).copy(alpha = 0.85f)
+                        if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenSurface else if (isDark) Color(0xFF0F1E36).copy(alpha = 0.85f)
                         else Color(0xFFE2EDF8).copy(alpha = 0.75f)
                     )
                     .border(
                         1.dp,
-                        if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f)
+                        if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f)
                         else Color.White.copy(alpha = 0.85f),
                         RoundedCornerShape(14.dp)
                     )
@@ -436,8 +445,12 @@ fun VideosHubScreen(
                             val next = speeds[(idx + 1) % speeds.size]
                             onSpeedChange(next)
                         },
-                        onOpenCast = { showCastDialog = true },
-                        onPlayInBackground = onPlayInBackground,
+                        onOpenCast = {
+                            if (!resolvedIsVip) showCastVipPreview = true else showCastDialog = true
+                        },
+                        onPlayInBackground = {
+                            if (!resolvedIsVip) showBgVipPreview = true else onPlayInBackground()
+                        },
                         onMoveToVideos = { s -> onAssignCategory(s, VideoCategory.VIDEOS) },
                         onAddToFilms = { s -> onAssignCategory(s, VideoCategory.FILMS) },
                         onResetToAuto = { s -> onResetCategory(s) },
@@ -547,6 +560,47 @@ fun VideosHubScreen(
             onSeekCast = onSeekCast,
             onDisconnect = onDisconnectCast,
             onDismiss = { showCastDialog = false }
+        )
+    }
+
+    if (showBgVipPreview) {
+        com.example.ui.screens.premium.VipExclusiveFeatureDialog(
+            featureTitle = "Background Video Playback",
+            featureSubtitle = "Keep videos playing continuously while switching apps or turning off your screen.",
+            featureIcon = Icons.Default.Headphones,
+            benefits = listOf(
+                "Continuous audio playback in the background",
+                "Android notification shade & lock-screen media controls",
+                "Instant Play, Pause, Previous, Next & Close actions",
+                "Screen-Off battery-saving listening mode"
+            ),
+            onBecomeVip = {
+                showBgVipPreview = false
+                onOpenPremium()
+            },
+            onDismiss = { showBgVipPreview = false },
+            testTagPrefix = "vip_background_preview"
+        )
+    }
+
+    if (showCastVipPreview) {
+        com.example.ui.screens.premium.VipExclusiveFeatureDialog(
+            featureTitle = "Video Casting to TV",
+            featureSubtitle = "Cast local LinkUp videos directly to compatible Google Cast & Android TV devices on your Wi-Fi network.",
+            featureIcon = Icons.Default.CastConnected,
+            benefits = listOf(
+                "Discover Google Cast & Android TV screens on the same Wi-Fi",
+                "Play, pause, seek, volume, mute & TV subtitle controls",
+                "Seamless reconnect and local resume on disconnect",
+                "Compatible with MP4, WebM & MKV (receiver-dependent)"
+            ),
+            compatibilityNote = "Requires Google Play Services and both devices on the same Wi-Fi network.",
+            onBecomeVip = {
+                showCastVipPreview = false
+                onOpenPremium()
+            },
+            onDismiss = { showCastVipPreview = false },
+            testTagPrefix = "vip_cast_preview"
         )
     }
 }
@@ -1733,31 +1787,43 @@ private fun ShortsFeedSection(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                IconButton(
-                    onClick = onOpenCast,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f))
-                ) {
-                    Icon(
-                        imageVector = if (castState.isCasting) Icons.Default.CastConnected else Icons.Default.Cast,
-                        contentDescription = stringResource(R.string.video_cast_to_tv),
-                        tint = if (castState.isCasting) accent else Color.White
-                    )
+                Box(contentAlignment = Alignment.Center) {
+                    IconButton(
+                        onClick = onOpenCast,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.55f))
+                            .border(1.dp, com.example.ui.theme.VipGoldLight.copy(alpha = 0.7f), CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = if (castState.isCasting) Icons.Default.CastConnected else Icons.Default.Cast,
+                            contentDescription = stringResource(R.string.video_cast_to_tv),
+                            tint = if (castState.isCasting) com.example.ui.theme.VipGoldBright else com.example.ui.theme.VipGoldLight
+                        )
+                    }
+                    Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                        com.example.ui.screens.premium.VipCrownBadge(label = "VIP", compact = true)
+                    }
                 }
-                IconButton(
-                    onClick = onPlayInBackground,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(accent.copy(alpha = 0.85f))
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Headphones,
-                        contentDescription = stringResource(R.string.video_play_in_background),
-                        tint = Color.White
-                    )
+                Box(contentAlignment = Alignment.Center) {
+                    IconButton(
+                        onClick = onPlayInBackground,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(com.example.ui.screens.premium.vipGoldGradientBrush())
+                            .border(1.dp, com.example.ui.theme.VipGoldBright, CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Headphones,
+                            contentDescription = stringResource(R.string.video_play_in_background),
+                            tint = com.example.ui.theme.GoldenOnPrimary
+                        )
+                    }
+                    Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                        com.example.ui.screens.premium.VipCrownBadge(label = "VIP", compact = true)
+                    }
                 }
                 Box {
                     IconButton(
@@ -1931,7 +1997,7 @@ fun BackgroundVideoMiniBar(
 ) {
     val video = playbackState.currentVideo ?: return
     val accent = LocalAppPreferences.current.accentColor
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
 
     Surface(
         modifier = modifier

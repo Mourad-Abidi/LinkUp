@@ -86,7 +86,7 @@ fun LanguageSelectionOnboardingScreen(
     onContinue: () -> Unit,
     onBack: () -> Unit
 ) {
-    val isDark = MaterialTheme.colorScheme.background == DarkPrimaryBackground
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
     val prefs = LocalAppPreferences.current
     val primaryAccent = prefs.accentColor
     val secondaryAccent = MaterialTheme.colorScheme.secondary
@@ -257,17 +257,23 @@ fun LanguageSelectionOnboardingScreen(
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = primaryAccent,
-                        unfocusedBorderColor = if (isDark) {
+                        unfocusedBorderColor = if (com.example.ui.theme.LocalIsGoldenTheme.current) {
+                            com.example.ui.theme.GoldenDivider
+                        } else if (isDark) {
                             Color(0xFF1E3A8A).copy(alpha = 0.55f)
                         } else {
                             Color.White.copy(alpha = 0.85f)
                         },
-                        focusedContainerColor = if (isDark) {
+                        focusedContainerColor = if (com.example.ui.theme.LocalIsGoldenTheme.current) {
+                            com.example.ui.theme.GoldenElevatedSurface.copy(alpha = if (prefs.frostedGlassEnabled) 0.88f else 0.96f)
+                        } else if (isDark) {
                             Color(0xFF0E2A4C).copy(alpha = if (prefs.frostedGlassEnabled) 0.72f else 0.94f)
                         } else {
                             Color.White.copy(alpha = if (prefs.frostedGlassEnabled) 0.45f else 0.92f)
                         },
-                        unfocusedContainerColor = if (isDark) {
+                        unfocusedContainerColor = if (com.example.ui.theme.LocalIsGoldenTheme.current) {
+                            com.example.ui.theme.GoldenSurface.copy(alpha = if (prefs.frostedGlassEnabled) 0.84f else 0.94f)
+                        } else if (isDark) {
                             Color(0xFF0E2A4C).copy(alpha = if (prefs.frostedGlassEnabled) 0.58f else 0.90f)
                         } else {
                             Color.White.copy(alpha = if (prefs.frostedGlassEnabled) 0.35f else 0.88f)
@@ -298,6 +304,8 @@ fun LanguageSelectionOnboardingScreen(
                     val optionInteraction = remember { MutableInteractionSource() }
                     val targetContainerColor = if (isSelected) {
                         primaryAccent.copy(alpha = if (isDark) 0.25f else 0.18f)
+                    } else if (com.example.ui.theme.LocalIsGoldenTheme.current) {
+                        com.example.ui.theme.GoldenSurface.copy(alpha = if (prefs.frostedGlassEnabled) 0.86f else 0.95f)
                     } else if (isDark) {
                         Color(0xFF0E2A4C).copy(alpha = if (prefs.frostedGlassEnabled) 0.65f else 0.94f)
                     } else {
@@ -305,6 +313,8 @@ fun LanguageSelectionOnboardingScreen(
                     }
                     val targetBorderColor = if (isSelected) {
                         primaryAccent
+                    } else if (com.example.ui.theme.LocalIsGoldenTheme.current) {
+                        com.example.ui.theme.GoldenDivider
                     } else if (isDark) {
                         Color(0xFF1E3A8A).copy(alpha = 0.5f)
                     } else {
