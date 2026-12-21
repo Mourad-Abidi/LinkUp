@@ -1,13 +1,15 @@
-name: Build and Publish APK (Release + Debug)
+name: Build and Publish Release & Debug APKs
 
 on:
   push:
-    branches: [ "**" ]
+    branches: [ "main", "master", "build" ]
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 jobs:
   build:
-    name: Build APKs (ARMv8 / arm64-v8a)
+    name: Build & Publish APKs
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -28,62 +30,58 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Get Short Commit SHA
-        id: commit
-        run: echo "sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
-
-      - name: Generate temporary keystore
+      - name: Generate Release Keystore
         run: |
-          keytool -genkey -v \
-            -keystore ${{ github.workspace }}/temp-keystore.jks \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -alias tempkey \
-            -storepass android -keypass android \
-            -dname "CN=Android, OU=Android, O=Android, L=Mountain View, ST=California, C=US"
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > my-upload-key.jks
+          else
+            echo "Generating default keystore for release build..."
+            keytool -genkey -v -keystore my-upload-key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload -storepass android -keypass android -dname "CN=Android, OU=Android, O=Android, L=Mountain View, ST=California, C=US"
+          fi
 
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
+      - name: Build Debug and Release APKs
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD != '' && secrets.STORE_PASSWORD || 'android' }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD != '' && secrets.KEY_PASSWORD || 'android' }}
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+        run: ./gradlew assembleDebug assembleRelease --stacktrace
 
-      - name: Build Release APK (signed with temp keystore)
+      - name: Prepare APK Artifacts
         run: |
-          ./gradlew assembleRelease --stacktrace \
-            -Pandroid.injected.signing.store.file=${{ github.workspace }}/temp-keystore.jks \
-            -Pandroid.injected.signing.store.password=android \
-            -Pandroid.injected.signing.key.alias=tempkey \
-            -Pandroid.injected.signing.key.password=android
-
-      - name: Rename APKs with version info
-        id: apks
-        run: |
-          VERSION="${{ steps.commit.outputs.sha }}"
-          mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk       "dist/LinkUp-${VERSION}-debug.apk"
-          cp app/build/outputs/apk/release/app-release.apk   "dist/LinkUp-${VERSION}-release.apk"
-          echo "debug=dist/LinkUp-${VERSION}-debug.apk"      >> $GITHUB_OUTPUT
-          echo "release=dist/LinkUp-${VERSION}-release.apk"  >> $GITHUB_OUTPUT
-          ls -la dist
+          mkdir -p artifacts
+          cp app/build/outputs/apk/debug/app-debug.apk artifacts/LinkUp-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk artifacts/LinkUp-release.apk
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LinkUp-Debug-ARMv8
-          path: ${{ steps.apks.outputs.debug }}
+          name: LinkUp-Debug-APK
+          path: artifacts/LinkUp-debug.apk
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LinkUp-Release-ARMv8
-          path: ${{ steps.apks.outputs.release }}
+          name: LinkUp-Release-APK
+          path: artifacts/LinkUp-release.apk
 
-      - name: Publish GitHub Release automatically on push
+      - name: Get Short Commit SHA
+        id: commit
+        run: echo "sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: release-${{ steps.commit.outputs.sha }}
-          name: "LinkUp Release (${{ steps.commit.outputs.sha }})"
-          body: "Automated ARMv8 (arm64-v8a) Release & Debug APKs built from commit ${{ github.sha }}."
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('release-{0}', steps.commit.outputs.sha) }}
+          name: ${{ github.ref_type == 'tag' && github.ref_name || format('LinkUp Build ({0})', steps.commit.outputs.sha) }}
+          body: |
+            Automated Android APK build from commit `${{ github.sha }}`.
+            
+            ### Downloads
+            - 🤖 **Debug APK:** `LinkUp-debug.apk`
+            - 🚀 **Release APK:** `LinkUp-release.apk`
           files: |
-            ${{ steps.apks.outputs.release }}
-            ${{ steps.apks.outputs.debug }}
+            artifacts/LinkUp-debug.apk
+            artifacts/LinkUp-release.apk
           generate_release_notes: true
           fail_on_unreleased: false
           allow_updates: true
