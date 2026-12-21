@@ -2933,4 +2933,16 @@
     <string name="firebase_note_title_label">Title</string>
     <string name="firebase_note_content_label">Notes or backup details</string>
     <string name="firebase_note_tag_label">Optional tag</string>
+
+    <!-- Explore Advertisement Widget (Non-VIP Only) -->
+    <string name="explore_ad_badge">AD</string>
+    <string name="explore_ad_sponsored">Sponsored</string>
+    <string name="explore_ad_default_cta">Learn More</string>
+    <string name="explore_ad_video_label">Video</string>
+    <string name="explore_ad_open_desc">Open advertisement: %1$s</string>
+    <string name="explore_ad_mute_desc">Mute video advertisement</string>
+    <string name="explore_ad_unmute_desc">Unmute video advertisement</string>
+    <string name="explore_ad_next_desc">Next advertisement</string>
+    <string name="explore_ad_prev_desc">Previous advertisement</string>
+    <string name="explore_ad_position_fmt">%1$d / %2$d</string>
 </resources>

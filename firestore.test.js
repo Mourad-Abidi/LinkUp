@@ -315,3 +315,58 @@ test("Authenticated owner: CloudNote create (with & without optional tag), query
       .delete()
   );
 });
+
+test("Advertisements: active-only read access for all users; inactive reads, unfiltered lists, and all client writes denied", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await db.collection("advertisements").doc("ad_active_1").set({
+      mediaType: "banner",
+      title: "Upgrade Storage",
+      description: "Fast cloud sync",
+      mediaUrl: "https://example.com/banner.jpg",
+      ctaLabel: "Learn More",
+      targetUrl: "https://example.com/offer",
+      priority: 1,
+      rotationSeconds: 8,
+      active: true,
+    });
+    await db.collection("advertisements").doc("ad_inactive_1").set({
+      mediaType: "banner",
+      title: "Draft Ad",
+      active: false,
+    });
+  });
+
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+
+  // Active ad get + filtered list (mirrors ExploreAdRepository query) succeed
+  await assertSucceeds(unauthDb.collection("advertisements").doc("ad_active_1").get());
+  await assertSucceeds(aliceDb.collection("advertisements").doc("ad_active_1").get());
+  await assertSucceeds(
+    unauthDb.collection("advertisements").where("active", "==", true).get()
+  );
+  await assertSucceeds(
+    aliceDb.collection("advertisements").where("active", "==", true).get()
+  );
+
+  // Inactive ad get and unfiltered list fail
+  await assertFails(unauthDb.collection("advertisements").doc("ad_inactive_1").get());
+  await assertFails(aliceDb.collection("advertisements").doc("ad_inactive_1").get());
+  await assertFails(unauthDb.collection("advertisements").get());
+  await assertFails(aliceDb.collection("advertisements").get());
+
+  // All client writes fail
+  await assertFails(
+    unauthDb.collection("advertisements").doc("ad_hack").set({ active: true })
+  );
+  await assertFails(
+    aliceDb.collection("advertisements").doc("ad_hack").set({ active: true })
+  );
+  await assertFails(
+    aliceDb.collection("advertisements").doc("ad_active_1").update({ title: "Tampered" })
+  );
+  await assertFails(
+    aliceDb.collection("advertisements").doc("ad_active_1").delete()
+  );
+});

@@ -159,5 +159,12 @@ service cloud.firestore {
         allow delete: if isOwner(userId) && isValidId(noteId);
       }
     }
+
+    // 6. Collection Rules: Public Read-Only Active Advertisements (managed server-side)
+    match /advertisements/{adId} {
+      allow get: if isValidId(adId) && existing().active == true;
+      allow list: if existing().active == true;
+      allow create, update, delete: if false;
+    }
   }
 }

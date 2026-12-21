@@ -96,6 +96,71 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "Advertisement": {
+      "title": "Advertisement",
+      "description": "Public read-only remote promotional advertisement shown in Explore for non-VIP users (managed server-side).",
+      "type": "object",
+      "properties": {
+        "mediaType": {
+          "type": "string",
+          "enum": ["image", "banner", "video"],
+          "description": "Creative format rendered in the Explore Advertisement Widget."
+        },
+        "title": {
+          "type": "string",
+          "description": "Optional short headline (0..100 chars)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional short body copy (0..220 chars)."
+        },
+        "mediaUrl": {
+          "type": "string",
+          "description": "HTTPS URL for image or short video creative."
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "description": "Optional HTTPS poster or background image URL."
+        },
+        "ctaLabel": {
+          "type": "string",
+          "description": "Optional action button label (0..32 chars)."
+        },
+        "targetUrl": {
+          "type": "string",
+          "description": "HTTPS destination URL opened when tapping the ad."
+        },
+        "badgeLabel": {
+          "type": "string",
+          "description": "Optional short label such as Ad or Sponsored (0..20 chars)."
+        },
+        "accentColorHex": {
+          "type": "string",
+          "description": "Optional #RRGGBB accent tint for banner creatives."
+        },
+        "priority": {
+          "type": "integer",
+          "description": "Sort priority ascending."
+        },
+        "rotationSeconds": {
+          "type": "integer",
+          "description": "Rotation duration in seconds (4..60)."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Controls client visibility; only active == true ads can be read."
+        },
+        "startsAtMillis": {
+          "type": "integer",
+          "description": "Optional campaign start epoch milliseconds (0 when immediate)."
+        },
+        "endsAtMillis": {
+          "type": "integer",
+          "description": "Optional campaign end epoch milliseconds (0 when no expiry)."
+        }
+      },
+      "required": ["active"]
     }
   },
   "firestore": {
@@ -106,6 +171,10 @@
     "/users/{userId}/cloud_notes/{noteId}": {
       "schema": { "$ref": "#/entities/CloudNote" },
       "description": "Owner-scoped subcollection for LinkUp cloud-synced notes, bookmarks, and backups."
+    },
+    "/advertisements/{adId}": {
+      "schema": { "$ref": "#/entities/Advertisement" },
+      "description": "Public read-only active advertisements for non-VIP Explore page; client writes denied."
     }
   }
 }

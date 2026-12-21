@@ -59,8 +59,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -71,7 +73,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -80,7 +84,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.ads.ExploreAd
+import com.example.data.ads.ExploreAdRepository
 import com.example.data.local.VaultManager
+import com.example.ui.screens.explore.ExploreAdvertisementWidget
 import com.example.data.model.CloudStorageInsight
 import com.example.data.model.FileCategory
 import com.example.data.model.FileItem
@@ -184,6 +191,9 @@ fun ExploreScreen(
     externalTypeFilter: UnifiedSearchTypeFilter = UnifiedSearchTypeFilter.ALL,
     onClearExternalSearch: () -> Unit = {},
     onCreateTaskFull: ((TaskItem) -> Unit)? = null,
+    exploreAds: List<ExploreAd>? = null,
+    onExploreAdUnavailable: ((String) -> Unit)? = null,
+    onExploreAdClick: ((ExploreAd) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -199,6 +209,29 @@ fun ExploreScreen(
     val isSubscriptionExpired = !isPremiumActive
     val isFreeSubscription = remember(actualVaultManager, entitlementVersion) {
         actualVaultManager.getSubscriptionStatus() == "FREE"
+    }
+
+    // Dynamic remote Advertisement feed (strictly observed only for non-VIP members)
+    val density = LocalDensity.current
+    val adRepository = remember(context, exploreAds) {
+        if (exploreAds == null) ExploreAdRepository.getInstance(context) else null
+    }
+    DisposableEffect(adRepository, isPremiumActive) {
+        if (adRepository != null) {
+            adRepository.startObserving(isVip = isPremiumActive)
+        }
+        onDispose {
+            adRepository?.stopObserving()
+        }
+    }
+    val emptyAdsFlow = remember { kotlinx.coroutines.flow.MutableStateFlow<List<ExploreAd>>(emptyList()) }
+    val emptyFailedAdsFlow = remember { kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet()) }
+    val remoteAds by (adRepository?.ads ?: emptyAdsFlow).collectAsState()
+    val remoteFailedAdIds by (adRepository?.failedAdIds ?: emptyFailedAdsFlow).collectAsState()
+    var localFailedAdIds by remember(exploreAds) { mutableStateOf(emptySet<String>()) }
+    var tasksWidgetHeightPx by remember { mutableIntStateOf(0) }
+    val matchedTasksHeightDp = remember(tasksWidgetHeightPx, density) {
+        if (tasksWidgetHeightPx > 0) with(density) { tasksWidgetHeightPx.toDp() } else null
     }
 
     // Theme tokens matching LinkUp Glassmorphism / Modern Design
@@ -378,6 +411,17 @@ fun ExploreScreen(
 
     val hasAnySearchMatch = showTasksCard || showMusicCard || showStorageInsightsCard || showSmartDiscoveryCard
 
+    val visibleAds = remember(isPremiumActive, isSearchFiltering, exploreAds, remoteAds, remoteFailedAdIds, localFailedAdIds) {
+        if (isPremiumActive || isSearchFiltering) {
+            emptyList()
+        } else {
+            val now = System.currentTimeMillis()
+            val source = exploreAds ?: remoteAds
+            val failed = if (exploreAds != null) localFailedAdIds else remoteFailedAdIds
+            source.filter { it.id !in failed && it.isEligibleAt(now) }
+        }
+    }
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -396,10 +440,48 @@ fun ExploreScreen(
         }
 
         // =========================================================================
+        // 0. ADVERTISEMENT WIDGET (Non-VIP members only — hidden with zero gap for VIP)
+        // =========================================================================
+        if (visibleAds.isNotEmpty()) {
+            item(key = "explore_advertisement_widget") {
+                ExploreAdvertisementWidget(
+                    ads = visibleAds,
+                    matchedHeightDp = matchedTasksHeightDp,
+                    cardBg = cardBg,
+                    innerTileBg = innerTileBg,
+                    cardBorder = cardBorder,
+                    innerBorder = innerBorder,
+                    sectionHeaderColor = sectionHeaderColor,
+                    subtextColor = subtextColor,
+                    accentColor = brandBlue,
+                    isDark = isDark,
+                    onAdUnavailable = { adId ->
+                        if (exploreAds != null) {
+                            localFailedAdIds = localFailedAdIds + adId
+                        } else {
+                            adRepository?.markAdUnavailable(adId)
+                        }
+                        onExploreAdUnavailable?.invoke(adId)
+                    },
+                    onAdClick = { ad -> onExploreAdClick?.invoke(ad) }
+                )
+            }
+        }
+
+        // =========================================================================
         // 1. TASKS DASHBOARD WIDGET (Interactive Today + Progress + Upcoming)
         // =========================================================================
         if (showTasksCard) {
             item(key = "explore_tasks_widget") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { size ->
+                            if (size.height > 0 && size.height != tasksWidgetHeightPx) {
+                                tasksWidgetHeightPx = size.height
+                            }
+                        }
+                ) {
                 Card(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = cardBg),
@@ -989,6 +1071,7 @@ fun ExploreScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }
