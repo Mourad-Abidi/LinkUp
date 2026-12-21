@@ -114,6 +114,10 @@ import com.example.data.video.VideoPlayerToolId
 import com.example.data.video.VideoSubtitleStyle
 import com.example.data.video.formatPlaybackSpeedLabel
 import com.example.data.video.formatVideoDuration
+import com.example.ui.screens.premium.VipCrownBadge
+import com.example.ui.theme.VipGold
+import com.example.ui.theme.VipGoldBright
+import com.example.ui.theme.VipGoldLight
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -860,17 +864,26 @@ private fun PlayerTopBar(
             )
         }
 
-        IconButton(
-            onClick = onOpenCast,
-            modifier = Modifier
-                .size(48.dp)
-                .testTag("video_player_cast_button")
-        ) {
-            Icon(
-                imageVector = if (castState.isCasting) Icons.Default.CastConnected else Icons.Default.Cast,
-                contentDescription = stringResource(R.string.video_cast_to_tv),
-                tint = if (castState.isCasting) accent else Color.White
-            )
+        Box(contentAlignment = Alignment.Center) {
+            IconButton(
+                onClick = onOpenCast,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("video_player_cast_button")
+            ) {
+                Icon(
+                    imageVector = if (castState.isCasting) Icons.Default.CastConnected else Icons.Default.Cast,
+                    contentDescription = stringResource(R.string.video_cast_to_tv),
+                    tint = if (castState.isCasting) VipGoldBright else VipGoldLight
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 4.dp, end = 2.dp)
+            ) {
+                VipCrownBadge(label = "VIP", compact = true)
+            }
         }
 
         IconButton(
@@ -1056,7 +1069,8 @@ private fun PlayerBottomDeck(
                     label = "Screen Off",
                     icon = Icons.Default.ScreenLockPortrait,
                     isActive = playbackState.isAudioOnlyMode,
-                    accent = accent,
+                    accent = VipGold,
+                    showVipBadge = true,
                     onClick = {
                         onInteractionKeepAlive()
                         onToggleAudioOnly()
@@ -1131,7 +1145,8 @@ private fun PlayerBottomDeck(
                     label = label,
                     icon = icon,
                     isActive = isActive,
-                    accent = accent,
+                    accent = if (tool == VideoPlayerToolId.BACKGROUND_PLAYBACK) VipGold else accent,
+                    showVipBadge = tool == VideoPlayerToolId.BACKGROUND_PLAYBACK,
                     onClick = {
                         onInteractionKeepAlive()
                         onToolSelected(tool)
@@ -1229,16 +1244,25 @@ private fun QuickToolPillButton(
     isActive: Boolean,
     accent: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showVipBadge: Boolean = false
 ) {
     Surface(
-        color = if (isActive) accent else Color(0xFF141414).copy(alpha = 0.88f),
+        color = when {
+            isActive -> accent
+            showVipBadge -> Color(0xFF1E190C).copy(alpha = 0.92f)
+            else -> Color(0xFF141414).copy(alpha = 0.88f)
+        },
         shape = RoundedCornerShape(14.dp),
         modifier = modifier
             .height(48.dp)
             .border(
                 width = 1.dp,
-                color = if (isActive) accent else Color(0xFF2C2C2E),
+                color = when {
+                    isActive -> if (showVipBadge) VipGoldBright else accent
+                    showVipBadge -> VipGoldLight.copy(alpha = 0.72f)
+                    else -> Color(0xFF2C2C2E)
+                },
                 shape = RoundedCornerShape(14.dp)
             )
             .clip(RoundedCornerShape(14.dp))
@@ -1252,16 +1276,27 @@ private fun QuickToolPillButton(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = Color.White,
+                tint = when {
+                    isActive && showVipBadge -> Color(0xFF141108)
+                    showVipBadge -> VipGoldBright
+                    else -> Color.White
+                },
                 modifier = Modifier.size(18.dp)
             )
             Text(
                 text = label,
-                color = Color.White,
+                color = when {
+                    isActive && showVipBadge -> Color(0xFF141108)
+                    showVipBadge -> VipGoldBright
+                    else -> Color.White
+                },
                 fontSize = 12.sp,
-                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (isActive || showVipBadge) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1
             )
+            if (showVipBadge) {
+                VipCrownBadge(label = "VIP", compact = true)
+            }
         }
     }
 }

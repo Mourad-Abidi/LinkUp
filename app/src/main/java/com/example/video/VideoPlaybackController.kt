@@ -99,6 +99,50 @@ class VideoPlaybackController(
     }
     val castState = castController.castState
 
+    private var entitlementObserverJob: Job? = null
+
+    init {
+        entitlementObserverJob = scope.launch(Dispatchers.Main.immediate) {
+            com.example.data.local.VaultManager.entitlementVersion.collect {
+                enforceVipEntitlementIfNeeded()
+            }
+        }
+    }
+
+    /**
+     * Gracefully disables VIP-exclusive playback features (Background Video Playback,
+     * Screen-Off Audio Mode, and active Video Casting) if the user's VIP subscription
+     * has expired or exited, without deleting user data or breaking normal video playback.
+     */
+    fun enforceVipEntitlementIfNeeded(): Boolean {
+        val isVip = runCatching {
+            com.example.data.local.VaultManager(context.applicationContext).isVipActive()
+        }.getOrDefault(false)
+        if (isVip) return true
+
+        val cur = _playbackState.value
+        val hadBg = cur.isBackgroundAudioActive || cur.isBackgroundPlaybackArmed || cur.isAudioOnlyMode
+        if (hadBg) {
+            persistProgressIfChanged(force = true)
+            if (!cur.isPlayerOpen && !cur.isFullscreen) {
+                runCatching { exoPlayer?.pause() }
+            }
+            _playbackState.value = cur.copy(
+                isBackgroundAudioActive = false,
+                isBackgroundPlaybackArmed = false,
+                isAudioOnlyMode = false,
+                isPlaying = if (!cur.isPlayerOpen && !cur.isFullscreen) false else cur.isPlaying,
+                controlsVisible = if (cur.isAudioOnlyMode) !cur.isLocked else cur.controlsVisible
+            )
+            VideoPlaybackService.stop(context)
+        }
+        val cast = castState.value
+        if (cast.isCasting || cast.isConnecting) {
+            castController.disconnect()
+        }
+        return false
+    }
+
     @Volatile
     private var latestIndexedFiles: List<FileItem> = emptyList()
 
@@ -868,14 +912,21 @@ class VideoPlaybackController(
 
     fun toggleAudioOnlyMode(): Boolean {
         val next = !_playbackState.value.isAudioOnlyMode
-        setAudioOnlyMode(next)
-        return next
+        return setAudioOnlyMode(next)
     }
 
-    fun setAudioOnlyMode(enabled: Boolean) {
+    fun setAudioOnlyMode(enabled: Boolean): Boolean {
         val cur = _playbackState.value
-        val vid = cur.currentVideo ?: return
+        val vid = cur.currentVideo ?: return false
         if (enabled) {
+            if (!com.example.data.local.VaultManager(context.applicationContext).isVipActive()) {
+                Toast.makeText(
+                    context,
+                    "Screen-off background playback is a VIP benefit. Become a VIP Member to unlock it.",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return false
+            }
             _playbackState.value = cur.copy(
                 isAudioOnlyMode = true,
                 isBackgroundPlaybackArmed = true,
@@ -884,12 +935,14 @@ class VideoPlaybackController(
             )
             VideoPlaybackService.startOrUpdate(context)
             Toast.makeText(context, "Audio-only screen-off mode active for \"${vid.title}\"", Toast.LENGTH_SHORT).show()
+            return true
         } else {
             _playbackState.value = cur.copy(
                 isAudioOnlyMode = false,
                 controlsVisible = !cur.isLocked
             )
             if (!cur.isLocked) scheduleControlsAutoHide()
+            return false
         }
     }
 

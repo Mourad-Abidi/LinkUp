@@ -1058,8 +1058,32 @@ fun EnhancedCastRemoteDialog(
     onToggleCastMute: () -> Unit,
     onToggleCastSubtitles: (Boolean) -> Unit,
     onDisconnect: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    isVipActive: Boolean = true,
+    onOpenPremium: () -> Unit = {}
 ) {
+    if (!isVipActive) {
+        com.example.ui.screens.premium.VipExclusiveFeatureDialog(
+            featureTitle = "Video Casting to TV",
+            featureSubtitle = "Stream local LinkUp videos directly to compatible Google Cast & Android TV screens over your Wi-Fi network.",
+            featureIcon = Icons.Default.CastConnected,
+            benefits = listOf(
+                "Discover Google Cast & Android TV receivers on the same Wi-Fi",
+                "Remote play, pause, seek, volume, mute & TV subtitle controls",
+                "Reconnect effortlessly and resume local playback after disconnect",
+                "Supports compatible MP4, WebM & MKV videos (depends on TV receiver)"
+            ),
+            compatibilityNote = "Requires Google Play Services and phone + TV on the same Wi-Fi network.",
+            onBecomeVip = {
+                onDismiss()
+                onOpenPremium()
+            },
+            onDismiss = onDismiss,
+            testTagPrefix = "vip_cast_preview"
+        )
+        return
+    }
+
     val accent = LocalAppPreferences.current.accentColor
 
     DisposableEffect(Unit) {
@@ -1074,10 +1098,18 @@ fun EnhancedCastRemoteDialog(
             Icon(
                 imageVector = if (castState.isCasting) Icons.Default.CastConnected else Icons.Default.Cast,
                 contentDescription = null,
-                tint = accent
+                tint = com.example.ui.theme.VipGoldLight
             )
         },
-        title = { Text(stringResource(R.string.video_cast_to_tv), fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+        title = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                com.example.ui.screens.premium.VipCrownBadge(label = "VIP CAST", compact = true, glowing = true)
+                Text(stringResource(R.string.video_cast_to_tv), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+        },
         text = {
             Column(
                 modifier = Modifier
@@ -1305,6 +1337,12 @@ fun EnhancedCastRemoteDialog(
                         }
                     }
                 }
+                Text(
+                    text = "Compatible with Google Cast & Android TV on the same Wi-Fi • MP4, WebM & MKV (receiver-dependent).",
+                    fontSize = 10.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
             }
         },
         confirmButton = {

@@ -344,7 +344,9 @@ private fun CoreAndMediaToolRoute(
                     } catch (_: Exception) {
                         viewModel.showSnackbar(context.getString(R.string.msg_unable_open_app_settings))
                     }
-                }
+                },
+                isVipActive = isPremiumActive,
+                onOpenPremium = { onSetActiveToolId("subscription_page") }
             )
         }
 

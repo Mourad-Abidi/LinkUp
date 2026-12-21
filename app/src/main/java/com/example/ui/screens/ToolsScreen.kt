@@ -232,6 +232,7 @@ fun ToolsScreen(
                 }
 
                 // VIP Tools Tab
+                val vipTabSheen = com.example.ui.screens.premium.rememberVipShimmerProgress(enabled = selectedTab == ToolCategoryTab.PREMIUM)
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -239,13 +240,14 @@ fun ToolsScreen(
                         .clip(RoundedCornerShape(10.dp))
                         .then(
                             if (selectedTab == ToolCategoryTab.PREMIUM) {
-                                Modifier.background(
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFFD97706), Color(0xFFF59E0B), Color(0xFFFBBF24))
-                                    )
-                                )
+                                Modifier
+                                    .background(com.example.ui.screens.premium.vipGoldGradientBrush())
+                                    .background(com.example.ui.screens.premium.vipGoldSheenBrush(vipTabSheen))
+                                    .border(1.dp, com.example.ui.theme.VipGoldBright, RoundedCornerShape(10.dp))
                             } else {
-                                Modifier.background(Color.Transparent)
+                                Modifier
+                                    .background(com.example.ui.theme.VipGold.copy(alpha = 0.08f))
+                                    .border(0.75.dp, com.example.ui.theme.VipGoldLight.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
                             }
                         )
                         .clickable { setSelectedTab(ToolCategoryTab.PREMIUM) }
@@ -411,16 +413,14 @@ private fun ToolCardItem(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(
-                                if (isLocked) premiumAmber.copy(alpha = 0.16f)
-                                else premiumAmber.copy(alpha = 0.22f)
-                            )
-                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                            .background(com.example.ui.screens.premium.vipGoldGradientBrush())
+                            .border(0.6.dp, com.example.ui.theme.VipGoldBright, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Icon(
                             painter = painterResource(id = R.drawable.ic_crown),
                             contentDescription = stringResource(R.string.tools_tab_premium),
-                            tint = if (isDark) Color(0xFFFBBF24) else premiumAmberDark,
+                            tint = com.example.ui.theme.GoldenOnPrimary,
                             modifier = Modifier
                                 .size(11.dp)
                                 .testTag("tool_premium_crown_${tool.id}")
@@ -429,8 +429,8 @@ private fun ToolCardItem(
                         Text(
                             text = stringResource(R.string.tools_tab_premium),
                             fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (isDark) Color(0xFFFBBF24) else premiumAmberDark,
+                            fontWeight = FontWeight.Black,
+                            color = com.example.ui.theme.GoldenOnPrimary,
                             modifier = Modifier.testTag("tool_premium_label_${tool.id}")
                         )
                     }

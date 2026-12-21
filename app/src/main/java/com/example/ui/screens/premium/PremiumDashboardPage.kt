@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.DocumentScanner
@@ -110,10 +111,11 @@ fun PremiumDashboardPage(
         ) {
             item {
                 val isGolden = com.example.ui.theme.LocalIsGoldenTheme.current
+                val heroSheen = rememberVipShimmerProgress(enabled = true)
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = if (isGolden) com.example.ui.theme.GoldenSecondaryBackground else Color(0xFF0A1D3D),
-                    border = BorderStroke(1.dp, if (isGolden) com.example.ui.theme.GoldenBorderStrong else VipGoldBorder),
+                    border = BorderStroke(1.25.dp, vipBorderBrush(isProminent = true)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -128,6 +130,7 @@ fun PremiumDashboardPage(
                                     }
                                 )
                             )
+                            .background(vipGoldSheenBrush(heroSheen))
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -138,8 +141,8 @@ fun PremiumDashboardPage(
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_crown),
                                 contentDescription = "VIP",
-                                tint = VipGoldLight,
-                                modifier = Modifier.size(26.dp)
+                                tint = VipGoldBright,
+                                modifier = Modifier.size(28.dp)
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -149,37 +152,22 @@ fun PremiumDashboardPage(
                                     color = VipGoldBright
                                 )
                                 Text(
-                                    text = if (isVip) "All 6 VIP tools & benefits are unlocked" else "Become a VIP Member to unlock all 6 tools",
+                                    text = if (isVip) "All VIP tools, Casting, Background Play & Theme unlocked" else "Become a VIP Member to unlock all VIP tools & benefits",
                                     fontSize = 12.sp,
-                                    color = Color(0xFFCBD5E1)
+                                    color = Color(0xFFE2E8F0)
                                 )
                             }
-                            VipCrownBadge(if (isVip) "VIP" else "LOCKED")
+                            VipCrownBadge(if (isVip) "VIP" else "LOCKED", glowing = isVip)
                         }
 
-                        Button(
+                        VipGoldPrimaryButton(
+                            text = if (isVip) "Manage VIP Membership" else "Become a VIP Member",
                             onClick = onManageSubscription,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = VipGold,
-                                contentColor = Color(0xFF0A1428)
-                            ),
-                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
                                 .testTag("vip_dashboard_manage_button")
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_crown),
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isVip) "Manage VIP Membership" else "Become a VIP Member",
-                                fontWeight = FontWeight.Black
-                            )
-                        }
+                        )
                     }
                 }
             }
@@ -264,11 +252,12 @@ fun PremiumDashboardPage(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VipBenefitRow("Background Video Playback", "Play video in background & screen-off with media controls", Icons.Default.PlayCircle, isVip)
+                    VipBenefitRow("Background Video Playback", "Play video in background & screen-off with media controls", Icons.Default.PlayCircle, isVip, badge = "VIP")
+                    VipBenefitRow("Video Casting to TV", "Cast local videos to Google Cast & Android TV on same Wi-Fi", Icons.Default.CastConnected, isVip, badge = "VIP")
+                    VipBenefitRow("Golden VIP Theme", "Exclusive deep black & metallic gold theme in Appearance", Icons.Default.Palette, isVip, badge = "VIP")
                     VipBenefitRow("Extended Music Playlists", "Unlimited playlists (Free max ${VipConstants.FREE_MAX_MUSIC_PLAYLISTS})", Icons.Default.LibraryMusic, isVip)
                     VipBenefitRow("Google Drive Accounts", "Up to ${VipConstants.VIP_MAX_GOOGLE_DRIVE_ACCOUNTS} active accounts (Free max ${VipConstants.FREE_MAX_GOOGLE_DRIVE_ACCOUNTS})", Icons.Default.Cloud, isVip)
                     VipBenefitRow("Exclusive Shortcuts & Widgets", "Android 13+ VIP quick shortcuts & interactive widgets", Icons.Default.Widgets, isVip)
-                    VipBenefitRow("Golden VIP Theme", "Upcoming golden LinkUp visual theme", Icons.Default.Palette, false, badge = "COMING SOON")
                 }
             }
         }

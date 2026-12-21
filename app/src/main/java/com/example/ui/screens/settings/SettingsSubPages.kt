@@ -1608,25 +1608,12 @@ fun AppearanceSettingsPage(
                                             fontWeight = FontWeight.Bold,
                                             color = if (isDark) com.example.ui.theme.GoldenText else Color(0xFF3F2E07)
                                         )
-                                        androidx.compose.material3.Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = com.example.ui.theme.GoldenPrimary.copy(alpha = 0.24f),
-                                            modifier = Modifier
-                                                .border(
-                                                    width = 0.8.dp,
-                                                    color = com.example.ui.theme.GoldenPrimary.copy(alpha = 0.8f),
-                                                    shape = RoundedCornerShape(6.dp)
-                                                )
-                                                .testTag("appearance_golden_vip_theme_badge")
-                                        ) {
-                                            Text(
-                                                text = "VIP",
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.Black,
-                                                color = if (isDark) com.example.ui.theme.GoldenMetallicLight else Color(0xFF78350F),
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
+                                        com.example.ui.screens.premium.VipCrownBadge(
+                                            label = "VIP",
+                                            compact = true,
+                                            glowing = true,
+                                            modifier = Modifier.testTag("appearance_golden_vip_theme_badge")
+                                        )
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(

@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CastConnected
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -141,10 +144,39 @@ fun SharedVideoPlayerScreen(
     onCastVolumeChange: (Float) -> Unit = {},
     onToggleCastMute: () -> Unit = {},
     onToggleCastSubtitles: (Boolean) -> Unit = {},
-    onPauseAutoHideForDialog: (Boolean) -> Unit = {}
+    onPauseAutoHideForDialog: (Boolean) -> Unit = {},
+    isVipActive: Boolean? = null,
+    onOpenPremium: () -> Unit = {}
 ) {
     val currentVideo = playbackState.currentVideo
     val context = LocalContext.current
+    val resolvedIsVip = isVipActive ?: remember(context) {
+        runCatching { com.example.data.local.VaultManager(context.applicationContext).isVipActive() }.getOrDefault(false)
+    }
+    var showBgVipPreview by remember { mutableStateOf(false) }
+    var showCastVipPreview by remember { mutableStateOf(false) }
+    var pendingBgAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) {
+        pendingBgAction?.invoke()
+        pendingBgAction = null
+    }
+
+    val runWithNotificationPermission: (() -> Unit) -> Unit = { action ->
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingBgAction = action
+            notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            action()
+        }
+    }
     val unifiedShareHandler = com.example.ui.components.LocalUnifiedShareHandler.current
     val view = LocalView.current
     val activity = remember(context) { context.findActivity() }
@@ -173,7 +205,8 @@ fun SharedVideoPlayerScreen(
         showCastDialog || showDetailsDialog || showAbRepeatDialog || showSleepTimerDialog ||
         showEqualizerDialog || showRotationDialog || showAspectRatioDialog || showVolumeDialog ||
         showGestureDialog || showFeedbackDialog || showDeleteConfirmDialog || showCutTrimmerDialog ||
-        showCustomizeToolsDialog || showQueueDialog || showVideoSettingsScreen
+        showCustomizeToolsDialog || showQueueDialog || showVideoSettingsScreen ||
+        showBgVipPreview || showCastVipPreview
 
     LaunchedEffect(anyModalOpen) {
         onPauseAutoHideForDialog(anyModalOpen)
@@ -274,7 +307,13 @@ fun SharedVideoPlayerScreen(
             VideoPlayerToolId.EQUALIZER -> showEqualizerDialog = true
             VideoPlayerToolId.SPEED -> showSpeedDialog = true
             VideoPlayerToolId.CUSTOMIZE_ITEMS -> showCustomizeToolsDialog = true
-            VideoPlayerToolId.BACKGROUND_PLAYBACK -> onPlayInBackground()
+            VideoPlayerToolId.BACKGROUND_PLAYBACK -> {
+                if (!resolvedIsVip) {
+                    showBgVipPreview = true
+                } else {
+                    runWithNotificationPermission(onPlayInBackground)
+                }
+            }
             VideoPlayerToolId.SCREEN_ROTATION -> showRotationDialog = true
         }
     }
@@ -293,7 +332,12 @@ fun SharedVideoPlayerScreen(
             onSetMaxSimultaneousDownloads = onSetMaxSimultaneousDownloads,
             onSetDownloadPath = onSetDownloadPath,
             onSetPrivateWebBrowsing = onSetPrivateWebBrowsing,
-            onSetShowHiddenSpace = onSetShowHiddenSpace
+            onSetShowHiddenSpace = onSetShowHiddenSpace,
+            isVipActive = resolvedIsVip,
+            onOpenPremium = {
+                showVideoSettingsScreen = false
+                onOpenPremium()
+            }
         )
         return
     }
@@ -332,12 +376,24 @@ fun SharedVideoPlayerScreen(
                     audioSubInitialTab = 1
                     showAudioSubDialog = true
                 },
-                onOpenCast = { showCastDialog = true },
+                onOpenCast = {
+                    if (!resolvedIsVip) {
+                        showCastVipPreview = true
+                    } else {
+                        showCastDialog = true
+                    }
+                },
                 onOpenSpeed = { showSpeedDialog = true },
                 onOpenQueue = { showQueueDialog = true },
                 onOpenVolumeDialog = { showVolumeDialog = true },
                 onOpenAspectRatioDialog = { showAspectRatioDialog = true },
-                onToggleAudioOnly = onToggleAudioOnlyMode,
+                onToggleAudioOnly = {
+                    if (!resolvedIsVip && !playbackState.isAudioOnlyMode) {
+                        showBgVipPreview = true
+                    } else {
+                        runWithNotificationPermission(onToggleAudioOnlyMode)
+                    }
+                },
                 onEnterPipMode = onEnterPipMode,
                 onSelectThumbnailVideo = onSelectQueueVideo,
                 onToolSelected = handleToolSelected,
@@ -590,7 +646,9 @@ fun SharedVideoPlayerScreen(
             onToggleCastMute = onToggleCastMute,
             onToggleCastSubtitles = onToggleCastSubtitles,
             onDisconnect = onDisconnectCast,
-            onDismiss = { showCastDialog = false }
+            onDismiss = { showCastDialog = false },
+            isVipActive = resolvedIsVip,
+            onOpenPremium = onOpenPremium
         )
     }
 
@@ -598,6 +656,48 @@ fun SharedVideoPlayerScreen(
         VideoDetailsDialog(
             video = currentVideo,
             onDismiss = { showDetailsDialog = false }
+        )
+    }
+
+    if (showBgVipPreview) {
+        com.example.ui.screens.premium.VipExclusiveFeatureDialog(
+            featureTitle = "Background Video Playback",
+            featureSubtitle = "Keep watching and listening while using other apps or with your screen turned off.",
+            featureIcon = androidx.compose.material.icons.Icons.Default.Headphones,
+            benefits = listOf(
+                "Continuous audio playback when switching apps or locking the screen",
+                "Rich Android notification shade & lock-screen media controls",
+                "Instant Play, Pause, Previous, Next & Close controls",
+                "Seamless Screen-Off audio mode for saving battery"
+            ),
+            compatibilityNote = "Available on Android 13+ with notification controls when enabled.",
+            onBecomeVip = {
+                showBgVipPreview = false
+                onOpenPremium()
+            },
+            onDismiss = { showBgVipPreview = false },
+            testTagPrefix = "vip_background_preview"
+        )
+    }
+
+    if (showCastVipPreview) {
+        com.example.ui.screens.premium.VipExclusiveFeatureDialog(
+            featureTitle = "Video Casting to TV",
+            featureSubtitle = "Cast local videos directly to compatible Google Cast & Android TV devices on your Wi-Fi network.",
+            featureIcon = androidx.compose.material.icons.Icons.Default.CastConnected,
+            benefits = listOf(
+                "Automatic Wi-Fi device discovery for Cast & Android TV screens",
+                "Full remote controls: play, pause, seek, volume, mute & subtitles",
+                "Smooth local playback resume after disconnecting from TV",
+                "Supports compatible MP4, WebM & MKV videos (receiver-dependent)"
+            ),
+            compatibilityNote = "Requires Google Play Services and both devices on the same Wi-Fi network.",
+            onBecomeVip = {
+                showCastVipPreview = false
+                onOpenPremium()
+            },
+            onDismiss = { showCastVipPreview = false },
+            testTagPrefix = "vip_cast_preview"
         )
     }
 }

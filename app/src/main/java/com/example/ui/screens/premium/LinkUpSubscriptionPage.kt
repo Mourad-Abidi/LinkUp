@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.EditNote
@@ -302,7 +303,8 @@ fun LinkUpSubscriptionPage(
                         isVip -> "VIP ACTIVE"
                         isExpired -> "EXPIRED"
                         else -> "VIP"
-                    }
+                    },
+                    glowing = isVip
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }
@@ -317,17 +319,24 @@ fun LinkUpSubscriptionPage(
         ) {
             // Hero Banner
             item {
+                val heroSheen = rememberVipShimmerProgress(enabled = true)
+                val isGolden = com.example.ui.theme.LocalIsGoldenTheme.current
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(22.dp))
                         .background(
                             Brush.linearGradient(
-                                listOf(Color(0xFF06152B), Color(0xFF0B254B), Color(0xFF1A2A4A))
+                                if (isGolden) {
+                                    listOf(Color(0xFF0A0905), Color(0xFF1E190C), Color(0xFF141108))
+                                } else {
+                                    listOf(Color(0xFF06152B), Color(0xFF0D2346), Color(0xFF1F2640))
+                                }
                             )
                         )
-                        .border(1.5.dp, VipGoldBorder, RoundedCornerShape(20.dp))
-                        .padding(20.dp)
+                        .background(vipGoldSheenBrush(heroSheen))
+                        .vipGoldGlowBorder(RoundedCornerShape(22.dp), strokeWidth = 1.5.dp, isProminent = true)
+                        .padding(22.dp)
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -336,20 +345,24 @@ fun LinkUpSubscriptionPage(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(60.dp)
+                                .size(66.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    Brush.radialGradient(listOf(VipGoldLight, VipGoldDark))
-                                ),
+                                .background(vipGoldGradientBrush())
+                                .border(1.5.dp, VipGoldBright, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_crown),
                                 contentDescription = "LinkUp VIP Crown",
-                                tint = Color(0xFF0A1428),
-                                modifier = Modifier.size(32.dp)
+                                tint = Color(0xFF141108),
+                                modifier = Modifier.size(34.dp)
                             )
                         }
+
+                        VipCrownBadge(
+                            label = if (isVip) "MEMBERSHIP ACTIVE" else "LINKUP VIP",
+                            glowing = true
+                        )
 
                         Text(
                             text = when {
@@ -364,9 +377,9 @@ fun LinkUpSubscriptionPage(
                         )
 
                         Text(
-                            text = "Unlock all 6 VIP Tools, background video playback, extended music playlists, and up to 5 active Google Drive accounts. All three offers include identical VIP benefits.",
+                            text = "Unlock all 6 VIP Tools, Background Video Playback, Video Casting to TV, Golden VIP Theme, extended music playlists, and up to 5 Google Drive accounts.",
                             fontSize = 13.sp,
-                            color = Color(0xFFCBD5E1),
+                            color = Color(0xFFE2E8F0),
                             textAlign = TextAlign.Center,
                             lineHeight = 18.sp
                         )
@@ -489,13 +502,13 @@ fun LinkUpSubscriptionPage(
                                     onClick = { selectedCurrency = currency },
                                     border = null,
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.height(32.dp)
+                                    modifier = Modifier.height(48.dp)
                                 ) {
                                     Text(
                                         text = "${currency.symbol} ${currency.code}",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (active) Color(0xFF0A1428) else MaterialTheme.colorScheme.onSurface
+                                        color = if (active) Color(0xFF141108) else MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                             }
@@ -562,42 +575,39 @@ fun LinkUpSubscriptionPage(
             // Primary CTA (Become VIP / Renew VIP) + Restore
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = { launchVerifiedPurchase(selectedOffer) },
-                        enabled = !isProcessing,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = VipGold,
-                            contentColor = Color(0xFF0A1428)
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("vip_primary_cta_button")
-                    ) {
-                        if (isProcessing) {
+                    if (isProcessing) {
+                        Button(
+                            onClick = {},
+                            enabled = false,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                disabledContainerColor = VipGold.copy(alpha = 0.7f),
+                                disabledContentColor = Color(0xFF141108)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .testTag("vip_primary_cta_button")
+                        ) {
                             CircularProgressIndicator(
-                                color = Color(0xFF0A1428),
+                                color = Color(0xFF141108),
                                 strokeWidth = 2.dp,
                                 modifier = Modifier.size(20.dp)
                             )
-                        } else {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_crown),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (isVip) {
-                                    "Renew ${selectedOffer.title} • ${selectedOffer.formattedPrice(selectedCurrency)}"
-                                } else {
-                                    "Become a VIP Member • ${selectedOffer.formattedPrice(selectedCurrency)}"
-                                },
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Black
-                            )
                         }
+                    } else {
+                        VipGoldPrimaryButton(
+                            text = if (isVip) {
+                                "Renew ${selectedOffer.title} • ${selectedOffer.formattedPrice(selectedCurrency)}"
+                            } else {
+                                "Become a VIP Member • ${selectedOffer.formattedPrice(selectedCurrency)}"
+                            },
+                            onClick = { launchVerifiedPurchase(selectedOffer) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .testTag("vip_primary_cta_button")
+                        )
                     }
 
                     OutlinedButton(
@@ -649,9 +659,24 @@ fun LinkUpSubscriptionPage(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     VipBenefitRow(
                         "Background Video Playback",
-                        "Continue audio/video when leaving the app or locking the screen",
+                        "Play videos continuously while using other apps or with screen off",
                         Icons.Default.PlayCircle,
-                        isVip
+                        isVip,
+                        badge = "VIP"
+                    )
+                    VipBenefitRow(
+                        "Video Casting to TV",
+                        "Cast local videos to Google Cast & Android TV on your Wi-Fi",
+                        Icons.Default.CastConnected,
+                        isVip,
+                        badge = "VIP"
+                    )
+                    VipBenefitRow(
+                        "Golden VIP Theme",
+                        "Exclusive deep black & metallic gold theme in Appearance",
+                        Icons.Default.Palette,
+                        isUnlocked = isVip,
+                        badge = "VIP"
                     )
                     VipBenefitRow(
                         "Extended Music Playlists",
@@ -676,13 +701,6 @@ fun LinkUpSubscriptionPage(
                         "Full interactive Tasks & Block Note widgets for Android 13+",
                         Icons.Default.Widgets,
                         isVip
-                    )
-                    VipBenefitRow(
-                        "Golden VIP Theme",
-                        "Exclusive golden LinkUp theme — available soon in Appearance",
-                        Icons.Default.Palette,
-                        isUnlocked = false,
-                        badge = "COMING SOON"
                     )
                 }
             }

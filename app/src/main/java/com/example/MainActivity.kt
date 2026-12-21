@@ -2654,6 +2654,15 @@ fun MainAppContent(
                 } else {
                     viewModel.videoController.showControlsTemporarily()
                 }
+            },
+            isVipActive = isPremiumActive,
+            onOpenPremium = {
+                viewModel.videoController.exitPlayerWithoutBackground()
+                if (standaloneVideoPlayerLaunched) {
+                    standaloneVideoPlayerLaunched = false
+                    viewModel.popSecondaryRoute()
+                }
+                viewModel.openSecondaryRoute("subscription_page")
             }
         )
     }

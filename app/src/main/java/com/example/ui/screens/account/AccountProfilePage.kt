@@ -105,6 +105,7 @@ import com.example.ui.components.GlassmorphicBadge
 import com.example.ui.screens.premium.VipBenefitRow
 import com.example.ui.screens.premium.VipCountdownTimerCard
 import com.example.ui.screens.premium.VipCrownBadge
+import com.example.ui.screens.premium.VipGoldPrimaryButton
 import com.example.ui.screens.premium.VipOfferCard
 import com.example.ui.screens.premium.VipPaymentHistoryCard
 import com.example.ui.screens.toolpages.ToolPageLayout
@@ -557,7 +558,7 @@ fun AccountProfilePage(
                             }
                         } else {
                             Text(
-                                text = "Become a VIP Member to unlock all 6 VIP Tools, background video playback, extended music playlists, and up to ${VipConstants.VIP_MAX_GOOGLE_DRIVE_ACCOUNTS} Google Drive accounts.",
+                                text = "Become a VIP Member to unlock all 6 VIP Tools, Background Video Playback, Video Casting to TV, Golden VIP Theme, extended playlists, and up to ${VipConstants.VIP_MAX_GOOGLE_DRIVE_ACCOUNTS} Google Drive accounts.",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -583,6 +584,8 @@ fun AccountProfilePage(
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             PremiumSituationRow("6 VIP Tools", "Tasks, Hidden Items, Files Converter, Remote Share, Block Note, Scan & Convert", isPremiumActive)
                             PremiumSituationRow("Background Video", "Continue playing video in background / screen-off", isPremiumActive)
+                            PremiumSituationRow("Video Casting to TV", "Cast local videos to Google Cast & Android TV over Wi-Fi", isPremiumActive)
+                            PremiumSituationRow("Golden VIP Theme", "Deep black & metallic gold theme in Appearance", isPremiumActive)
                             PremiumSituationRow("Extended Playlists", "Unlimited music playlists (Free max ${VipConstants.FREE_MAX_MUSIC_PLAYLISTS})", isPremiumActive)
                             PremiumSituationRow("Google Drive Accounts", "Up to ${VipConstants.VIP_MAX_GOOGLE_DRIVE_ACCOUNTS} active accounts (Free max ${VipConstants.FREE_MAX_GOOGLE_DRIVE_ACCOUNTS})", isPremiumActive)
                             PremiumSituationRow("Exclusive Shortcuts & Widgets", "Android 13+ VIP shortcuts & interactive widgets", isPremiumActive)
@@ -592,34 +595,18 @@ fun AccountProfilePage(
                             VipPaymentHistoryCard(records = vipSnapshot.paymentHistory)
                         }
 
-                        Button(
+                        VipGoldPrimaryButton(
+                            text = when {
+                                isPremiumActive -> "Renew or Manage VIP Membership"
+                                isExpired -> "Renew VIP Membership"
+                                else -> "Become a VIP Member"
+                            },
                             onClick = onOpenPremium,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
-                                .testTag("account_open_vip_page_button"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = VipGold,
-                                contentColor = Color(0xFF0A1428)
-                            )
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_crown),
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = when {
-                                    isPremiumActive -> "Renew or Manage VIP Membership"
-                                    isExpired -> "Renew VIP Membership"
-                                    else -> "Become a VIP Member"
-                                },
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                        }
+                                .testTag("account_open_vip_page_button")
+                        )
                     }
                 }
             }

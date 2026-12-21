@@ -75,9 +75,14 @@ fun VideoPlayerSettingsScreen(
     onSetDownloadPath: (String) -> Unit,
     onSetPrivateWebBrowsing: (Boolean) -> Unit,
     onSetShowHiddenSpace: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isVipActive: Boolean? = null,
+    onOpenPremium: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val resolvedIsVip = isVipActive ?: remember(context) {
+        runCatching { com.example.data.local.VaultManager(context.applicationContext).isVipActive() }.getOrDefault(false)
+    }
     var showOrientationDialog by remember { mutableStateOf(false) }
     var showSimultaneousDialog by remember { mutableStateOf(false) }
 
@@ -186,6 +191,47 @@ fun VideoPlayerSettingsScreen(
                         subtitle = orientationLabel,
                         testTag = "vsettings_orientation",
                         onClick = { showOrientationDialog = true }
+                    )
+                    HorizontalDivider(color = SettingsDividerColor)
+                }
+
+                // SECTION A2: VIP EXCLUSIVE FEATURES
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "VIP Playback & Casting",
+                            color = com.example.ui.theme.VipGoldLight,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        com.example.ui.screens.premium.VipCrownBadge(label = "VIP", compact = true, glowing = resolvedIsVip)
+                    }
+                    VideoSettingsActionRow(
+                        title = "Background Video Playback",
+                        subtitle = if (resolvedIsVip) {
+                            "Unlocked — continue playing videos when switching apps or locking the screen"
+                        } else {
+                            "VIP Exclusive — tap to learn more and unlock continuous background playback"
+                        },
+                        testTag = "vsettings_vip_background_play",
+                        onClick = { if (!resolvedIsVip) onOpenPremium() }
+                    )
+                    SettingsRowDivider()
+                    VideoSettingsActionRow(
+                        title = "Video Casting to TV",
+                        subtitle = if (resolvedIsVip) {
+                            "Unlocked — cast local videos to Google Cast & Android TV on same Wi-Fi"
+                        } else {
+                            "VIP Exclusive — tap to learn more and cast videos to compatible TVs"
+                        },
+                        testTag = "vsettings_vip_video_cast",
+                        onClick = { if (!resolvedIsVip) onOpenPremium() }
                     )
                     HorizontalDivider(color = SettingsDividerColor)
                 }

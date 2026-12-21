@@ -283,61 +283,54 @@ fun LinkUpTopBar(
                     Spacer(modifier = Modifier.width(if (isCompactForMiniPlayer) 3.dp else 6.dp))
                 }
 
-                // Action 2: Golden VIP Crown Pill
+                // Action 2: Luminous Golden VIP Crown Pill
+                val vipSheen = com.example.ui.screens.premium.rememberVipShimmerProgress(enabled = true)
                 if (isCompactForMiniPlayer) {
-                    Surface(
-                        shape = CircleShape,
-                        color = VipGold.copy(alpha = if (isDark) 0.24f else 0.16f),
+                    Box(
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(30.dp)
                             .clip(CircleShape)
-                            .border(
-                                1.dp,
-                                if (isDark) VipGoldLight else VipGoldDark.copy(alpha = 0.7f),
-                                CircleShape
-                            )
+                            .background(com.example.ui.screens.premium.vipGoldGradientBrush())
+                            .background(com.example.ui.screens.premium.vipGoldSheenBrush(vipSheen))
+                            .border(1.dp, com.example.ui.theme.VipGoldBright, CircleShape)
                             .clickable(onClick = onPremiumClick)
-                            .testTag("topbar_premium_button")
+                            .testTag("topbar_premium_button"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_crown),
-                                contentDescription = stringResource(R.string.action_premium),
-                                tint = if (isDark) VipGoldLight else VipGoldDark,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_crown),
+                            contentDescription = stringResource(R.string.action_premium),
+                            tint = com.example.ui.theme.GoldenOnPrimary,
+                            modifier = Modifier.size(15.dp)
+                        )
                     }
                 } else {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = VipGold.copy(alpha = if (isDark) 0.20f else 0.14f),
+                    Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
-                            .border(
-                                1.dp,
-                                if (isDark) VipGoldLight.copy(alpha = 0.85f) else VipGoldDark.copy(alpha = 0.65f),
-                                RoundedCornerShape(20.dp)
-                            )
+                            .background(com.example.ui.screens.premium.vipGoldGradientBrush())
+                            .background(com.example.ui.screens.premium.vipGoldSheenBrush(vipSheen))
+                            .border(1.dp, com.example.ui.theme.VipGoldBright, RoundedCornerShape(20.dp))
                             .clickable(onClick = onPremiumClick)
                             .testTag("topbar_premium_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_crown),
                                 contentDescription = stringResource(R.string.action_premium),
-                                tint = if (isDark) VipGoldLight else VipGoldDark,
+                                tint = com.example.ui.theme.GoldenOnPrimary,
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = stringResource(R.string.action_premium),
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (isDark) VipGoldLight else VipGoldDark
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 0.4.sp,
+                                color = com.example.ui.theme.GoldenOnPrimary
                             )
                         }
                     }
