@@ -5,23 +5,21 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Description
@@ -35,15 +33,14 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,16 +51,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.FileCategory
 import com.example.data.model.FileItem
-import com.example.ui.components.GlassmorphicBadge
-import com.example.ui.components.glassmorphicSurface
-import com.example.ui.theme.DarkPrimaryBackground
 import com.example.util.AppFormatting
 import com.example.util.LocalAppPreferences
+
+internal fun compactFolderColumnCount(maxWidth: Dp): Int = when {
+    maxWidth >= 320.dp -> 6
+    maxWidth >= 250.dp -> 5
+    maxWidth >= 190.dp -> 4
+    else -> 3
+}
 
 /**
  * FileListScreen displaying files and folders in a responsive LazyVerticalGrid.
@@ -81,85 +83,12 @@ fun FileListScreen(
     modifier: Modifier = Modifier
 ) {
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
-    val primaryAccent = LocalAppPreferences.current.accentColor
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .testTag("file_list_screen")
     ) {
-        // Path navigation and action bar with 70% transparent glassmorphism in light mode
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .glassmorphicSurface(isDark, shape = RoundedCornerShape(0.dp))
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onNavigateUp,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .testTag("file_list_nav_up")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.files_nav_up_desc),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    val displayPath = if (currentPath.length > 35) {
-                        "..." + currentPath.takeLast(32)
-                    } else currentPath
-
-                    Text(
-                        text = displayPath.ifEmpty { stringResource(R.string.files_root_storage) },
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    val (folderCount, fileCount) = androidx.compose.runtime.remember(files) {
-                        var dirs = 0
-                        var nonDirs = 0
-                        for (f in files) {
-                            if (f.isDirectory) dirs++ else nonDirs++
-                        }
-                        dirs to nonDirs
-                    }
-                    GlassmorphicBadge(
-                        text = stringResource(R.string.files_folders_files_count, folderCount, fileCount),
-                        badgeColor = primaryAccent,
-                        isDark = isDark,
-                        fontSize = 9.sp
-                    )
-                }
-
-                IconButton(
-                    onClick = onRefresh,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = stringResource(R.string.action_refresh),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-        }
-
         if (files.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -202,35 +131,38 @@ fun FileListScreen(
                         }
                     }
                 }
-                LazyVerticalGrid(
-                    state = gridState,
-                    columns = GridCells.Adaptive(minSize = 105.dp),
-                    contentPadding = PaddingValues(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("file_list_grid")
-                ) {
-                    items(
-                        items = files,
-                        key = { it.id },
-                        contentType = { if (it.isDirectory) "folder" else "file" }
-                    ) { item ->
-                        val isTargetHighlighted = !normalizedHighlight.isNullOrBlank() &&
-                            item.path.trim().trimEnd('/').equals(normalizedHighlight, ignoreCase = true)
-                        FileFolderGridItem(
-                            item = item,
-                            isHighlighted = isTargetHighlighted,
-                            onClick = {
-                                if (isTargetHighlighted) onClearHighlightedFile()
-                                if (item.isDirectory) {
-                                    onFolderClick(item)
-                                } else {
-                                    onFileClick(item)
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val columnCount = remember(maxWidth) { compactFolderColumnCount(maxWidth) }
+                    LazyVerticalGrid(
+                        state = gridState,
+                        columns = GridCells.Fixed(columnCount),
+                        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 120.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("file_list_grid")
+                    ) {
+                        items(
+                            items = files,
+                            key = { it.id },
+                            contentType = { if (it.isDirectory) "folder" else "file" }
+                        ) { item ->
+                            val isTargetHighlighted = !normalizedHighlight.isNullOrBlank() &&
+                                item.path.trim().trimEnd('/').equals(normalizedHighlight, ignoreCase = true)
+                            FileFolderGridItem(
+                                item = item,
+                                isHighlighted = isTargetHighlighted,
+                                onClick = {
+                                    if (isTargetHighlighted) onClearHighlightedFile()
+                                    if (item.isDirectory) {
+                                        onFolderClick(item)
+                                    } else {
+                                        onFileClick(item)
+                                    }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
                 }
             }
@@ -277,12 +209,12 @@ fun FileFolderGridItem(
     }
 
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(containerColor = cardBg),
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .border(if (isHighlighted) 2.dp else 1.dp, borderColor, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .border(if (isHighlighted) 1.5.dp else 0.75.dp, borderColor, RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .testTag(
                 when {
@@ -295,15 +227,14 @@ fun FileFolderGridItem(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(horizontal = 3.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Top
         ) {
-            // Icon container
             Box(
                 modifier = Modifier
-                    .size(54.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(bgTint),
                 contentAlignment = Alignment.Center
             ) {
@@ -311,38 +242,37 @@ fun FileFolderGridItem(
                     imageVector = iconVector,
                     contentDescription = item.name,
                     tint = iconColor,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier
+                        .size(if (item.isDirectory) 24.dp else 20.dp)
+                        .then(
+                            if (item.isDirectory) Modifier.testTag("folder_grid_icon_${item.name}")
+                            else Modifier
+                        )
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             val appPrefs = LocalAppPreferences.current
-            val displayName = AppFormatting.formatDisplayFileName(item, appPrefs.showFileExtensions)
-            // Name
+            val displayName = if (item.isDirectory) {
+                item.name
+            } else {
+                AppFormatting.formatDisplayFileName(item, appPrefs.showFileExtensions)
+            }
             Text(
                 text = displayName,
-                fontSize = 12.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
+                minLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
-                lineHeight = 15.sp,
-                modifier = Modifier.fillMaxWidth()
+                lineHeight = 12.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 1.dp)
             )
-
-            if (appPrefs.displayFileSizes || item.isDirectory) {
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Glassmorphic label / badge (70% transparent in light mode)
-                GlassmorphicBadge(
-                    text = if (item.isDirectory) stringResource(R.string.files_folder_badge) else item.formattedSize,
-                    badgeColor = iconColor,
-                    isDark = isDark,
-                    fontSize = 9.sp
-                )
-            }
         }
     }
 }

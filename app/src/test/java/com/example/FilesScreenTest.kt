@@ -22,11 +22,13 @@ import com.example.data.cloud.CloudConnectionStatus
 import com.example.data.cloud.CloudFileItem
 import com.example.data.cloud.CloudProvider
 import com.example.data.model.FileCategory
+import com.example.data.model.FileItem
 import com.example.data.model.StorageSource
 import com.example.ui.screens.FilesScreen
 import com.example.ui.theme.LinkUpTheme
 import com.example.ui.viewmodel.FileSortBy
 import com.example.ui.viewmodel.ViewMode
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -343,4 +345,122 @@ class FilesScreenTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("New Text File").assertIsDisplayed()
     }
+
+    @Test
+    fun filesScreenGridShowsSixFoldersPerRowWithoutFolderOrSizeLabels() {
+        var navigatedPath = ""
+        val folderNames = listOf("DCIM", "Documents", "Download", "Music", "Movies", "Pictures", "Podcasts")
+        val sampleItems = folderNames.mapIndexed { idx, name ->
+            FileItem(
+                id = "dir_$idx",
+                name = name,
+                path = "/storage/emulated/0/$name",
+                sizeBytes = 0L,
+                modifiedTime = 1_700_000_000_000L,
+                isDirectory = true,
+                extension = "",
+                category = FileCategory.ALL
+            )
+        } + FileItem(
+            id = "file_note",
+            name = "notes.txt",
+            path = "/storage/emulated/0/notes.txt",
+            sizeBytes = 1024L,
+            modifiedTime = 1_700_000_000_000L,
+            isDirectory = false,
+            extension = "txt",
+            category = FileCategory.DOCUMENTS
+        )
+
+        composeRule.setContent {
+            LinkUpTheme {
+                FilesScreen(
+                    currentSource = StorageSource.LOCAL,
+                    availableSources = listOf(StorageSource.LOCAL),
+                    currentPath = "/storage/emulated/0",
+                    files = sampleItems,
+                    viewMode = ViewMode.GRID,
+                    sortBy = FileSortBy.NAME,
+                    sortAscending = true,
+                    selectedCategory = FileCategory.ALL,
+                    selectedFiles = emptySet(),
+                    isMultiSelectMode = false,
+                    hasClipboard = false,
+                    onSourceChange = {},
+                    onNavigateTo = { navigatedPath = it },
+                    onNavigateUp = {},
+                    onToggleViewMode = {},
+                    onSortChange = {},
+                    onCategoryChange = {},
+                    onFileClick = {},
+                    onFileLongClick = {},
+                    onFileFavoriteToggle = {},
+                    onFileMoreClick = {},
+                    onSelectAll = {},
+                    onClearSelection = {},
+                    onDeleteSelected = {},
+                    onCopySelected = {},
+                    onCutSelected = {},
+                    onPasteClipboard = {},
+                    onCompressSelected = {},
+                    onCreateFolder = {},
+                    onCreateTextFile = { _, _ -> }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Path header section, its back arrow, and folder/file count are completely removed
+        assertTrue(
+            "Expected '/storage/emulated/0' path header to be removed",
+            composeRule.onAllNodesWithText("/storage/emulated/0").fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "Expected path header back button to be removed",
+            composeRule.onAllNodesWithTag("file_list_nav_up").fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "Expected folder/file count badge to be removed",
+            composeRule.onAllNodesWithText("7 folders, 1 files").fetchSemanticsNodes().isEmpty()
+        )
+
+        // "Folder" label and item size labels are completely removed from the compact grid
+        assertTrue(
+            "Expected 'Folder' badge label to be removed under folder names",
+            composeRule.onAllNodesWithText("Folder", ignoreCase = true).fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "Expected '0 B' size label to be removed",
+            composeRule.onAllNodesWithText("0 B").fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "Expected '1.0 KB' size label to be removed from compact grid",
+            composeRule.onAllNodesWithText("1.0 KB").fetchSemanticsNodes().isEmpty()
+        )
+
+        // Breadcrumb navigation and refresh button remain intact
+        composeRule.onNodeWithText("Storage").assertIsDisplayed()
+        composeRule.onNodeWithText("storage").assertIsDisplayed()
+        composeRule.onNodeWithText("emulated").assertIsDisplayed()
+        composeRule.onNodeWithText("0").assertIsDisplayed()
+        composeRule.onNodeWithTag("rescan_files_button").assertIsDisplayed()
+
+        // Exactly 6 folders per horizontal row (sorted alphabetically: DCIM, Documents, Download, Movies, Music, Pictures on row 1; Podcasts on row 2)
+        val firstRowNames = listOf("DCIM", "Documents", "Download", "Movies", "Music", "Pictures")
+        val firstRowTops = firstRowNames.map { name ->
+            composeRule.onNodeWithTag("folder_grid_item_$name").fetchSemanticsNode().boundsInRoot.top
+        }
+        val expectedTop = firstRowTops.first()
+        firstRowTops.forEachIndexed { idx, top ->
+            assertEquals("Expected ${firstRowNames[idx]} on row 1", expectedTop, top, 2f)
+        }
+        val seventhTop = composeRule.onNodeWithTag("folder_grid_item_Podcasts").fetchSemanticsNode().boundsInRoot.top
+        assertTrue("Expected 7th folder (Podcasts) to wrap to row 2", seventhTop > expectedTop + 10f)
+
+        // Folder icon renders cleanly and tapping navigates into the folder
+        composeRule.onNodeWithTag("folder_grid_icon_DCIM", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("folder_grid_item_DCIM").performClick()
+        assertEquals("/storage/emulated/0/DCIM", navigatedPath)
+    }
 }
+

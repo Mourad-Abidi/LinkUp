@@ -4,11 +4,14 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -96,6 +99,7 @@ import com.example.data.cloud.CloudBrowserUiState
 import com.example.data.cloud.CloudFileItem
 import com.example.data.cloud.CloudTransferTask
 import com.example.ui.components.GlassmorphicBadge
+import com.example.ui.screens.compactFolderColumnCount
 import com.example.ui.screens.toolpages.ToolPageLayout
 import com.example.ui.search.UnifiedSearchEmptyState
 import com.example.ui.search.UnifiedSearchMatcher
@@ -543,31 +547,75 @@ fun CloudBrowserBody(
             }
 
             else -> {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("cloud_browser_list"),
-                    contentPadding = PaddingValues(bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(filteredCloudItems, key = { it.id }) { item ->
-                        CloudFileItemRow(
-                            item = item,
-                            provider = account.provider,
-                            isDark = isDark,
-                            onClick = {
-                                if (item.isDirectory) onNavigateIntoFolder(item) else onOpenFile(item)
-                            },
-                            onOpen = {
-                                if (item.isDirectory) onNavigateIntoFolder(item) else onOpenFile(item)
-                            },
-                            onDownload = { onDownloadFile(item) },
-                            onShare = { onShareFile(item) },
-                            onRename = { renameTarget = item },
-                            onMove = { moveOrCopyTarget = item to false },
-                            onCopy = { moveOrCopyTarget = item to true },
-                            onDelete = { deleteTarget = item }
-                        )
+                val cloudFolders = remember(filteredCloudItems) {
+                    filteredCloudItems.filter { it.isDirectory }
+                }
+                val cloudFiles = remember(filteredCloudItems) {
+                    filteredCloudItems.filter { !it.isDirectory }
+                }
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val columnCount = remember(maxWidth) { compactFolderColumnCount(maxWidth) }
+                    val folderRows = remember(cloudFolders, columnCount) {
+                        cloudFolders.chunked(columnCount)
+                    }
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("cloud_browser_list"),
+                        contentPadding = PaddingValues(bottom = 96.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(
+                            items = folderRows,
+                            key = { row -> "folder_row_${row.firstOrNull()?.id ?: ""}" }
+                        ) { rowItems ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                rowItems.forEach { folder ->
+                                    CloudCompactFolderGridItem(
+                                        item = folder,
+                                        provider = account.provider,
+                                        isDark = isDark,
+                                        onClick = { onNavigateIntoFolder(folder) },
+                                        onOpen = { onNavigateIntoFolder(folder) },
+                                        onRename = { renameTarget = folder },
+                                        onMove = { moveOrCopyTarget = folder to false },
+                                        onCopy = { moveOrCopyTarget = folder to true },
+                                        onDelete = { deleteTarget = folder },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                repeat(columnCount - rowItems.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+
+                        if (cloudFolders.isNotEmpty() && cloudFiles.isNotEmpty()) {
+                            item(key = "cloud_files_section_spacer") {
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
+                        }
+
+                        items(cloudFiles, key = { it.id }) { item ->
+                            CloudFileItemRow(
+                                item = item,
+                                provider = account.provider,
+                                isDark = isDark,
+                                onClick = { onOpenFile(item) },
+                                onOpen = { onOpenFile(item) },
+                                onDownload = { onDownloadFile(item) },
+                                onShare = { onShareFile(item) },
+                                onRename = { renameTarget = item },
+                                onMove = { moveOrCopyTarget = item to false },
+                                onCopy = { moveOrCopyTarget = item to true },
+                                onDelete = { deleteTarget = item }
+                            )
+                        }
                     }
                 }
             }
@@ -752,6 +800,145 @@ private data class ErrorVisual(
     val showReconnect: Boolean
 )
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CloudCompactFolderGridItem(
+    item: CloudFileItem,
+    provider: com.example.data.cloud.CloudProvider,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    onOpen: () -> Unit,
+    onRename: () -> Unit,
+    onMove: () -> Unit,
+    onCopy: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    val folderColor = Color(provider.brandColorHex)
+    val cardBg = if (isDark) Color(0xFF131F33) else Color(0xFFFFFFFF).copy(alpha = 0.30f)
+    val borderColor = when {
+        com.example.ui.theme.LocalIsGoldenTheme.current -> com.example.ui.theme.GoldenDivider
+        isDark -> Color(0xFF1E293B)
+        else -> Color(0xFFFFFFFF).copy(alpha = 0.85f)
+    }
+
+    Box(modifier = modifier) {
+        Card(
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = cardBg),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .border(0.75.dp, borderColor, RoundedCornerShape(10.dp))
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = { menuExpanded = true }
+                )
+                .testTag("cloud_folder_grid_item_${item.id}")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 3.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Top
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(folderColor.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Folder,
+                        contentDescription = item.name,
+                        tint = folderColor,
+                        modifier = Modifier
+                            .size(24.dp)
+                            .testTag("cloud_folder_grid_icon_${item.id}")
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text(
+                    text = item.name,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    minLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 12.sp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 1.dp)
+                )
+            }
+        }
+
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false }
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.cloud_menu_open_folder)) },
+                leadingIcon = { Icon(Icons.Default.OpenInNew, contentDescription = null) },
+                onClick = {
+                    menuExpanded = false
+                    onOpen()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.cloud_rename_action)) },
+                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                onClick = {
+                    menuExpanded = false
+                    onRename()
+                }
+            )
+            if (provider.supportsMove) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.cloud_menu_move)) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null) },
+                    onClick = {
+                        menuExpanded = false
+                        onMove()
+                    }
+                )
+            }
+            if (provider.supportsCopy) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.cloud_menu_copy)) },
+                    leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
+                    onClick = {
+                        menuExpanded = false
+                        onCopy()
+                    }
+                )
+            }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                },
+                onClick = {
+                    menuExpanded = false
+                    onDelete()
+                }
+            )
+        }
+    }
+}
+
 @Composable
 private fun CloudFileItemRow(
     item: CloudFileItem,
@@ -829,7 +1016,7 @@ private fun CloudFileItemRow(
                     imageVector = icon,
                     contentDescription = null,
                     tint = iconColor,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(if (item.isDirectory) 24.dp else 22.dp)
                 )
             }
 
@@ -1140,7 +1327,7 @@ private fun CloudFolderPickerDialog(
                                         Icons.Default.Folder,
                                         contentDescription = null,
                                         tint = accentColor,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(28.dp)
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Text(
