@@ -333,7 +333,10 @@ class LinkUpShareTest {
                 kotlinx.coroutines.delay(50)
                 acceptAttempts++
             }
-            assertNotNull("Receiver should prompt incoming manifest", receiver.pendingIncomingManifest.value)
+            assertNotNull(
+                "Receiver should prompt incoming manifest (rState=${receiver.transferState.value} rMsg=${receiver.progress.value.statusMessage} sState=${sender.transferState.value} sMsg=${sender.progress.value.statusMessage})",
+                receiver.pendingIncomingManifest.value
+            )
             receiver.acceptIncomingTransfer()
 
             var doneAttempts = 0

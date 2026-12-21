@@ -47,6 +47,7 @@ fun LinkUpSharePage(
     onBackToTools: () -> Unit,
     onRequestStoragePermission: () -> Unit = {},
     onFilesChanged: () -> Unit = {},
+    onOpenFolder: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     externalSearchQuery: String = "",
     externalTypeFilter: UnifiedSearchTypeFilter = UnifiedSearchTypeFilter.ALL,
@@ -208,12 +209,14 @@ fun LinkUpSharePage(
                     TransferResultsScreen(
                         shareManager = shareManager,
                         onFilesChanged = onFilesChanged,
+                        onOpenFolder = onOpenFolder,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
                 ShareScreenDestination.TRANSFER_HISTORY -> {
                     TransferHistoryScreen(
                         shareManager = shareManager,
+                        onOpenFolder = onOpenFolder,
                         modifier = Modifier.fillMaxSize(),
                         externalSearchQuery = externalSearchQuery,
                         onClearExternalSearch = onClearExternalSearch

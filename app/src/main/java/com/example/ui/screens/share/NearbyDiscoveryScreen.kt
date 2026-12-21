@@ -38,6 +38,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
@@ -45,6 +48,7 @@ import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -78,12 +82,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.share.LinkUpShareManager
+import com.example.share.QrPairingHelper
+import com.example.share.model.ConnectionStatus
 import com.example.share.model.DiscoveredPeer
+import com.example.share.model.ShareFormatters
 import com.example.share.util.ShareSoundManager
 import com.example.ui.components.GlassmorphicBadge
 import com.example.ui.theme.DarkElectricBlue
-import com.example.ui.theme.DarkPrimaryBackground
+import com.example.ui.theme.GoldenPrimary
+import com.example.ui.theme.GoldenDivider
 import com.example.ui.theme.LightPrimaryBlue
+import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalIsGoldenTheme
 import com.example.util.StoragePermissionHelper
 
 @Composable
@@ -92,12 +102,21 @@ fun NearbyDiscoveryScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
-    val primaryAccent = if (isDark) DarkElectricBlue else LightPrimaryBlue
+    val isDark = LocalIsDarkTheme.current
+    val isGolden = LocalIsGoldenTheme.current
+    val primaryAccent = if (isGolden) GoldenPrimary else if (isDark) DarkElectricBlue else LightPrimaryBlue
+    val cardBorder = if (isGolden) GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFE2E8F0)
 
     val discoveredPeers by shareManager.nearbyEngine.discoveredPeers.collectAsState()
     val isDiscovering by shareManager.nearbyEngine.isDiscovering.collectAsState()
     val selectedFiles by shareManager.selectedFiles.collectAsState()
+    val connectionStatus by shareManager.connectionStatus.collectAsState()
+    val connectionMessage by shareManager.connectionMessage.collectAsState()
+    val connectedPeer by shareManager.connectedPeer.collectAsState()
+    val isWifiEnabled by shareManager.isWifiEnabled.collectAsState()
+    val p2pStatus by shareManager.nearbyEngine.networkController.wifiDirectStatus.collectAsState()
+
+    val totalBytes = remember(selectedFiles) { selectedFiles.sumOf { it.declaredSizeBytes } }
 
     val requiredDiscoveryPermissions = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -129,9 +148,11 @@ fun NearbyDiscoveryScreen(
     var showManualIpDialog by remember { mutableStateOf(false) }
     var manualIpInput by remember { mutableStateOf("") }
     var manualNameInput by remember { mutableStateOf("Receiving Device") }
+    var manualPinInput by remember { mutableStateOf("") }
     var isLocalConnected by remember { mutableStateOf(shareManager.nearbyEngine.isLocalNetworkConnected()) }
 
     LaunchedEffect(hasDiscoveryPermission) {
+        shareManager.nearbyEngine.networkController.refreshWifiState()
         isLocalConnected = shareManager.nearbyEngine.isLocalNetworkConnected()
         if (hasDiscoveryPermission) {
             shareManager.nearbyEngine.startDiscovery()
@@ -152,55 +173,158 @@ fun NearbyDiscoveryScreen(
             .testTag("nearby_discovery_screen"),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Sending Summary Header
+        // 1. Live Connection Status & Post-Pairing Confirmation Panel
+        val isConnected = connectionStatus == ConnectionStatus.CONNECTED_SUCCESSFULLY && connectedPeer != null
         Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.8f else 0.9f),
+            shape = RoundedCornerShape(16.dp),
+            color = if (isConnected) Color(0xFF10B981).copy(alpha = 0.14f)
+            else MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.8f else 0.92f),
             modifier = Modifier
                 .fillMaxWidth()
                 .border(
                     1.dp,
-                    if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFE2E8F0),
-                    RoundedCornerShape(14.dp)
+                    if (isConnected) Color(0xFF10B981).copy(alpha = 0.6f) else cardBorder,
+                    RoundedCornerShape(16.dp)
                 )
+                .testTag("connection_status_panel")
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Choose Receiving Device",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Ready to send ${selectedFiles.size} file(s) • Offline local Wi-Fi",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = when {
+                                isConnected -> Icons.Default.CheckCircle
+                                connectionStatus == ConnectionStatus.CONNECTION_INTERRUPTED -> Icons.Default.WifiOff
+                                else -> Icons.Default.Wifi
+                            },
+                            contentDescription = null,
+                            tint = when {
+                                isConnected -> Color(0xFF10B981)
+                                connectionStatus == ConnectionStatus.CONNECTION_INTERRUPTED -> Color(0xFFEF4444)
+                                else -> primaryAccent
+                            },
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column {
+                            Text(
+                                text = if (isConnected) "CONNECTED SUCCESSFULLY" else connectionStatus.displayLabel,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isConnected) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = connectionMessage.ifBlank {
+                                    "${selectedFiles.size} file(s) • ${ShareFormatters.formatBytes(totalBytes)} ready"
+                                },
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = { showManualIpDialog = true },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("manual_ip_btn")
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("IP", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
 
-                OutlinedButton(
-                    onClick = { showManualIpDialog = true },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .height(48.dp)
-                        .testTag("manual_ip_btn")
+                if (isConnected) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { shareManager.continueToSendConnectedPeer() },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isGolden) GoldenPrimary else Color(0xFF10B981),
+                                contentColor = if (isGolden) Color(0xFF111111) else Color.White
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("continue_to_send_btn")
+                        ) {
+                            Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("CONTINUE TO SEND", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        OutlinedButton(
+                            onClick = { shareManager.nearbyEngine.disconnectPeer() },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("disconnect_peer_btn")
+                        ) {
+                            Icon(Icons.Default.LinkOff, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Disconnect", color = Color(0xFFEF4444), fontSize = 12.sp)
+                        }
+                    }
+                } else if (connectionStatus == ConnectionStatus.CONNECTION_INTERRUPTED ||
+                    connectionStatus == ConnectionStatus.CONNECTING ||
+                    connectionStatus == ConnectionStatus.RECONNECTING
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("IP", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (connectionStatus == ConnectionStatus.CONNECTION_INTERRUPTED && shareManager.activeTargetPeer.value != null) {
+                            Button(
+                                onClick = {
+                                    shareManager.activeTargetPeer.value?.let { shareManager.pairWithPeer(it) }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = primaryAccent),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("reconnect_peer_btn")
+                            ) {
+                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Reconnect", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { shareManager.nearbyEngine.disconnectPeer() },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("cancel_connect_btn")
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Cancel", color = Color(0xFFEF4444), fontSize = 12.sp)
+                        }
+                    }
                 }
             }
         }
 
-        // Option 1: Scan QR Code
+        // 2. Scan QR Code Action Card (supports Wi-Fi & Hotspot auto-join)
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = primaryAccent.copy(alpha = if (isDark) 0.16f else 0.1f),
@@ -231,7 +355,7 @@ fun NearbyDiscoveryScreen(
                     Icon(
                         imageVector = Icons.Default.QrCodeScanner,
                         contentDescription = "Scan QR Code",
-                        tint = Color.White,
+                        tint = if (isGolden) Color(0xFF111111) else Color.White,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -243,7 +367,7 @@ fun NearbyDiscoveryScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Scan the code shown on the receiver's screen to connect directly",
+                        text = "Connect directly via receiver QR (supports Hotspot auto-join & encrypted pairing)",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -266,7 +390,47 @@ fun NearbyDiscoveryScreen(
             }
         }
 
-        // Option 2: Nearby Devices Header + Refresh
+        // 3. Wi-Fi Off Warning + System Panel Control
+        if (!isWifiEnabled || !isLocalConnected) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xFFF59E0B).copy(alpha = 0.12f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.WifiOff,
+                        contentDescription = null,
+                        tint = Color(0xFFF59E0B),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = if (!isWifiEnabled) "Wi-Fi is disabled. Turn on Wi-Fi to discover devices offline."
+                        else "Not joined to Wi-Fi or Hotspot yet. No internet required.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        lineHeight = 15.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = { shareManager.nearbyEngine.networkController.openWifiSystemControl() },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B), contentColor = Color(0xFF111111)),
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Text("Wi-Fi", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        // 4. Nearby Devices Header + Refresh
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -285,6 +449,7 @@ fun NearbyDiscoveryScreen(
 
             OutlinedButton(
                 onClick = {
+                    shareManager.nearbyEngine.networkController.refreshWifiState()
                     isLocalConnected = shareManager.nearbyEngine.isLocalNetworkConnected()
                     if (!hasDiscoveryPermission) {
                         discoveryPermissionLauncher.launch(requiredDiscoveryPermissions)
@@ -305,39 +470,19 @@ fun NearbyDiscoveryScreen(
             }
         }
 
-        if (!isLocalConnected) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFFF59E0B).copy(alpha = 0.12f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.WifiOff,
-                        contentDescription = null,
-                        tint = Color(0xFFF59E0B),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = "Not connected to local Wi-Fi or Hotspot. No internet is needed — connect both phones to the same Wi-Fi or Hotspot.",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        lineHeight = 15.sp
-                    )
-                }
-            }
+        if (!p2pStatus.isNullOrBlank()) {
+            Text(
+                text = p2pStatus!!,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 2.dp)
+            )
         }
 
         if (!hasDiscoveryPermission) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.4f), RoundedCornerShape(14.dp))
@@ -361,7 +506,7 @@ fun NearbyDiscoveryScreen(
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "Allow Nearby Wi-Fi permission to find Linkup devices on your local network, or use Scan QR Code above.",
+                        text = "Allow Nearby Wi-Fi permission to find LinkUp devices automatically, or use Scan QR Code above.",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -379,9 +524,8 @@ fun NearbyDiscoveryScreen(
                         }
                         OutlinedButton(
                             onClick = {
-                                try {
+                                runCatching {
                                     context.startActivity(StoragePermissionHelper.createAppDetailsSettingsIntent(context))
-                                } catch (_: Exception) {
                                 }
                             },
                             modifier = Modifier.height(48.dp)
@@ -405,42 +549,30 @@ fun NearbyDiscoveryScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(24.dp),
+                        modifier = Modifier.padding(22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Wifi,
+                            imageVector = Icons.Default.WifiTethering,
                             contentDescription = null,
-                            tint = primaryAccent.copy(alpha = 0.6f),
+                            tint = primaryAccent.copy(alpha = 0.7f),
                             modifier = Modifier.size(34.dp)
                         )
                         Text(
-                            text = if (isDiscovering) "Scanning local Wi-Fi network..." else "No nearby devices found",
+                            text = if (isDiscovering) "Scanning Wi-Fi, Beacon & Wi-Fi Direct…" else "No nearby devices found",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
                         )
                         Text(
-                            text = "Open Linkup Share -> Receive on the other phone on the same Wi-Fi/Hotspot, then tap Refresh or Scan QR Code.",
+                            text = "Open LinkUp Share → Receive on the other phone, then tap Refresh or Scan QR Code.",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                             lineHeight = 16.sp
                         )
-                        Button(
-                            onClick = {
-                                shareManager.nearbyEngine.stopDiscovery()
-                                shareManager.nearbyEngine.startDiscovery()
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = primaryAccent),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.height(48.dp)
-                        ) {
-                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Refresh Devices", fontWeight = FontWeight.Bold)
-                        }
                     }
                 }
             } else {
@@ -467,7 +599,7 @@ fun NearbyDiscoveryScreen(
         QrCodeScannerSheet(
             onQrScanned = { rawPayload ->
                 showQrScanner = false
-                val res = shareManager.connectWithQrPayload(rawPayload)
+                val res = shareManager.connectWithQrPayload(rawPayload, sendImmediately = false)
                 if (res.isFailure) {
                     qrConnectionError = res.exceptionOrNull()?.message ?: "Invalid pairing QR code."
                 }
@@ -476,7 +608,7 @@ fun NearbyDiscoveryScreen(
         )
     }
 
-    // Manual Direct IP Dialog
+    // Manual Direct IP + Optional Session PIN Dialog
     if (showManualIpDialog) {
         AlertDialog(
             onDismissRequest = { showManualIpDialog = false },
@@ -484,21 +616,29 @@ fun NearbyDiscoveryScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Enter the IP address shown on the receiving device's Receive screen (e.g., 192.168.43.1):",
+                        "Enter the IP address and 6-digit PIN shown on the receiver's screen:",
                         fontSize = 12.sp
                     )
                     OutlinedTextField(
                         value = manualIpInput,
                         onValueChange = { manualIpInput = it },
                         label = { Text("Receiver IP Address") },
-                        placeholder = { Text("192.168.1.150") },
+                        placeholder = { Text("192.168.43.1") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = manualPinInput,
+                        onValueChange = { manualPinInput = it },
+                        label = { Text("Session PIN") },
+                        placeholder = { Text("6-digit PIN") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = manualNameInput,
                         onValueChange = { manualNameInput = it },
-                        label = { Text("Receiver Device Name") },
+                        label = { Text("Device Name") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -509,16 +649,20 @@ fun NearbyDiscoveryScreen(
                     onClick = {
                         if (manualIpInput.isNotBlank()) {
                             val trimmed = manualIpInput.trim()
-                            val parsed = com.example.share.QrPairingHelper.parsePairingPayload(trimmed)
+                            val parsed = QrPairingHelper.parsePairingPayload(trimmed)
                             if (parsed != null) {
                                 shareManager.nearbyEngine.addManualPeer(
                                     ipAddress = parsed.ipAddress,
                                     name = manualNameInput.trim().ifBlank { parsed.deviceName },
                                     port = parsed.port,
-                                    sessionPin = parsed.sessionPin
+                                    sessionPin = manualPinInput.trim().ifBlank { parsed.sessionPin }
                                 )
                             } else {
-                                shareManager.nearbyEngine.addManualPeer(trimmed, manualNameInput.trim())
+                                shareManager.nearbyEngine.addManualPeer(
+                                    ipAddress = trimmed,
+                                    name = manualNameInput.trim(),
+                                    sessionPin = manualPinInput.trim()
+                                )
                             }
                             showManualIpDialog = false
                         }
@@ -547,6 +691,7 @@ fun DiscoveredPeerRow(
     primaryAccent: Color,
     onClick: () -> Unit
 ) {
+    val isGolden = LocalIsGoldenTheme.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -558,7 +703,7 @@ fun DiscoveredPeerRow(
     Card(
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.8f else 0.9f)
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.8f else 0.92f)
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier
@@ -575,7 +720,7 @@ fun DiscoveredPeerRow(
             )
             .border(
                 1.dp,
-                if (com.example.ui.theme.LocalIsGoldenTheme.current) com.example.ui.theme.GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFE2E8F0),
+                if (isGolden) GoldenDivider else if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFE2E8F0),
                 RoundedCornerShape(14.dp)
             )
             .testTag("peer_item_${peer.ipAddress}")
@@ -612,11 +757,15 @@ fun DiscoveredPeerRow(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    GlassmorphicBadge(text = "READY", badgeColor = Color(0xFF10B981))
+                    GlassmorphicBadge(
+                        text = if (peer.isWifiDirect) "P2P" else "READY",
+                        badgeColor = Color(0xFF10B981)
+                    )
                 }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "${peer.ipAddress}:${peer.port} • Local Wi-Fi",
+                    text = if (peer.isWifiDirect && peer.ipAddress.isBlank()) "Wi-Fi Direct peer"
+                    else "${peer.ipAddress}:${peer.port} • ${peer.connectionMethod.label}",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -628,7 +777,10 @@ fun DiscoveredPeerRow(
                     onClick()
                 },
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = primaryAccent),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = primaryAccent,
+                    contentColor = if (isGolden) Color(0xFF111111) else Color.White
+                ),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 modifier = Modifier.height(48.dp)
             ) {
@@ -665,10 +817,10 @@ fun RadarScanAnimation(primaryAccent: Color) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp),
+            .height(60.dp),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(64.dp)) {
+        Canvas(modifier = Modifier.size(60.dp)) {
             val maxRadius = size.minDimension / 2
             drawCircle(
                 color = primaryAccent.copy(alpha = alpha),

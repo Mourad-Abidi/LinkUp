@@ -89,6 +89,7 @@ enum class ShareFileFilter(val label: String) {
     VIDEOS("Videos"),
     MUSIC("Music"),
     DOCUMENTS("Documents"),
+    APKS("APKs"),
     DOWNLOADS("Downloads"),
     OTHER("Other")
 }
@@ -151,17 +152,17 @@ fun ShareFileSelectionScreen(
         }
     }
 
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri: Uri? ->
+        if (treeUri != null) {
+            shareManager.addFolderFromTreeUri(treeUri)
+        }
+    }
+
     val totalBytes = selectedItems.sumOf { it.declaredSizeBytes }
     val formattedTotalSize = remember(totalBytes) {
-        val kb = totalBytes / 1024.0
-        val mb = kb / 1024.0
-        val gb = mb / 1024.0
-        when {
-            gb >= 1.0 -> String.format("%.2f GB", gb)
-            mb >= 1.0 -> String.format("%.1f MB", mb)
-            kb >= 1.0 -> String.format("%.1f KB", kb)
-            else -> "$totalBytes B"
-        }
+        com.example.share.model.ShareFormatters.formatBytes(totalBytes)
     }
 
     Column(
@@ -218,16 +219,29 @@ fun ShareFileSelectionScreen(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(
+                        onClick = { folderPickerLauncher.launch(null) },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("saf_pick_folder_button")
+                    ) {
+                        Icon(Icons.Default.FolderZip, contentDescription = "Add Folder", modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Folder", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    OutlinedButton(
                         onClick = { safPickerLauncher.launch(arrayOf("*/*")) },
                         shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         modifier = Modifier
                             .height(48.dp)
                             .testTag("saf_pick_button")
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Browse", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Files", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
 
                     if (selectedItems.isNotEmpty()) {
@@ -458,6 +472,9 @@ private fun matchesShareFilter(file: FileItem, filter: ShareFileFilter): Boolean
         ShareFileFilter.DOCUMENTS -> file.category == FileCategory.DOCUMENTS ||
             file.category == FileCategory.PDF ||
             file.category == FileCategory.NOTES
+        ShareFileFilter.APKS -> file.category == FileCategory.APK ||
+            file.category == FileCategory.APPLICATIONS ||
+            file.name.endsWith(".apk", ignoreCase = true)
         ShareFileFilter.DOWNLOADS -> file.category == FileCategory.DOWNLOADS ||
             StorageScannerEngine.isInDownloadsFolder(file.path)
         ShareFileFilter.OTHER -> file.category != FileCategory.IMAGES &&
@@ -466,6 +483,9 @@ private fun matchesShareFilter(file: FileItem, filter: ShareFileFilter): Boolean
             file.category != FileCategory.DOCUMENTS &&
             file.category != FileCategory.PDF &&
             file.category != FileCategory.NOTES &&
+            file.category != FileCategory.APK &&
+            file.category != FileCategory.APPLICATIONS &&
+            !file.name.endsWith(".apk", ignoreCase = true) &&
             file.category != FileCategory.DOWNLOADS &&
             !StorageScannerEngine.isInDownloadsFolder(file.path)
     }

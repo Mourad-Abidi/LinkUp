@@ -251,6 +251,11 @@ private fun CoreAndMediaToolRoute(
                 viewModel.galleryController.refresh(false)
                 viewModel.videoController.refreshLibrary(false)
             },
+            onOpenFolder = { folderPath ->
+                viewModel.loadDirectory(folderPath)
+                onSetActiveToolId(null)
+                viewModel.selectTab(1)
+            },
             externalSearchQuery = searchQuery,
             externalTypeFilter = searchTypeFilter,
             onClearExternalSearch = { viewModel.clearSearchQuery() },

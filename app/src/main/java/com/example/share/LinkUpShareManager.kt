@@ -1,6 +1,10 @@
 package com.example.share
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.core.content.FileProvider
 import com.example.data.local.AppDatabase
 import com.example.data.local.FileConflictAction
 import com.example.data.local.NotificationCategory
@@ -13,13 +17,19 @@ import com.example.data.model.FileItem
 import com.example.share.engine.NearbyTransferEngine
 import com.example.share.engine.RemoteSessionAccessResult
 import com.example.share.engine.RemoteShareEngine
+import com.example.share.engine.SafeStorageHelper
+import com.example.share.engine.TransferResumeRecord
+import com.example.share.model.ConnectionMethod
+import com.example.share.model.ConnectionStatus
 import com.example.share.model.DiscoveredPeer
 import com.example.share.model.FileConflictPrompt
 import com.example.share.model.FileManifest
 import com.example.share.model.FileManifestItem
+import com.example.share.model.HotspotCredentials
 import com.example.share.model.RemoteTransferInvitation
 import com.example.share.model.TransferMode
 import com.example.share.model.TransferProgressSnapshot
+import com.example.share.model.TransferSavedFileRecord
 import com.example.share.model.TransferState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +39,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.UUID
 
 enum class ShareScreenDestination {
     SHARE_HOME,
@@ -109,10 +121,24 @@ class LinkUpShareManager(val context: Context) {
     val nearbyState: StateFlow<TransferState> = nearbyEngine.transferState
     val nearbyProgress: StateFlow<TransferProgressSnapshot> = nearbyEngine.progress
     val pendingIncomingManifest: StateFlow<FileManifest?> = nearbyEngine.pendingIncomingManifest
+    val incomingStorageAvailableBytes: StateFlow<Long> = nearbyEngine.incomingStorageAvailableBytes
+    val incomingStorageInsufficient: StateFlow<Boolean> = nearbyEngine.incomingStorageInsufficient
     val pendingFileConflict: StateFlow<FileConflictPrompt?> = nearbyEngine.pendingFileConflict
     val sessionPin: StateFlow<String> = nearbyEngine.sessionPin
+    val sessionExpiresAtMs: StateFlow<Long> = nearbyEngine.sessionExpiresAtMs
     val boundPort: StateFlow<Int> = nearbyEngine.boundPort
     val localIp: StateFlow<String> = nearbyEngine.localIp
+
+    val connectionStatus: StateFlow<ConnectionStatus> = nearbyEngine.connectionStatus
+    val connectionMessage: StateFlow<String> = nearbyEngine.connectionMessage
+    val connectionMethod: StateFlow<ConnectionMethod> = nearbyEngine.connectionMethod
+    val connectedPeer: StateFlow<DiscoveredPeer?> = nearbyEngine.connectedPeer
+    val isWifiEnabled: StateFlow<Boolean> = nearbyEngine.networkController.isWifiEnabled
+    val activeHotspot: StateFlow<HotspotCredentials?> = nearbyEngine.networkController.activeHotspot
+    val hotspotError: StateFlow<String?> = nearbyEngine.networkController.hotspotError
+    val isStartingHotspot: StateFlow<Boolean> = nearbyEngine.networkController.isStartingHotspot
+    val savedFilesByTransferId: StateFlow<Map<String, TransferSavedFileRecord>> = nearbyEngine.savedFilesByTransferId
+    val resumableTransfer: StateFlow<TransferResumeRecord?> = nearbyEngine.resumableTransfer
 
     val remoteState: StateFlow<TransferState> = remoteEngine.transferState
     val remoteProgress: StateFlow<TransferProgressSnapshot> = remoteEngine.progress
@@ -129,13 +155,13 @@ class LinkUpShareManager(val context: Context) {
                         val count = manifest?.items?.size ?: _selectedFiles.value.size
                         notificationRepository.postNotification(
                             title = "Nearby transfer complete",
-                            message = "$count file(s) transferred over LinkUp Share",
+                            message = "$count file(s) transferred securely over LinkUp Share",
                             category = NotificationCategory.TRANSFER,
                             actionTargetRoute = "linkup_share"
                         )
-                    } else if (st == TransferState.FAILED) {
+                    } else if (st == TransferState.FAILED || st == TransferState.INTERRUPTED) {
                         notificationRepository.postNotification(
-                            title = "Nearby transfer failed",
+                            title = if (st == TransferState.INTERRUPTED) "Transfer interrupted" else "Nearby transfer failed",
                             message = nearbyEngine.progress.value.statusMessage.ifBlank { "Transfer was interrupted." },
                             category = NotificationCategory.TRANSFER,
                             actionTargetRoute = "linkup_share"
@@ -193,6 +219,12 @@ class LinkUpShareManager(val context: Context) {
         _selectedFiles.value = items
     }
 
+    fun addSelectedFiles(items: List<FileManifestItem>) {
+        val currentById = _selectedFiles.value.associateBy { it.fileId }.toMutableMap()
+        items.forEach { currentById[it.fileId] = it }
+        _selectedFiles.value = currentById.values.toList()
+    }
+
     fun clearSelectedFiles() {
         _selectedFiles.value = emptyList()
     }
@@ -201,15 +233,111 @@ class LinkUpShareManager(val context: Context) {
         _selectedFiles.value = _selectedFiles.value.filter { it.fileId != fileId }
     }
 
-    fun startNearbySendFlow() {
-        _activeMode.value = TransferMode.NEARBY_WIFI
+    /**
+     * Recursively collects all files inside a user-picked SAF folder URI while preserving
+     * relative subfolder structure (e.g. "Vacation/Day1/photo.jpg").
+     */
+    fun addFolderFromTreeUri(treeUri: Uri, onComplete: (Int) -> Unit = {}) {
+        managerScope.launch(Dispatchers.IO) {
+            val collected = mutableListOf<FileManifestItem>()
+            runCatching {
+                val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
+                val rootDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocId)
+                val rootName = queryDocumentDisplayName(rootDocUri)
+                    ?.let { SafeStorageHelper.sanitizeFileName(it) }
+                    ?.ifBlank { "SharedFolder" } ?: "SharedFolder"
+                traverseDocumentTree(treeUri, rootDocId, rootName, collected)
+            }
+            withContext(Dispatchers.Main) {
+                if (collected.isNotEmpty()) {
+                    addSelectedFiles(collected)
+                }
+                onComplete(collected.size)
+            }
+        }
+    }
+
+    private fun traverseDocumentTree(
+        treeUri: Uri,
+        parentDocId: String,
+        parentRelPath: String,
+        out: MutableList<FileManifestItem>
+    ) {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE
+        )
+        context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+            val idIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val sizeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+            while (cursor.moveToNext()) {
+                val docId = if (idIdx >= 0) cursor.getString(idIdx) else continue
+                val name = if (nameIdx >= 0) cursor.getString(nameIdx) ?: "file" else "file"
+                val mime = if (mimeIdx >= 0) cursor.getString(mimeIdx) ?: "*/*" else "*/*"
+                val size = if (sizeIdx >= 0) cursor.getLong(sizeIdx) else 0L
+                val safeRel = SafeStorageHelper.sanitizeRelativePath("$parentRelPath/$name", name)
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    traverseDocumentTree(treeUri, docId, safeRel, out)
+                } else {
+                    val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                    out.add(
+                        FileManifestItem(
+                            fileId = "tree_${UUID.randomUUID().toString().take(10)}",
+                            fileName = SafeStorageHelper.sanitizeFileName(name),
+                            declaredSizeBytes = size.coerceAtLeast(0L),
+                            mimeType = mime,
+                            localUriString = fileUri.toString(),
+                            relativePath = safeRel
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun queryDocumentDisplayName(uri: Uri): String? {
+        return runCatching {
+            context.contentResolver.query(
+                uri,
+                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
+    }
+
+    // --- Navigation Flows ---
+
+    fun startNearbySendFlow(method: ConnectionMethod = ConnectionMethod.SAME_WIFI) {
+        _activeMode.value = if (method == ConnectionMethod.NEARBY_DEVICES) TransferMode.NEARBY_P2P else TransferMode.NEARBY_WIFI
+        nearbyEngine.setConnectionMethod(method)
         navigateTo(ShareScreenDestination.FILE_SELECTION)
     }
 
-    fun startNearbyReceiveFlow() {
+    fun startNearbyReceiveFlow(method: ConnectionMethod = ConnectionMethod.QR_CODE) {
         _activeMode.value = TransferMode.NEARBY_WIFI
+        nearbyEngine.setConnectionMethod(method)
         nearbyEngine.startAdvertising()
         navigateTo(ShareScreenDestination.NEARBY_RECEIVE)
+    }
+
+    fun startConnectionMethodFlow(method: ConnectionMethod) {
+        nearbyEngine.setConnectionMethod(method)
+        _activeMode.value = if (method == ConnectionMethod.NEARBY_DEVICES) TransferMode.NEARBY_P2P else TransferMode.NEARBY_WIFI
+        if (_selectedFiles.value.isNotEmpty()) {
+            nearbyEngine.startDiscovery(method)
+            navigateTo(ShareScreenDestination.NEARBY_DISCOVERY)
+        } else {
+            navigateTo(ShareScreenDestination.FILE_SELECTION)
+        }
     }
 
     fun startRemoteShareFlow() {
@@ -221,13 +349,28 @@ class LinkUpShareManager(val context: Context) {
         if (_selectedFiles.value.isEmpty()) return
         when (_activeMode.value) {
             TransferMode.NEARBY_WIFI, TransferMode.NEARBY_P2P -> {
-                nearbyEngine.startDiscovery()
+                nearbyEngine.startDiscovery(nearbyEngine.connectionMethod.value)
                 navigateTo(ShareScreenDestination.NEARBY_DISCOVERY)
             }
             TransferMode.REMOTE_SECURE -> {
                 navigateTo(ShareScreenDestination.REMOTE_SHARE_CONFIG)
             }
         }
+    }
+
+    fun pairWithPeer(peer: DiscoveredPeer, onResult: (Result<DiscoveredPeer>) -> Unit = {}) {
+        _activeTargetPeer.value = peer
+        nearbyEngine.stopDiscovery()
+        nearbyEngine.pairWithPeer(peer, onResult)
+    }
+
+    fun continueToSendConnectedPeer() {
+        val peer = nearbyEngine.connectedPeer.value ?: _activeTargetPeer.value ?: return
+        if (_selectedFiles.value.isEmpty()) {
+            navigateTo(ShareScreenDestination.FILE_SELECTION)
+            return
+        }
+        initiateNearbyTransferToPeer(peer)
     }
 
     fun initiateNearbyTransferToPeer(peer: DiscoveredPeer) {
@@ -237,9 +380,15 @@ class LinkUpShareManager(val context: Context) {
         navigateTo(ShareScreenDestination.TRANSFER_PROGRESS)
     }
 
-    fun connectWithQrPayload(rawQrPayload: String): Result<DiscoveredPeer> {
+    fun connectWithQrPayload(
+        rawQrPayload: String,
+        sendImmediately: Boolean = false
+    ): Result<DiscoveredPeer> {
         val parsed = QrPairingHelper.parsePairingPayload(rawQrPayload)
             ?: return Result.failure(IllegalArgumentException("Invalid LinkUp QR code. Scan the QR code shown on the receiver's Receive screen."))
+        if (parsed.isExpired()) {
+            return Result.failure(IllegalArgumentException("This QR pairing code has expired. Ask the receiver to refresh their QR code."))
+        }
         val peer = DiscoveredPeer(
             deviceId = "${parsed.ipAddress}:${parsed.port}",
             deviceName = parsed.deviceName,
@@ -247,9 +396,19 @@ class LinkUpShareManager(val context: Context) {
             port = parsed.port,
             transportType = TransferMode.NEARBY_WIFI,
             pinRequired = parsed.sessionPin.isNotBlank(),
-            sessionPin = parsed.sessionPin
+            sessionPin = parsed.sessionPin,
+            connectionMethod = if (parsed.hasHotspotCredentials) ConnectionMethod.HOTSPOT else ConnectionMethod.QR_CODE,
+            sessionId = parsed.sessionId,
+            expiresAtEpochMs = parsed.expiresAtEpochMs,
+            hotspotSsid = parsed.hotspotSsid,
+            hotspotPassword = parsed.hotspotPassphrase,
+            keyFingerprint = parsed.keyFingerprint
         )
-        initiateNearbyTransferToPeer(peer)
+        if (sendImmediately && _selectedFiles.value.isNotEmpty()) {
+            initiateNearbyTransferToPeer(peer)
+        } else {
+            pairWithPeer(peer)
+        }
         return Result.success(peer)
     }
 
@@ -297,12 +456,44 @@ class LinkUpShareManager(val context: Context) {
         return remoteEngine.verifyAndAccessSession(codeOrUrl, passcode)
     }
 
+    fun pauseActiveTransfer() {
+        nearbyEngine.pauseTransfer()
+    }
+
+    fun resumeActiveTransfer() {
+        nearbyEngine.resumeTransfer()
+    }
+
+    fun reconnectActiveTransfer() {
+        nearbyEngine.reconnectAndResume()
+    }
+
     fun cancelActiveTransfer() {
         if (_activeMode.value == TransferMode.REMOTE_SECURE) {
             remoteEngine.cancelRemoteTransfer()
         } else {
             nearbyEngine.cancelTransfer()
         }
+    }
+
+    fun openFileExternally(filePath: String): Boolean {
+        return runCatching {
+            val file = File(filePath)
+            if (!file.exists()) return false
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val mime = StorageScannerEngine.detectMimeType(file.name, file.extension, null)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun getSavedFilesForTransfer(transferId: String): TransferSavedFileRecord? {
+        return nearbyEngine.savedFilesByTransferId.value[transferId]
+            ?: nearbyEngine.checkpointStore.getSavedFiles(transferId)
     }
 
     fun clearHistory() {
@@ -319,6 +510,9 @@ class LinkUpShareManager(val context: Context) {
 
     fun cleanup() {
         nearbyEngine.stopDiscovery()
-        nearbyEngine.stopAdvertising()
+        if (!nearbyEngine.hasActiveTransferInBackground()) {
+            nearbyEngine.stopAdvertising()
+            nearbyEngine.networkController.stopNetworkMonitoring()
+        }
     }
 }
