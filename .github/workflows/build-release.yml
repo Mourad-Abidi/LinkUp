@@ -32,34 +32,35 @@ jobs:
         id: commit
         run: echo "sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
 
-      - name: Generate Release Keystore
+      - name: Generate temporary keystore
         run: |
-          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > my-upload-key.jks
-          else
-            echo "Generating release keystore for build..."
-            keytool -genkey -v -keystore my-upload-key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload -storepass android -keypass android -dname "CN=Android, OU=Android, O=Android, L=Mountain View, ST=California, C=US"
-          fi
+          keytool -genkey -v \
+            -keystore ${{ github.workspace }}/temp-keystore.jks \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias tempkey \
+            -storepass android -keypass android \
+            -dname "CN=Android, OU=Android, O=Android, L=Mountain View, ST=California, C=US"
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: Build Release APK (arm64-v8a)
-        env:
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD != '' && secrets.STORE_PASSWORD || 'android' }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD != '' && secrets.KEY_PASSWORD || 'android' }}
-          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
-        run: ./gradlew assembleRelease --stacktrace
+      - name: Build Release APK (signed with temp keystore)
+        run: |
+          ./gradlew assembleRelease --stacktrace \
+            -Pandroid.injected.signing.store.file=${{ github.workspace }}/temp-keystore.jks \
+            -Pandroid.injected.signing.store.password=android \
+            -Pandroid.injected.signing.key.alias=tempkey \
+            -Pandroid.injected.signing.key.password=android
 
       - name: Rename APKs with version info
         id: apks
         run: |
           VERSION="${{ steps.commit.outputs.sha }}"
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk   "dist/LinkUp-${VERSION}-debug.apk"
-          cp app/build/outputs/apk/release/app-release.apk "dist/LinkUp-${VERSION}-release.apk"
-          echo "debug=dist/LinkUp-${VERSION}-debug.apk"     >> $GITHUB_OUTPUT
-          echo "release=dist/LinkUp-${VERSION}-release.apk" >> $GITHUB_OUTPUT
+          cp app/build/outputs/apk/debug/app-debug.apk       "dist/LinkUp-${VERSION}-debug.apk"
+          cp app/build/outputs/apk/release/app-release.apk   "dist/LinkUp-${VERSION}-release.apk"
+          echo "debug=dist/LinkUp-${VERSION}-debug.apk"      >> $GITHUB_OUTPUT
+          echo "release=dist/LinkUp-${VERSION}-release.apk"  >> $GITHUB_OUTPUT
           ls -la dist
 
       - name: Upload Debug APK Artifact
